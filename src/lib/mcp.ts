@@ -1,6 +1,7 @@
 import "server-only";
 import * as journal from "./journal";
 import * as fixed from "./contracts";
+import { searchEverything } from "./global-search";
 import * as templates from "./templates";
 import { sendPush } from "./push";
 import { timingSafeEqual } from "node:crypto";
@@ -273,6 +274,7 @@ const INSTRUCTION_LINES: { text: string; module?: ModuleKey }[] = [
   { text: "- Dagritme en planning: elke dag heeft een dagritme (werkdag, vrijdag, weekend ...) met vaste blokken (dagstart, diep werk, administratie, sport, pauze, dagafsluiting). Taken plan je met plan_task op een dag en in een blok (timeblocking), eventueel op een tijd. get_day_plan geeft per blok de taken, de beschikbare werktijd en wat ingeschat is; get_week_plan de hele week plus taken zonder plek. Een voorstel voor de dagindeling (ochtendbriefing) zet zware taken in diep werk, klein werk in klantwerk of administratie, en past binnen de tijd van het blok (estimateMin). Verplaats taken alleen als Marc daarom vraagt of het voorstel goedkeurt. Voor Hermes: een dagindeling zijn losse plan_task-voorstellen (met reden); Marc ziet ze samen op Dagplan (telefoon) en keurt ze in één keer goed. Tijdens een focusblok houdt Marc OS pushmeldingen vast tot het einde." },
   { text: "- Gewoontes: list_habits geeft per gewoonte of hij vandaag moet, of hij gedaan is, de reeks en het percentage van week en maand. Vink af met check_habit (op naam mag: \"sport\"). Noem in de briefing en dagafsluiting welke gewoontes nog open staan; in de weekreview de reeksen en percentages." },
   { text: "- Dagboek: één notitie per dag met stemming en energie (1 tot 5), tekst, dankbaar en labels (get_journal, write_journal). Schrijf alleen Marc's eigen woorden; vraag in de dagafsluiting naar zijn stemming als die nog ontbreekt. Noem in de weekreview de gemiddelde stemming en wat opvalt, zonder oordeel of advies." },
+  { text: "- Zoeken: search_all zoekt op woord of naam in alles tegelijk (taken, klanten, projecten, notities, vaste lasten, documenten en meer); search_knowledge zoekt op betekenis in notities en bronnen. In de app opent ⌘K overal het zoekvenster." },
   { text: "- Vaste lasten en documenten: abonnementen, verzekeringen, energie, wonen en leningen met bedrag per periode, volgende afschrijving, looptijd en opzegtermijn (list_fixed_costs, save_fixed_cost). cancelBy is de laatste dag om op te zeggen voordat het verlengt. Documenten (bonnen met garantie, polissen, paspoort, handleidingen) staan in list_documents en save_document; het bestand voegt Marc in de app toe. Noem in de weekreview wat binnen 30 dagen opgezegd moet worden en garanties of documenten die binnenkort aflopen. Zeg nooit zelf iets op; zet een taak of vraag Marc. Sla nooit wachtwoorden op." },
   { text: "- Gezondheid: Apple Health komt dagelijks binnen (stappen, beweegminuten, actieve energie, slaap, gewicht, voeding met eiwit/koolhydraten/vet, en trainingen). get_health geeft per dag de waarden en per week de sportsessies tegenover het doel (training van minstens 10 minuten, geen wandeling), gemiddelden en gewicht; met weeks ook de trend. Noem in de briefing kort de slaap van vannacht en de sportsessies van deze week; in de weekreview sport, stappen, slaap en gewicht tegenover de doelen (\"drie trainingen deze week, doel is vier\"). Een training die niet via Apple Health binnenkomt, leg je vast met log_workout als Marc dat vraagt. Gewoontes kunnen een healthRule hebben: die worden automatisch afgevinkt (bron health). Geef geen medisch advies; benoem alleen wat de cijfers laten zien." },
   { text: "- Verlanglijst: wensen privé en zakelijk in eigen categorieën (list_wishes, get_wish). Zet iets op de lijst met add_wish (een productlink is het best: Marc OS leest titel en prijs). Marc OS leest elke ochtend de prijzen en meldt flinke dalingen. Goedkoper zoeken: dezelfde productversie (EAN of typenummer) bij een andere grote webwinkel, en vastleggen met add_wish_offer. Gekocht of hoeft niet meer: update_wish met status. Koop nooit zelf iets." },
@@ -2091,6 +2093,18 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
   );
 
   /* ---- Gezondheid (gesprek 9) ---- */
+
+  server.registerTool(
+    "search_all",
+    {
+      title: "Zoeken in alles",
+      description:
+        "Zoek op een woord of naam in alles tegelijk: taken, projecten, klanten, notities, inbox, bronnen, doelen, leren, gewoontes, verlanglijst, vaste lasten, documenten, dagboek en sjablonen. Geeft per hit soort, id, titel, korte context en de link in de app. Voor zoeken op betekenis in notities en bronnen: search_knowledge.",
+      inputSchema: { query: z.string().min(2).max(100), limit: z.number().int().min(1).max(100).optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ query, limit }) => json((await searchEverything(query, { perKind: 10, limit: limit ?? 30 })).map((h) => ({ kind: h.kind, id: h.id, title: h.title, sub: h.sub, href: h.href }))),
+  );
 
   /* ---- Vaste lasten en documenten (1 december) ---- */
 

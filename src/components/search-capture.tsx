@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { captureFullAction } from "@/app/attachment-actions";
 
 /**
- * "Zoeken of vastleggen" (design v3). Enter zoekt in je second brain; Vastleggen zet het in de inbox.
- * ⌘K of Ctrl+K zet de cursor erin, vanaf elke plek op Vandaag.
+ * "Zoeken of vastleggen" (design v3). Enter zoekt in alles; Vastleggen zet het in de inbox.
+ * Enter toont alle resultaten (/zoeken); ⌘K opent overal het zoekvenster.
  */
 export function SearchCapture() {
   const router = useRouter();
@@ -14,18 +14,6 @@ export function SearchCapture() {
   const [q, setQ] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        ref.current?.focus();
-        ref.current?.select();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
 
   const capture = () => {
     const text = q.trim();
@@ -45,7 +33,7 @@ export function SearchCapture() {
       className="relative w-full md:w-80"
       onSubmit={(e) => {
         e.preventDefault();
-        if (q.trim()) router.push(`/notities/zoeken?q=${encodeURIComponent(q.trim())}`);
+        if (q.trim()) router.push(`/zoeken?q=${encodeURIComponent(q.trim())}`);
       }}
     >
       <input

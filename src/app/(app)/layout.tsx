@@ -10,6 +10,7 @@ import { MainFrame } from "@/components/main-frame";
 import { logoutAction } from "../actions";
 import { ServiceWorkerRegister } from "@/components/push-settings";
 import { HermesLauncher } from "@/components/hermes-parts";
+import { CommandPalette } from "@/components/command-palette";
 import { pendingCount } from "@/lib/agent";
 import { hermesStatusQuick } from "@/lib/hermes";
 
@@ -46,6 +47,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           )}
           <MainFrame timer={!!timer}>{children}</MainFrame>
         </div>
+        <CommandPalette />
         <HermesLauncher pending={pending} status={hermesStatusQuick()} timer={!!timer} />
       </div>
     </ModulesProvider>
