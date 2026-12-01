@@ -46,7 +46,7 @@ async function shrinkImage(file: File): Promise<File> {
  * Bestandskeuze voor in een formulier (veld "files"): kiezen, slepen of plakken (schermafbeelding op de Mac),
  * op de telefoon ook de camera. De gekozen bestanden staan als lijst eronder en zijn weer weg te halen.
  */
-function FilePicker({ files, setFiles, pasteTarget }: { files: File[]; setFiles: (f: File[]) => void; pasteTarget?: React.RefObject<HTMLElement | null> }) {
+export function FilePicker({ files, setFiles, pasteTarget }: { files: File[]; setFiles: (f: File[]) => void; pasteTarget?: React.RefObject<HTMLElement | null> }) {
   const input = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
   const [busy, setBusy] = useState(false);

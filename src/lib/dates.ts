@@ -85,3 +85,10 @@ const nlFull = new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "short"
 export function formatDate(iso: string | null | undefined): string {
   return iso ? nlFull.format(parseISO(iso)) : "";
 }
+
+/** Kort ("za 20 dec") binnen het huidige jaar of de komende 60 dagen, anders met jaar ("1 nov. 2028"). */
+export function formatNear(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const t = today();
+  return iso.slice(0, 4) === t.slice(0, 4) || Math.abs(daysBetween(t, iso)) <= 60 ? formatShort(iso) : formatDate(iso);
+}

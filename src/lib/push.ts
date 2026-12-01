@@ -18,7 +18,7 @@ import { holdIfFocused, takeExpiredHeld, type HeldPush } from "./focus";
 
 export const PUSH_KINDS = {
   morning: { label: "Ochtendoverzicht", description: "Werkdagen 07:30: taken voor vandaag, achterstallig en je eerste afspraak." },
-  deadlines: { label: "Deadlines", description: "Elke dag 09:00: taken met een deadline vandaag of die te laat zijn." },
+  deadlines: { label: "Deadlines", description: "Elke dag 09:00: taken met een deadline vandaag of die te laat zijn, vaste lasten om op te zeggen, garanties die aflopen en documenten die verlopen." },
   blocks: { label: "Dagritme", description: "Bij het begin van een dagritmeblok met herinnering (dagstart, diep werk, sport, dagafsluiting), met wat je erin hebt gepland. Per blok aan te zetten op Planning → Dagritme. Ook gewoontes met een vast tijdstip en herinnering." },
   routines: { label: "Routines van Hermes", description: "Als de ochtendbriefing, dagafsluiting, weekreview of een andere vaste routine klaar is (per routine aan te zetten op Hermes → Routines)." },
   assistant: { label: "Van Claude en Hermes", description: "Meldingen die de assistent via de MCP-koppeling stuurt (send_push)." },

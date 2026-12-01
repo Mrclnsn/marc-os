@@ -1,6 +1,6 @@
 /** Bijlagen: regels die ook in de browser gelden (zonder database). */
 
-export type AttachmentOwner = "note" | "task" | "project" | "source";
+export type AttachmentOwner = "note" | "task" | "project" | "source" | "contract" | "document";
 
 /** Per bestand. Foto's worden in de browser eerst verkleind, dus dit raakt vooral pdf's en documenten. */
 export const ATTACHMENT_MAX_BYTES = 20 * 1024 * 1024;

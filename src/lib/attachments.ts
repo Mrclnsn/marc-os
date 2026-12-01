@@ -1,7 +1,7 @@
 /* Zonder "server-only": brain.ts (ook gebruikt door scripts) importeert dit. */
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { attachments, notes, projects, sources, tasks } from "@/db/schema";
+import { attachments, contracts, documents, notes, projects, sources, tasks } from "@/db/schema";
 import { ATTACHMENT_MAX_BYTES, cleanFilename, guessMime, type AttachmentOwner } from "./attachments-shared";
 
 export * from "./attachments-shared";
@@ -98,7 +98,9 @@ export async function cleanupOrphanAttachments() {
       (a.owner_kind = 'note' and not exists (select 1 from ${notes} n where n.id = a.owner_id)) or
       (a.owner_kind = 'task' and not exists (select 1 from ${tasks} t where t.id = a.owner_id)) or
       (a.owner_kind = 'project' and not exists (select 1 from ${projects} p where p.id = a.owner_id)) or
-      (a.owner_kind = 'source' and not exists (select 1 from ${sources} s where s.id = a.owner_id))
+      (a.owner_kind = 'source' and not exists (select 1 from ${sources} s where s.id = a.owner_id)) or
+      (a.owner_kind = 'contract' and not exists (select 1 from ${contracts} c where c.id = a.owner_id)) or
+      (a.owner_kind = 'document' and not exists (select 1 from ${documents} d where d.id = a.owner_id))
     returning a.id`);
   return (res as unknown as { rows?: unknown[] }).rows?.length ?? (Array.isArray(res) ? res.length : 0);
 }
