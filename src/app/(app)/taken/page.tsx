@@ -21,14 +21,16 @@ const SCOPES = [
   { key: "prive", label: "Privé" },
 ];
 
-type SP = { weergave?: string; scope?: string; klant?: string; zoek?: string };
+type SP = { weergave?: string; scope?: string; klant?: string; zoek?: string; volgorde?: string };
 
 export default async function TasksPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const view = (VIEWS.find((v) => v.key === sp.weergave)?.key ?? "open") as TaskView;
   const scope = sp.scope ?? "";
 
-  const filter: TaskFilter = { view, days: 14, search: sp.zoek || undefined };
+  // Eigen volgorde: zelf slepen. Bij afgerond niet (die staan op datum van afronden)
+  const own = sp.volgorde === "eigen" && view !== "done";
+  const filter: TaskFilter = { view, days: 14, search: sp.zoek || undefined, order: own ? "eigen" : "datum" };
   if (scope === "prive") filter.area = "prive";
   if (scope === "algemeen") filter.general = true;
   if (scope === "klanten") filter.area = "zakelijk";
@@ -40,7 +42,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
 
   const href = (patch: Partial<SP>) => {
     const p = new URLSearchParams();
-    const merged = { weergave: view, scope, klant: sp.klant, zoek: sp.zoek, ...patch };
+    const merged = { weergave: view, scope, klant: sp.klant, zoek: sp.zoek, volgorde: sp.volgorde, ...patch };
     for (const [k, v] of Object.entries(merged)) if (v) p.set(k, v);
     return `/taken?${p}`;
   };
@@ -73,6 +75,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         ))}
         <form className="ml-auto flex gap-1" action="/taken">
           <input type="hidden" name="weergave" value={view} />
+          {sp.volgorde && <input type="hidden" name="volgorde" value={sp.volgorde} />}
           <select name="klant" defaultValue={sp.klant ?? ""} className="input py-1 text-xs">
             <option value="">Alle klanten</option>
             {options.clients.map((c) => (
@@ -83,6 +86,17 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           <button className="btn py-1 text-xs">Filter</button>
         </form>
       </div>
+
+      {view !== "done" && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap text-xs text-steen">
+          <span>Volgorde</span>
+          <Link href={href({ volgorde: undefined })} className={!own ? "font-bold text-nacht" : "hover:text-nacht"}>Op datum</Link>
+          <span aria-hidden="true">·</span>
+          <Link href={href({ volgorde: "eigen" })} className={own ? "font-bold text-nacht" : "hover:text-nacht"}>Eigen volgorde</Link>
+          {own && <span className="hidden md:inline">Sleep aan de greep ⋮⋮ om te ordenen.</span>}
+          {own && <span className="md:hidden">Houd de greep ⋮⋮ even vast en sleep.</span>}
+        </div>
+      )}
 
       <QuickAddTask
         clients={options.clients}
@@ -95,13 +109,13 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           <section key={name} className="space-y-2">
             <SectionTitle>{name}</SectionTitle>
             <div className="card">
-              <TaskList tasks={list} today={t} tomorrow={addDaysIso(t, 1)} showClient={false} />
+              <TaskList tasks={list} today={t} tomorrow={addDaysIso(t, 1)} showClient={false} sortable={own} />
             </div>
           </section>
         ))
       ) : (
         <div className="card">
-          <TaskList tasks={tasks} today={t} tomorrow={addDaysIso(t, 1)} empty="Geen taken gevonden." />
+          <TaskList tasks={tasks} today={t} tomorrow={addDaysIso(t, 1)} empty="Geen taken gevonden." sortable={own} />
         </div>
       )}
     </div>

@@ -89,6 +89,15 @@ function slimTask(t: data.TaskWithRefs) {
     recurrence: t.recurrence,
     notes: t.notes,
     learningId: t.learningId ?? undefined,
+    parentId: t.parentId ?? undefined,
+    parent: t.parentTitle ?? undefined,
+    subtasks: t.subtasks?.length
+      ? {
+          done: t.subtasks.filter((x) => x.status === "done").length,
+          total: t.subtasks.length,
+          items: t.subtasks.map((x) => ({ id: x.id, title: x.title, done: x.status === "done" })),
+        }
+      : undefined,
     completedAt: t.completedAt,
   };
 }
@@ -155,6 +164,7 @@ const taskFields = {
   recurrence: z.enum(["none", "daily", "weekdays", "weekly", "monthly", "quarterly", "yearly"]).optional(),
   notes: z.string().nullable().optional(),
   learning: z.string().nullable().optional().describe("Leeronderwerp (id of titel): de taak is een stap in dat leerplan; null om te ontkoppelen"),
+  parentId: z.string().uuid().nullable().optional().describe("Hoofdtaak: maakt er een subtaak van (één niveau diep); null om los te maken"),
 };
 
 function slimEntry(e: data.TimeEntryRow) {
@@ -250,6 +260,7 @@ const TOOL_MODULE: Record<string, ModuleKey> = {
 const INSTRUCTION_LINES: { text: string; module?: ModuleKey }[] = [
   { text: "- Taken hebben een gebied (zakelijk/prive), optioneel een klant en project. Zakelijk zonder klant = algemeen bedrijfswerk." },
   { text: "- planDate = wanneer Marc het wil doen; dueDate = deadline." },
+  { text: "- Subtaken: een taak kan subtaken hebben (één niveau diep), te zien als subtasks (done/total) bij de taak. Subtaken zonder eigen datum staan alleen onder hun hoofdtaak. Een hoofdtaak afronden rondt de open subtaken mee af. Een grote taak opknippen doe je met add_subtasks; stel dat voor, maak ze alleen na akkoord van Marc." },
   { text: "- Dagritme en planning: elke dag heeft een dagritme (werkdag, vrijdag, weekend ...) met vaste blokken (dagstart, diep werk, administratie, sport, pauze, dagafsluiting). Taken plan je met plan_task op een dag en in een blok (timeblocking), eventueel op een tijd. get_day_plan geeft per blok de taken, de beschikbare werktijd en wat ingeschat is; get_week_plan de hele week plus taken zonder plek. Een voorstel voor de dagindeling (ochtendbriefing) zet zware taken in diep werk, klein werk in klantwerk of administratie, en past binnen de tijd van het blok (estimateMin). Verplaats taken alleen als Marc daarom vraagt of het voorstel goedkeurt." },
   { text: "- Gewoontes: list_habits geeft per gewoonte of hij vandaag moet, of hij gedaan is, de reeks en het percentage van week en maand. Vink af met check_habit (op naam mag: \"sport\"). Noem in de briefing en dagafsluiting welke gewoontes nog open staan; in de weekreview de reeksen en percentages." },
   { text: "- Gezondheid: Apple Health komt dagelijks binnen (stappen, beweegminuten, actieve energie, slaap, gewicht, voeding met eiwit/koolhydraten/vet, en trainingen). get_health geeft per dag de waarden en per week de sportsessies tegenover het doel (training van minstens 10 minuten, geen wandeling), gemiddelden en gewicht; met weeks ook de trend. Noem in de briefing kort de slaap van vannacht en de sportsessies van deze week; in de weekreview sport, stappen, slaap en gewicht tegenover de doelen (\"drie trainingen deze week, doel is vier\"). Een training die niet via Apple Health binnenkomt, leg je vast met log_workout als Marc dat vraagt. Gewoontes kunnen een healthRule hebben: die worden automatisch afgevinkt (bron health). Geef geen medisch advies; benoem alleen wat de cijfers laten zien." },
@@ -603,6 +614,19 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
       if (learning !== undefined) patch.learningId = await resolveLearning(learning);
       return json(await data.updateTask(id, patch));
     },
+  );
+
+  server.registerTool(
+    "add_subtasks",
+    {
+      title: "Subtaken toevoegen",
+      description: "Knip een taak op: voeg een of meer subtaken toe onder een hoofdtaak (onderaan de lijst). Gebied, klant en project komen van de hoofdtaak.",
+      inputSchema: {
+        parentId: z.string().uuid().describe("Id van de hoofdtaak"),
+        titles: z.array(z.string().min(1)).min(1).max(20).describe("Titels van de subtaken, op volgorde"),
+      },
+    },
+    async ({ parentId, titles }) => json((await data.createSubtasks(parentId, titles)).map((x) => ({ id: x.id, title: x.title }))),
   );
 
   server.registerTool(

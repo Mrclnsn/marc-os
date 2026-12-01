@@ -105,7 +105,7 @@ const short = (v: unknown, n = 60) => {
 
 /** Naam van het ding waar een aanroep over gaat (taak, notitie, project, bron of doel), voor een leesbare titel. */
 async function subjectOf(args: Record<string, unknown>): Promise<string | null> {
-  const id = [args.id, args.taskId, args.noteId, args.projectId].find((v) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v)) as string | undefined;
+  const id = [args.id, args.taskId, args.parentId, args.noteId, args.projectId].find((v) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v)) as string | undefined;
   if (!id) return null;
   const lookups = [
     db.select({ t: tasks.title }).from(tasks).where(eq(tasks.id, id)),

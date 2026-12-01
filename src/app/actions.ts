@@ -47,6 +47,7 @@ function taskFromForm(fd: FormData) {
   if (has(fd, "planTime")) out.planTime = s(fd, "planTime")?.slice(0, 5) ?? null;
   if (has(fd, "recurrence")) out.recurrence = (s(fd, "recurrence") ?? "none") as data.TaskInput["recurrence"];
   if (has(fd, "notes")) out.notes = s(fd, "notes");
+  if (has(fd, "parentId")) out.parentId = s(fd, "parentId");
   return out;
 }
 
@@ -70,6 +71,26 @@ export async function toggleTaskAction(id: string, done: boolean) {
   await requireSession();
   if (done) await data.completeTask(id);
   else await data.reopenTask(id);
+  refresh();
+}
+
+/** Subtaken toevoegen: elke regel wordt een subtaak (plakken van een lijstje mag). */
+export async function addSubtasksAction(parentId: string, text: string) {
+  await requireSession();
+  const titles = text
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)]|\[ ?\])\s*/, "").trim())
+    .filter(Boolean)
+    .slice(0, 50);
+  if (!titles.length) return;
+  await data.createSubtasks(parentId, titles);
+  refresh();
+}
+
+/** Eigen volgorde na slepen: de ids in de nieuwe volgorde. */
+export async function reorderTasksAction(ids: string[]) {
+  await requireSession();
+  await data.reorderTasks(ids);
   refresh();
 }
 

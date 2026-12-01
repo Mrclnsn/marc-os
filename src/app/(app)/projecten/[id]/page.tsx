@@ -23,7 +23,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const { project, clientName } = row;
   const modules = await getModules();
   const [open, done, notesRows, options, hours, descriptions, backlinks, files] = await Promise.all([
-    listTasks({ projectId: id, view: "open" }),
+    listTasks({ projectId: id, view: "open", order: "eigen" }),
     listTasks({ projectId: id, view: "done", limit: 20 }),
     listNotes({ projectId: id, excludeInbox: true }),
     getOptions(),
@@ -46,7 +46,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
 
       <section className="space-y-2">
         <SectionTitle>Open taken</SectionTitle>
-        <div className="card"><TaskList tasks={open} today={t} tomorrow={addDaysIso(t, 1)} showProject={false} empty="Geen open taken." /></div>
+        <div className="card"><TaskList tasks={open} today={t} tomorrow={addDaysIso(t, 1)} showProject={false} empty="Geen open taken." sortable /></div>
         <QuickAddTask clients={options.clients} projects={options.projects} defaults={{ projectId: id, clientId: project.clientId, area: project.area }} />
       </section>
 

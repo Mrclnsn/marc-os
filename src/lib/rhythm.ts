@@ -230,7 +230,8 @@ async function doneTasksOn(dates: string[]): Promise<TaskWithRefs[]> {
 
 /** Taken zonder plek: open, zonder plandatum en zonder deadline. */
 export async function unplacedTasks(area?: "zakelijk" | "prive", limit = 60): Promise<TaskWithRefs[]> {
-  const conds = [ne(tasks.status, "done"), isNull(tasks.planDate), isNull(tasks.dueDate)];
+  // Subtaken zonder datum staan onder hun hoofdtaak, niet los
+  const conds = [ne(tasks.status, "done"), isNull(tasks.planDate), isNull(tasks.dueDate), isNull(tasks.parentId)];
   if (area) conds.push(eq(tasks.area, area));
   const rows = await db
     .select(taskSelect)

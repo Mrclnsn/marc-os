@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AttachmentSection } from "@/components/attachment-parts";
+import { SectionTitle } from "@/components/brand";
+import { SubtaskChecklist, SubtaskCount } from "@/components/subtask-parts";
 import { AreaSelect, ClientSelect, Field, PrioritySelect, ProjectSelect, RecurrenceSelect, TaskStatusSelect } from "@/components/forms";
 import { findLearning, getTask, listAttachments, listRhythms } from "@/lib/data";
 import { getOptions } from "@/lib/options";
@@ -15,6 +17,11 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   return (
     <div className="space-y-5">
       <Link href="/taken" className="mb-6 inline-block text-sm text-steen hover:text-nacht">← Taken</Link>
+      {task.parentId && task.parentTitle && (
+        <p className="text-sm text-steen">
+          Subtaak van <Link href={`/taken/${task.parentId}`} className="font-bold text-nacht underline">{task.parentTitle}</Link>
+        </p>
+      )}
       {learning && (
         <p className="text-sm text-steen">
           Stap in het leerplan van <Link href={`/leren/${learning.id}`} className="font-bold text-nacht underline">{learning.title}</Link>
@@ -53,6 +60,19 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           <Link href="/taken" className="btn">Annuleren</Link>
         </div>
       </form>
+      {!task.parentId && (
+        <section>
+          <SectionTitle aside={(task.subtasks?.length ?? 0) > 0 ? <span className="text-xs text-steen"><SubtaskCount items={task.subtasks!} /></span> : undefined}>
+            Subtaken
+          </SectionTitle>
+          <div className="card px-4 py-2">
+            <SubtaskChecklist parentId={id} items={task.subtasks ?? []} editable />
+          </div>
+          {(task.subtasks?.length ?? 0) > 0 && (
+            <p className="mt-2 text-xs text-steen">Rond je de taak af, dan gaan de open subtaken mee. Bij een terugkerende taak komen de subtaken de volgende keer weer open terug.</p>
+          )}
+        </section>
+      )}
       <AttachmentSection kind="task" ownerId={id} items={files} />
       <form action={deleteTaskAction.bind(null, id, "/taken")}>
         <button className="btn-ghost text-xs text-nacht">Taak verwijderen</button>

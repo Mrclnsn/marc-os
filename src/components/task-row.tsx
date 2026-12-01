@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useOptimistic, useTransition } from "react";
-import { planTaskAction, toggleTaskAction } from "@/app/actions";
+import { useOptimistic, useState, useTransition } from "react";
+import { planTaskAction, reorderTasksAction, toggleTaskAction } from "@/app/actions";
 import type { TaskWithRefs } from "@/lib/data";
 import { StartTimerButton } from "./timer";
 import { useModules } from "./modules-context";
+import { DragHandle, SortableList, type DragHandleProps } from "./sortable";
+import { SubtaskChecklist, SubtaskCount } from "./subtask-parts";
 
 type Props = {
   task: TaskWithRefs;
@@ -13,6 +15,8 @@ type Props = {
   tomorrow: string;
   showClient?: boolean;
   showProject?: boolean;
+  /** Greep om te slepen (eigen volgorde); de rij zit dan in een sleeplijst */
+  handle?: DragHandleProps;
 };
 
 const nlDate = new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "short" });
@@ -23,10 +27,13 @@ function label(iso: string, today: string, tomorrow: string) {
   return nlDate.format(new Date(`${iso}T12:00:00`));
 }
 
-export function TaskRow({ task, today, tomorrow, showClient = true, showProject = true }: Props) {
+export function TaskRow({ task, today, tomorrow, showClient = true, showProject = true, handle }: Props) {
   const [pending, start] = useTransition();
   const [done, setDone] = useOptimistic(task.status === "done");
+  const [open, setOpen] = useState(false);
   const modules = useModules();
+  const subs = task.subtasks ?? [];
+  const Tag = handle ? "div" : "li";
 
   const when = task.planDate ?? task.dueDate;
   const overdue = !done && when != null && when < today;
@@ -35,8 +42,9 @@ export function TaskRow({ task, today, tomorrow, showClient = true, showProject 
   const meta = [showClient && task.clientName, showProject && task.projectName].filter(Boolean) as string[];
 
   return (
-    <li className={`group relative flex items-start gap-4 px-4 py-3 transition-colors hover:bg-parel/70 ${pending ? "opacity-50" : ""}`}>
+    <Tag className={`group relative flex items-start gap-4 px-4 py-3 transition-colors hover:bg-parel/70 ${pending ? "opacity-50" : ""}`}>
       {overdue && <span className="absolute inset-y-0 left-0 w-[3px] bg-nacht" title="Achterstallig" />}
+      {handle && <DragHandle handle={handle} label={`Verslepen: ${task.title}`} />}
       <button
         aria-label={done ? "Heropenen" : "Afronden"}
         onClick={() =>
@@ -60,6 +68,11 @@ export function TaskRow({ task, today, tomorrow, showClient = true, showProject 
           {task.title}
         </Link>
         <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-steen">
+          {task.parentTitle && task.parentId && (
+            <Link href={`/taken/${task.parentId}`} className="text-grafiet hover:text-nacht" title="Hoofdtaak">
+              ↳ {task.parentTitle}
+            </Link>
+          )}
           <span
             className={`inline-block h-2 w-2 rounded-full border border-nacht ${task.area === "prive" ? "bg-transparent" : "bg-nacht"}`}
             title={task.area === "prive" ? "Privé" : "Zakelijk"}
@@ -74,7 +87,24 @@ export function TaskRow({ task, today, tomorrow, showClient = true, showProject 
           {task.recurrence !== "none" && <span title="Terugkerend">↻</span>}
           {task.status === "waiting" && <span className="chip">wacht op</span>}
           {task.estimateMin ? <span>{task.estimateMin} min</span> : null}
+          {subs.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setOpen((o) => !o)}
+              aria-expanded={open}
+              className="inline-flex items-center gap-1 rounded-sm px-1 hover:bg-parel hover:text-nacht"
+              title={open ? "Subtaken verbergen" : "Subtaken tonen"}
+            >
+              <SubtaskCount items={subs} />
+              <span aria-hidden="true" className={`transition-transform ${open ? "rotate-90" : ""}`}>›</span>
+            </button>
+          )}
         </div>
+        {open && subs.length > 0 && (
+          <div className="mt-2 border-l-2 border-lijn pl-3">
+            <SubtaskChecklist parentId={task.id} items={subs} />
+          </div>
+        )}
       </div>
 
       {!done && (
@@ -92,12 +122,39 @@ export function TaskRow({ task, today, tomorrow, showClient = true, showProject 
           )}
         </div>
       )}
-    </li>
+    </Tag>
   );
 }
 
-export function TaskList({ tasks, today, tomorrow, empty, showClient, showProject }: { tasks: TaskWithRefs[]; today: string; tomorrow: string; empty?: string; showClient?: boolean; showProject?: boolean }) {
+export function TaskList({
+  tasks,
+  today,
+  tomorrow,
+  empty,
+  showClient,
+  showProject,
+  sortable = false,
+}: {
+  tasks: TaskWithRefs[];
+  today: string;
+  tomorrow: string;
+  empty?: string;
+  showClient?: boolean;
+  showProject?: boolean;
+  /** Eigen volgorde: rijen met een greep om te slepen */
+  sortable?: boolean;
+}) {
+  const [, start] = useTransition();
   if (!tasks.length) return <p className="px-4 py-4 text-sm text-steen">{empty ?? "Niets hier."}</p>;
+  if (sortable)
+    return (
+      <SortableList
+        items={tasks}
+        className="divide-y divide-lijn"
+        onReorder={(ids) => start(() => reorderTasksAction(ids))}
+        renderItem={(t, handle) => <TaskRow task={t} today={today} tomorrow={tomorrow} showClient={showClient} showProject={showProject} handle={handle} />}
+      />
+    );
   return (
     <ul className="divide-y divide-lijn">
       {tasks.map((t) => (
