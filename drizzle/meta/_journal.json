@@ -127,6 +127,13 @@
       "when": 1796149031069,
       "tag": "0017_subtasks",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796150860811,
+      "tag": "0018_projects_goals",
+      "breakpoints": true
     }
   ]
 }

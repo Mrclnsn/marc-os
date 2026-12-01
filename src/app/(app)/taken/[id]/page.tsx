@@ -3,14 +3,14 @@ import { notFound } from "next/navigation";
 import { AttachmentSection } from "@/components/attachment-parts";
 import { SectionTitle } from "@/components/brand";
 import { SubtaskChecklist, SubtaskCount } from "@/components/subtask-parts";
-import { AreaSelect, ClientSelect, Field, PrioritySelect, ProjectSelect, RecurrenceSelect, TaskStatusSelect } from "@/components/forms";
-import { findLearning, getTask, listAttachments, listRhythms } from "@/lib/data";
+import { AreaSelect, ClientSelect, Field, GoalSelect, PrioritySelect, ProjectSelect, RecurrenceSelect, TaskStatusSelect } from "@/components/forms";
+import { findLearning, getTask, goalOptions, listAttachments, listRhythms } from "@/lib/data";
 import { getOptions } from "@/lib/options";
 import { deleteTaskAction, updateTaskAction } from "../../../actions";
 
 export default async function TaskPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [task, options, rhythms, files] = await Promise.all([getTask(id), getOptions(), listRhythms(), listAttachments("task", id)]);
+  const [task, options, rhythms, files, goals] = await Promise.all([getTask(id), getOptions(), listRhythms(), listAttachments("task", id), goalOptions()]);
   if (!task) notFound();
   const learning = task.learningId ? await findLearning(task.learningId) : null;
 
@@ -49,6 +49,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
             </select>
           </Field>
           <Field label="Tijd (optioneel)"><input type="time" name="planTime" defaultValue={task.planTime ?? ""} className="input w-full" /></Field>
+          <Field label="Draagt bij aan doel"><GoalSelect goals={goals} value={task.goalId} /></Field>
           <Field label="Inschatting (min)"><input type="number" name="estimateMin" min={5} step={5} defaultValue={task.estimateMin ?? ""} className="input w-full" /></Field>
         </div>
         <Field label="Notities">

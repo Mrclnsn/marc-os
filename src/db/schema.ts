@@ -197,9 +197,31 @@ export const projects = pgTable(
     startDate: date("start_date"),
     dueDate: date("due_date"),
     description: text("description"),
+    // Draagt bij aan dit doel (1 december)
+    goalId: uuid("goal_id").references((): AnyPgColumn => goals.id, { onDelete: "set null" }),
+    // Volgorde binnen een kolom van het bord; leeg = nog nooit versleept
+    sortOrder: integer("sort_order"),
     ...timestamps,
   },
-  (t) => [index("projects_client_idx").on(t.clientId)],
+  (t) => [index("projects_client_idx").on(t.clientId), index("projects_goal_idx").on(t.goalId)],
+);
+
+/** Mijlpaal van een project: een tussenstap met datum, los van de taken. */
+export const projectMilestones = pgTable(
+  "project_milestones",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    dueDate: date("due_date"),
+    done: boolean("done").notNull().default(false),
+    doneAt: date("done_at"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("project_milestones_project_idx").on(t.projectId)],
 );
 
 export const tasks = pgTable(
@@ -231,11 +253,14 @@ export const tasks = pgTable(
     parentId: uuid("parent_id").references((): AnyPgColumn => tasks.id, { onDelete: "cascade" }),
     // Eigen volgorde (slepen); leeg = nog nooit versleept
     sortOrder: integer("sort_order"),
+    // Draagt direct bij aan dit doel (los van het project)
+    goalId: uuid("goal_id").references((): AnyPgColumn => goals.id, { onDelete: "set null" }),
     completedAt: timestamp("completed_at", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
     index("tasks_parent_idx").on(t.parentId),
+    index("tasks_goal_idx").on(t.goalId),
     index("tasks_status_idx").on(t.status),
     index("tasks_plan_idx").on(t.planDate),
     index("tasks_client_idx").on(t.clientId),
@@ -988,6 +1013,7 @@ export type ClientContact = typeof clientContacts.$inferSelect;
 export type Website = typeof websites.$inferSelect;
 export type ClientDocument = typeof clientDocuments.$inferSelect;
 export type Project = typeof projects.$inferSelect;
+export type ProjectMilestone = typeof projectMilestones.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
 export type Note = typeof notes.$inferSelect;
 export type Review = typeof reviews.$inferSelect;

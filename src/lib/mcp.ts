@@ -89,6 +89,7 @@ function slimTask(t: data.TaskWithRefs) {
     recurrence: t.recurrence,
     notes: t.notes,
     learningId: t.learningId ?? undefined,
+    goalId: t.goalId ?? undefined,
     parentId: t.parentId ?? undefined,
     parent: t.parentTitle ?? undefined,
     subtasks: t.subtasks?.length
@@ -165,6 +166,7 @@ const taskFields = {
   notes: z.string().nullable().optional(),
   learning: z.string().nullable().optional().describe("Leeronderwerp (id of titel): de taak is een stap in dat leerplan; null om te ontkoppelen"),
   parentId: z.string().uuid().nullable().optional().describe("Hoofdtaak: maakt er een subtaak van (één niveau diep); null om los te maken"),
+  goal: z.string().nullable().optional().describe("Doel (id of titel) waar deze taak direct aan bijdraagt; null om te ontkoppelen"),
 };
 
 function slimEntry(e: data.TimeEntryRow) {
@@ -260,6 +262,7 @@ const TOOL_MODULE: Record<string, ModuleKey> = {
 const INSTRUCTION_LINES: { text: string; module?: ModuleKey }[] = [
   { text: "- Taken hebben een gebied (zakelijk/prive), optioneel een klant en project. Zakelijk zonder klant = algemeen bedrijfswerk." },
   { text: "- planDate = wanneer Marc het wil doen; dueDate = deadline." },
+  { text: "- Projecten: voortgang = afgeronde taken van alle taken (progressPct). Een project heeft een status (idea, planned, active, waiting, done, archived; in de app als bord met kolommen), optioneel mijlpalen (add_project_milestone, update_project_milestone) en een doel waar het aan bijdraagt (goal). Ook een taak kan direct aan een doel hangen. get_goal toont bij contributions wat aan een doel bijdraagt; noem in de weekreview per lopend doel kort de voortgang van die projecten." },
   { text: "- Subtaken: een taak kan subtaken hebben (één niveau diep), te zien als subtasks (done/total) bij de taak. Subtaken zonder eigen datum staan alleen onder hun hoofdtaak. Een hoofdtaak afronden rondt de open subtaken mee af. Een grote taak opknippen doe je met add_subtasks; stel dat voor, maak ze alleen na akkoord van Marc." },
   { text: "- Dagritme en planning: elke dag heeft een dagritme (werkdag, vrijdag, weekend ...) met vaste blokken (dagstart, diep werk, administratie, sport, pauze, dagafsluiting). Taken plan je met plan_task op een dag en in een blok (timeblocking), eventueel op een tijd. get_day_plan geeft per blok de taken, de beschikbare werktijd en wat ingeschat is; get_week_plan de hele week plus taken zonder plek. Een voorstel voor de dagindeling (ochtendbriefing) zet zware taken in diep werk, klein werk in klantwerk of administratie, en past binnen de tijd van het blok (estimateMin). Verplaats taken alleen als Marc daarom vraagt of het voorstel goedkeurt." },
   { text: "- Gewoontes: list_habits geeft per gewoonte of hij vandaag moet, of hij gedaan is, de reeks en het percentage van week en maand. Vink af met check_habit (op naam mag: \"sport\"). Noem in de briefing en dagafsluiting welke gewoontes nog open staan; in de weekreview de reeksen en percentages." },
@@ -595,8 +598,8 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
       description: "Maak een taak aan. Bij een project worden klant en gebied overgenomen.",
       inputSchema: { title: z.string().min(1), ...taskFields },
     },
-    async ({ client, learning, ...rest }) => {
-      const task = await data.createTask({ ...rest, clientId: await resolveClient(client), learningId: await resolveLearning(learning) });
+    async ({ client, learning, goal, ...rest }) => {
+      const task = await data.createTask({ ...rest, clientId: await resolveClient(client), learningId: await resolveLearning(learning), goalId: goal ? (await resolveGoal(goal)).id : null });
       return json(task);
     },
   );
@@ -608,10 +611,11 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
       description: "Wijzig velden van een taak (alleen meegegeven velden veranderen). status 'done' rondt af.",
       inputSchema: { id: z.string().uuid(), title: z.string().min(1).optional(), ...taskFields },
     },
-    async ({ id, client, learning, ...rest }) => {
+    async ({ id, client, learning, goal, ...rest }) => {
       const patch: Partial<data.TaskInput> = { ...rest };
       if (client !== undefined) patch.clientId = await resolveClient(client);
       if (learning !== undefined) patch.learningId = await resolveLearning(learning);
+      if (goal !== undefined) patch.goalId = goal ? (await resolveGoal(goal)).id : null;
       return json(await data.updateTask(id, patch));
     },
   );
@@ -1574,45 +1578,85 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
     startDate: isoDate.nullable().optional(),
     dueDate: isoDate.nullable().optional(),
     description: z.string().nullable().optional(),
+    goal: z.string().nullable().optional().describe("Doel (id of titel) waar dit project aan bijdraagt; null om te ontkoppelen"),
   };
+  const slimProject = (r: data.ProjectRow) => ({
+    ...r.project,
+    client: r.clientName,
+    goal: r.goalTitle ?? undefined,
+    openTasks: r.openTasks,
+    doneTasks: r.doneTasks,
+    progressPct: data.projectPct(r),
+    nextMilestone: r.nextMilestone ?? undefined,
+    nextTask: r.nextTask ?? undefined,
+  });
 
   server.registerTool(
     "list_projects",
     {
       title: "Projecten",
-      description: "Projecten met aantal open/afgeronde taken. Standaard alleen lopende.",
-      inputSchema: { area: area.optional(), client: z.string().optional(), general: z.boolean().optional(), includeClosed: z.boolean().optional() },
+      description: "Projecten met voortgang (open/afgeronde taken, progressPct), gekoppeld doel, volgende mijlpaal en volgende taak. Standaard alleen lopende.",
+      inputSchema: { area: area.optional(), client: z.string().optional(), general: z.boolean().optional(), includeClosed: z.boolean().optional(), goal: z.string().optional().describe("Alleen projecten bij dit doel (id of titel)") },
       annotations: { readOnlyHint: true },
     },
-    async ({ client, ...rest }) => {
-      const rows = await data.listProjects({ ...rest, clientId: (await resolveClient(client)) ?? undefined });
-      return json(rows.map((r) => ({ ...r.project, client: r.clientName, openTasks: r.openTasks, doneTasks: r.doneTasks })));
+    async ({ client, goal, ...rest }) => {
+      const rows = await data.listProjects({ ...rest, clientId: (await resolveClient(client)) ?? undefined, goalId: goal ? (await resolveGoal(goal)).id : undefined });
+      return json(rows.map(slimProject));
     },
   );
 
   server.registerTool(
     "get_project",
-    { title: "Project", description: "Project met taken en notities.", inputSchema: { id: z.string().uuid() }, annotations: { readOnlyHint: true } },
+    { title: "Project", description: "Project met voortgang, gekoppeld doel, mijlpalen, taken en notities.", inputSchema: { id: z.string().uuid() }, annotations: { readOnlyHint: true } },
     async ({ id }) => {
-      const [p, tasks, notes, files] = await Promise.all([data.getProject(id), data.listTasks({ projectId: id, view: "all" }), data.listNotes({ projectId: id, excludeInbox: true }), data.listAttachments("project", id)]);
-      return json({ project: p, tasks: tasks.map(slimTask), attachments: files.map(slimAttachment), notes: notes.map((r) => ({ id: r.note.id, title: r.note.title, type: r.note.type })) });
+      const [p, tasks, notes, files, milestones] = await Promise.all([data.getProject(id), data.listTasks({ projectId: id, view: "all", order: "eigen" }), data.listNotes({ projectId: id, excludeInbox: true }), data.listAttachments("project", id), data.listProjectMilestones(id)]);
+      if (!p) throw new Error("Project niet gevonden");
+      return json({
+        project: { ...p.project, client: p.clientName, goal: p.goalTitle ?? undefined },
+        progress: { openTasks: p.openTasks, doneTasks: p.doneTasks, pct: data.projectPct(p) },
+        milestones: milestones.map((m) => ({ id: m.id, title: m.title, dueDate: m.dueDate, done: m.done })),
+        tasks: tasks.map(slimTask),
+        attachments: files.map(slimAttachment),
+        notes: notes.map((r) => ({ id: r.note.id, title: r.note.title, type: r.note.type })),
+      });
     },
   );
 
   server.registerTool(
     "create_project",
     { title: "Project aanmaken", description: "Nieuw project.", inputSchema: { name: z.string().min(1), ...projectFields } },
-    async ({ client, ...rest }) => json(await data.createProject({ ...rest, clientId: await resolveClient(client) })),
+    async ({ client, goal, ...rest }) => json(await data.createProject({ ...rest, clientId: await resolveClient(client), goalId: goal ? (await resolveGoal(goal)).id : null })),
   );
 
   server.registerTool(
     "update_project",
     { title: "Project wijzigen", description: "Wijzig een project.", inputSchema: { id: z.string().uuid(), name: z.string().optional(), ...projectFields } },
-    async ({ id, client, ...rest }) => {
+    async ({ id, client, goal, ...rest }) => {
       const patch: Partial<data.ProjectInput> = { ...rest };
       if (client !== undefined) patch.clientId = await resolveClient(client);
+      if (goal !== undefined) patch.goalId = goal ? (await resolveGoal(goal)).id : null;
       return json(await data.updateProject(id, patch));
     },
+  );
+
+  server.registerTool(
+    "add_project_milestone",
+    {
+      title: "Projectmijlpaal toevoegen",
+      description: "Voeg een mijlpaal (tussenstap met datum) toe aan een project, zoals 'ontwerp akkoord' of 'livegang'.",
+      inputSchema: { projectId: z.string().uuid(), title: z.string().min(1), dueDate: isoDate.nullable().optional() },
+    },
+    async ({ projectId, ...rest }) => json(await data.addProjectMilestone(projectId, rest)),
+  );
+
+  server.registerTool(
+    "update_project_milestone",
+    {
+      title: "Projectmijlpaal wijzigen",
+      description: "Vink een projectmijlpaal af (done true), heropen hem, of wijzig titel of datum.",
+      inputSchema: { id: z.string().uuid(), done: z.boolean().optional(), title: z.string().min(1).optional(), dueDate: isoDate.nullable().optional() },
+    },
+    async ({ id, ...rest }) => json(await data.updateProjectMilestone(id, rest)),
   );
 
   /* ---- Aangiftecyclus ---- */
@@ -2135,6 +2179,10 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
         notes: g.notes,
         entries: g.entries.slice(0, 20).map((e) => ({ id: e.id, date: e.date, value: e.value, note: e.note })),
         milestones: g.milestoneList.map((m) => ({ id: m.id, title: m.title, dueDate: m.dueDate, done: m.isDone, project: m.projectName })),
+        contributions: await data.goalContributions(g.id).then((c) => ({
+          projects: c.projects.map((r) => ({ id: r.project.id, name: r.project.name, status: r.project.status, progressPct: data.projectPct(r), openTasks: r.openTasks, nextTask: r.nextTask ?? undefined })),
+          tasks: c.tasks.map((x) => ({ id: x.id, title: x.title, status: x.status, project: x.projectName ?? undefined, planDate: x.planDate, dueDate: x.dueDate })),
+        })),
         subgoals: g.children.map(data.slimGoal),
       });
     },
