@@ -1,4 +1,5 @@
 import "server-only";
+import * as templates from "./templates";
 import { sendPush } from "./push";
 import { timingSafeEqual } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -91,6 +92,8 @@ function slimTask(t: data.TaskWithRefs) {
     learningId: t.learningId ?? undefined,
     goalId: t.goalId ?? undefined,
     parentId: t.parentId ?? undefined,
+    waitingFor: t.waitingFor ?? undefined,
+    waitingSince: t.waitingSince ?? undefined,
     parent: t.parentTitle ?? undefined,
     subtasks: t.subtasks?.length
       ? {
@@ -167,6 +170,7 @@ const taskFields = {
   learning: z.string().nullable().optional().describe("Leeronderwerp (id of titel): de taak is een stap in dat leerplan; null om te ontkoppelen"),
   parentId: z.string().uuid().nullable().optional().describe("Hoofdtaak: maakt er een subtaak van (één niveau diep); null om los te maken"),
   goal: z.string().nullable().optional().describe("Doel (id of titel) waar deze taak direct aan bijdraagt; null om te ontkoppelen"),
+  waitingFor: z.string().nullable().optional().describe("Wacht op wie of wat (zet de status op waiting; null = niet meer wachten)"),
 };
 
 function slimEntry(e: data.TimeEntryRow) {
@@ -260,7 +264,7 @@ const TOOL_MODULE: Record<string, ModuleKey> = {
 
 /** Uitleg per onderdeel; regels van uitgeschakelde modules vallen weg. */
 const INSTRUCTION_LINES: { text: string; module?: ModuleKey }[] = [
-  { text: "- Taken hebben een gebied (zakelijk/prive), optioneel een klant en project. Zakelijk zonder klant = algemeen bedrijfswerk." },
+  { text: "- Taken hebben een gebied (zakelijk/prive), optioneel een klant en project. Zakelijk zonder klant = algemeen bedrijfswerk. Wacht Marc op iemand, zet dan waitingFor (\"wacht op Jan\"); list_tasks view waiting toont die, en na een week is het tijd om na te vragen. Terugkerend werk met vaste stappen: list_task_templates en use_task_template." },
   { text: "- planDate = wanneer Marc het wil doen; dueDate = deadline." },
   { text: "- Projecten: voortgang = afgeronde taken van alle taken (progressPct). Een project heeft een status (idea, planned, active, waiting, done, archived; in de app als bord met kolommen), optioneel mijlpalen (add_project_milestone, update_project_milestone) en een doel waar het aan bijdraagt (goal). Ook een taak kan direct aan een doel hangen. get_goal toont bij contributions wat aan een doel bijdraagt; noem in de weekreview per lopend doel kort de voortgang van die projecten." },
   { text: "- Subtaken: een taak kan subtaken hebben (één niveau diep), te zien als subtasks (done/total) bij de taak. Subtaken zonder eigen datum staan alleen onder hun hoofdtaak. Een hoofdtaak afronden rondt de open subtaken mee af. Een grote taak opknippen doe je met add_subtasks; stel dat voor, maak ze alleen na akkoord van Marc." },
@@ -574,9 +578,9 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
     "list_tasks",
     {
       title: "Taken zoeken",
-      description: "Lijst met taken. view: today (incl. achterstallig), overdue, upcoming, open, someday (zonder datum), done, all.",
+      description: "Lijst met taken. view: today (incl. achterstallig), overdue, upcoming, open, someday (zonder datum), waiting (wacht op iemand), done, all.",
       inputSchema: {
-        view: z.enum(["today", "overdue", "upcoming", "open", "someday", "done", "all"]).optional(),
+        view: z.enum(["today", "overdue", "upcoming", "open", "someday", "waiting", "done", "all"]).optional(),
         area: area.optional(),
         client: z.string().optional().describe("Klant-id of naam"),
         projectId: z.string().uuid().optional(),
@@ -620,6 +624,72 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
       if (learning !== undefined) patch.learningId = await resolveLearning(learning);
       if (goal !== undefined) patch.goalId = goal ? (await resolveGoal(goal)).id : null;
       return json(await data.updateTask(id, patch));
+    },
+  );
+
+  /* ---- Taaksjablonen (1 december) ---- */
+
+  server.registerTool(
+    "list_task_templates",
+    {
+      title: "Taaksjablonen",
+      description: "Sjablonen voor terugkerend werk (naam, taaktitel, subtaken). Gebruik er een met use_task_template.",
+      annotations: { readOnlyHint: true },
+    },
+    async () => json((await templates.listTemplates()).map((t) => ({ id: t.id, name: t.name, title: t.title, area: t.area, estimateMin: t.estimateMin, subtasks: t.subtasks }))),
+  );
+
+  server.registerTool(
+    "use_task_template",
+    {
+      title: "Taak uit sjabloon",
+      description: "Maak een taak met subtaken uit een sjabloon. {klant}, {maand} en {jaar} in de titels worden ingevuld.",
+      inputSchema: {
+        template: z.string().describe("Sjabloon (id of naam)"),
+        planDate: isoDate.nullable().optional(),
+        dueDate: isoDate.nullable().optional(),
+        client: z.string().nullable().optional().describe("Klant (id of naam)"),
+        projectId: z.string().uuid().nullable().optional(),
+      },
+    },
+    async ({ template, client, ...rest }) => {
+      const r = await templates.applyTemplate(template, { ...rest, clientId: await resolveClient(client) });
+      return json({ task: { id: r.task.id, title: r.task.title }, subtasks: r.subtasks.map((x) => x.title) });
+    },
+  );
+
+  server.registerTool(
+    "save_task_template",
+    {
+      title: "Sjabloon maken of wijzigen",
+      description: "Maak een taaksjabloon, of wijzig een bestaand (template = id of naam). Alleen op verzoek van Marc.",
+      inputSchema: {
+        template: z.string().optional().describe("Bestaand sjabloon om te wijzigen; leeg = nieuw"),
+        name: z.string().optional(),
+        title: z.string().optional().describe("Titel van de taak, mag {klant}, {maand}, {jaar} bevatten"),
+        area: area.optional(),
+        estimateMin: z.number().int().positive().nullable().optional(),
+        notes: z.string().nullable().optional(),
+        subtasks: z.array(z.string().min(1)).max(50).optional(),
+      },
+    },
+    async ({ template, ...rest }) => {
+      if (template) return json(await templates.updateTemplate(template, rest));
+      if (!rest.name) throw new Error("Geef een naam voor het nieuwe sjabloon.");
+      return json(await templates.createTemplate({ ...rest, name: rest.name, title: rest.title ?? rest.name }));
+    },
+  );
+
+  server.registerTool(
+    "delete_task_template",
+    {
+      title: "Sjabloon verwijderen",
+      description: "Verwijder een taaksjabloon (id of naam). Taken die ermee gemaakt zijn blijven bestaan.",
+      inputSchema: { template: z.string() },
+    },
+    async ({ template }) => {
+      await templates.deleteTemplate(template);
+      return json({ ok: true });
     },
   );
 

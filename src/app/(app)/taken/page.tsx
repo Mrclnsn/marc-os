@@ -11,6 +11,7 @@ const VIEWS: { key: TaskView; label: string }[] = [
   { key: "today", label: "Vandaag" },
   { key: "upcoming", label: "Komende 14 dagen" },
   { key: "someday", label: "Zonder datum" },
+  { key: "waiting", label: "Wacht op" },
   { key: "done", label: "Afgerond" },
 ];
 
@@ -65,6 +66,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
               {v.label}
             </Link>
           ))}
+          <Link href="/taken/sjablonen" className="tab">Sjablonen</Link>
         </div>
       </PageHeader>
       <div className="flex flex-wrap items-center gap-1">

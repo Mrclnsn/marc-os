@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatShort } from "@/lib/dates";
 import { notFound } from "next/navigation";
 import { AttachmentSection } from "@/components/attachment-parts";
 import { SectionTitle } from "@/components/brand";
@@ -33,6 +34,9 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           <Field label="Status"><TaskStatusSelect value={task.status} /></Field>
           <Field label="Gebied"><AreaSelect value={task.area} /></Field>
           <Field label="Prioriteit"><PrioritySelect value={task.priority} /></Field>
+          <Field label={task.waitingSince ? `Wacht op (sinds ${formatShort(task.waitingSince)})` : "Wacht op"}>
+            <input name="waitingFor" defaultValue={task.waitingFor ?? ""} placeholder="Wie of wat? Leeg = niet wachten" className="input w-full" autoComplete="off" />
+          </Field>
           <Field label="Klant"><ClientSelect clients={options.clients} value={task.clientId} /></Field>
           <Field label="Project"><ProjectSelect projects={options.projects} value={task.projectId} /></Field>
           <Field label="Herhaling"><RecurrenceSelect value={task.recurrence} /></Field>

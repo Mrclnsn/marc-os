@@ -256,6 +256,9 @@ export const tasks = pgTable(
     sortOrder: integer("sort_order"),
     // Draagt direct bij aan dit doel (los van het project)
     goalId: uuid("goal_id").references((): AnyPgColumn => goals.id, { onDelete: "set null" }),
+    // Wachten op (1 december): op wie of wat, en sinds wanneer (gezet als de status naar "waiting" gaat)
+    waitingFor: text("waiting_for"),
+    waitingSince: date("waiting_since"),
     completedAt: timestamp("completed_at", { withTimezone: true }),
     ...timestamps,
   },
@@ -268,6 +271,23 @@ export const tasks = pgTable(
     index("tasks_project_idx").on(t.projectId),
   ],
 );
+
+/**
+ * Taaksjablonen (1 december): een terugkerend stuk werk met vaste subtaken,
+ * bijv. "Nieuwe websiteklant" of "Maandafsluiting". Gebruiken maakt een taak met de subtaken.
+ */
+export const taskTemplates = pgTable("task_templates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  title: text("title").notNull(), // titel van de taak; {klant} en {maand} worden ingevuld
+  area: areaEnum("area").notNull().default("zakelijk"),
+  priority: integer("priority").notNull().default(2),
+  estimateMin: integer("estimate_min"),
+  notes: text("notes"),
+  subtasks: jsonb("subtasks").$type<string[]>().notNull().default([]),
+  sortOrder: integer("sort_order").notNull().default(0),
+  ...timestamps,
+});
 
 export const notes = pgTable(
   "notes",

@@ -64,6 +64,9 @@ export const taskInput = z.object({
   parentId: optId,
   /** Draagt direct bij aan dit doel */
   goalId: optId,
+  /** Wachten op (1 december): op wie of wat; sinds wordt vanzelf gezet */
+  waitingFor: optText,
+  waitingSince: optDate,
 });
 export type TaskInput = z.infer<typeof taskInput>;
 
@@ -214,7 +217,7 @@ async function attachSubtasks(list: TaskWithRefs[]): Promise<TaskWithRefs[]> {
   return list.map((t) => (t.parentId ? t : { ...t, subtasks: subs.get(t.id) ?? [] }));
 }
 
-export type TaskView = "today" | "overdue" | "upcoming" | "open" | "someday" | "done" | "all";
+export type TaskView = "today" | "overdue" | "upcoming" | "open" | "someday" | "waiting" | "done" | "all";
 
 export type TaskFilter = {
   view?: TaskView;
@@ -260,6 +263,9 @@ export async function listTasks(filter: TaskFilter = {}): Promise<TaskWithRefs[]
       break;
     case "done":
       conds.push(eq(tasks.status, "done"));
+      break;
+    case "waiting":
+      conds.push(eq(tasks.status, "waiting"));
       break;
   }
   if (filter.area) conds.push(eq(tasks.area, filter.area));
@@ -359,8 +365,21 @@ async function inheritFromProject<T extends { projectId?: string | null; clientI
   };
 }
 
+/** Wachten op: status waiting zet "sinds"; een andere status wist wacht op. */
+function waitingFields<T extends Partial<TaskInput>>(data: T): T {
+  // Een naam bij "wacht op" betekent wachten, tenzij de taak af is; leegmaken = niet meer wachten
+  if (data.waitingFor && data.status !== "done") data.status = "waiting";
+  else if (data.waitingFor === null && data.status === "waiting") data.status = "todo";
+  if (data.status === "waiting") data.waitingSince ??= today();
+  else if (data.status) {
+    data.waitingFor = null;
+    data.waitingSince = null;
+  }
+  return data;
+}
+
 export async function createTask(input: TaskInput) {
-  const data = await inheritFromProject(await inheritFromParent(taskInput.parse(input)));
+  const data = waitingFields(await inheritFromProject(await inheritFromParent(taskInput.parse(input))));
   const sortOrder = data.parentId ? await nextSubtaskOrder(data.parentId) : null;
   const [row] = await db
     .insert(tasks)
@@ -377,7 +396,12 @@ export async function createSubtasks(parentId: string, titles: string[]) {
 }
 
 export async function updateTask(id: string, patch: Partial<TaskInput>) {
-  const data = await inheritFromProject(await inheritFromParent(taskInput.partial().parse(patch), id));
+  const data = waitingFields(await inheritFromProject(await inheritFromParent(taskInput.partial().parse(patch), id)));
+  // Al aan het wachten: de oorspronkelijke datum houden
+  if (data.status === "waiting" && !patch.waitingSince) {
+    const [cur] = await db.select({ status: tasks.status, since: tasks.waitingSince }).from(tasks).where(eq(tasks.id, id));
+    if (cur?.status === "waiting" && cur.since) data.waitingSince = cur.since;
+  }
   // Zonder plandatum hoort een taak ook niet in een blok of op een tijd
   if (data.planDate === null) {
     data.planBlockId = null;

@@ -9,6 +9,9 @@ import { useModules } from "./modules-context";
 import { DragHandle, SortableList, type DragHandleProps } from "./sortable";
 import { SubtaskChecklist, SubtaskCount } from "./subtask-parts";
 
+const daysSince = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
+
+
 type Props = {
   task: TaskWithRefs;
   today: string;
@@ -85,7 +88,12 @@ export function TaskRow({ task, today, tomorrow, showClient = true, showProject 
             <span className={deadlineSoon ? "font-bold text-nacht" : ""}>deadline {label(task.dueDate, today, tomorrow)}</span>
           )}
           {task.recurrence !== "none" && <span title="Terugkerend">↻</span>}
-          {task.status === "waiting" && <span className="chip">wacht op</span>}
+          {task.status === "waiting" && (
+            <span className="chip" title={task.waitingSince ? `Sinds ${task.waitingSince}` : undefined}>
+              wacht op{task.waitingFor ? ` ${task.waitingFor}` : ""}
+              {task.waitingSince && today && daysSince(task.waitingSince, today) >= 7 ? ` · ${daysSince(task.waitingSince, today)} dagen` : ""}
+            </span>
+          )}
           {task.estimateMin ? <span>{task.estimateMin} min</span> : null}
           {subs.length > 0 && (
             <button

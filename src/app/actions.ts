@@ -49,6 +49,7 @@ function taskFromForm(fd: FormData) {
   if (has(fd, "notes")) out.notes = s(fd, "notes");
   if (has(fd, "parentId")) out.parentId = s(fd, "parentId");
   if (has(fd, "goalId")) out.goalId = s(fd, "goalId");
+  if (has(fd, "waitingFor")) out.waitingFor = s(fd, "waitingFor");
   return out;
 }
 
@@ -56,6 +57,16 @@ export async function createTaskAction(fd: FormData) {
   await requireSession();
   const input = taskFromForm(fd);
   if (!input.title) return;
+  if (has(fd, "quick")) {
+    // Snelle invoer in gewone taal: wat in de tekst staat, gaat voor de velden onder "Meer"
+    const { getOptions } = await import("@/lib/options");
+    const { parseQuickTask } = await import("@/lib/quick-parse");
+    const o = await getOptions();
+    const { chips: _chips, ...p } = parseQuickTask(input.title, today(), { clients: o.clients, projects: o.projects });
+    void _chips;
+    for (const [k, v] of Object.entries(p)) if (v !== undefined) (input as Record<string, unknown>)[k] = v;
+    if (p.clientId && !p.projectId && input.projectId) input.projectId = null;
+  }
   await data.createTask(input as data.TaskInput);
   refresh();
 }
