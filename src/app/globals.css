@@ -39,9 +39,10 @@
   color-scheme: light;
 }
 
-/* Donkere cockpitmodus: achtergrond Nacht, panelen Grafiet, tekst Parel en Steen */
+/* Donkere cockpitmodus (en .nachtstand: de telefoonschermen Mijn dag, Dagplan en Focus uit design v3): achtergrond Nacht, panelen Grafiet, tekst Parel en Steen */
 :root.donker,
-.hud {
+.hud,
+.nachtstand {
   --nacht: #f4f4f4;
   --grafiet: #d6d5dc;
   --steen: #9a98a8;
@@ -288,3 +289,9 @@ body {
   color: var(--steen);
 }
 .hud .genummerd li::before { color: var(--hud); text-shadow: 0 0 12px rgba(103, 232, 249, 0.5); }
+
+/* Telefoonschermen uit design v3 (Mijn dag, Dagplan, Focus): altijd de donkere stand */
+.nachtstand {
+  background: var(--achtergrond);
+  color: var(--grafiet);
+}

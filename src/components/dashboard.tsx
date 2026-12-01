@@ -191,6 +191,9 @@ export function DayRhythm({ day, name }: { day: Cockpit["day"]; name: string | n
                   <span className="shrink-0 text-[11px] tabular-nums text-steen">{b.current ? `nu · tot ${b.end}` : `tot ${b.end}`}</span>
                 </p>
                 {b.tasks.length > 0 && <p className="truncate text-xs text-steen">{b.tasks.join(" · ")}</p>}
+                {b.current && b.kind === "diep_werk" && (
+                  <Link href="/focus" className="mt-1 inline-block text-xs font-bold text-diep hover:underline">Focus starten →</Link>
+                )}
               </div>
             </li>
           ))}
