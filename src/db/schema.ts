@@ -227,10 +227,15 @@ export const tasks = pgTable(
     notes: text("notes"),
     // Stap in een leerplan (gesprek 10)
     learningId: uuid("learning_id").references(() => learningTopics.id, { onDelete: "set null" }),
+    // Subtaken (1 december): een subtaak hangt onder één hoofdtaak, één niveau diep
+    parentId: uuid("parent_id").references((): AnyPgColumn => tasks.id, { onDelete: "cascade" }),
+    // Eigen volgorde (slepen); leeg = nog nooit versleept
+    sortOrder: integer("sort_order"),
     completedAt: timestamp("completed_at", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
+    index("tasks_parent_idx").on(t.parentId),
     index("tasks_status_idx").on(t.status),
     index("tasks_plan_idx").on(t.planDate),
     index("tasks_client_idx").on(t.clientId),

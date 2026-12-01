@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, lte, ne, or, sql, gte } from "drizzle-orm";
 import { z } from "zod";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { clientContacts, clientDocuments, clients, notes, projects, reviews, tasks, websites, type Task } from "@/db/schema";
 import { addDaysIso, nextOccurrence, today, type Recurrence } from "./dates";
@@ -58,6 +59,8 @@ export const taskInput = z.object({
   notes: optText,
   /** Stap in het leerplan van een leeronderwerp (gesprek 10) */
   learningId: optId,
+  /** Hoofdtaak: maakt hier een subtaak van (één niveau diep) */
+  parentId: optId,
 });
 export type TaskInput = z.infer<typeof taskInput>;
 
@@ -161,16 +164,49 @@ export type NoteInput = z.infer<typeof noteInput>;
 /* Taken                                                               */
 /* ------------------------------------------------------------------ */
 
-export type TaskWithRefs = Task & { clientName: string | null; projectName: string | null };
+export type SubtaskItem = Pick<Task, "id" | "title" | "status" | "sortOrder" | "planDate" | "dueDate">;
+
+export type TaskWithRefs = Task & {
+  clientName: string | null;
+  projectName: string | null;
+  /** Titel van de hoofdtaak, als dit een subtaak is */
+  parentTitle?: string | null;
+  /** Subtaken, op volgorde (alleen bij hoofdtaken uit listTasks/getTask) */
+  subtasks?: SubtaskItem[];
+};
+
+const parentTask = alias(tasks, "parent_task");
 
 const taskSelect = {
   task: tasks,
   clientName: clients.name,
   projectName: projects.name,
+  parentTitle: parentTask.title,
 };
 
-function withRefs(rows: { task: Task; clientName: string | null; projectName: string | null }[]): TaskWithRefs[] {
-  return rows.map((r) => ({ ...r.task, clientName: r.clientName, projectName: r.projectName }));
+function withRefs(rows: { task: Task; clientName: string | null; projectName: string | null; parentTitle: string | null }[]): TaskWithRefs[] {
+  return rows.map((r) => ({ ...r.task, clientName: r.clientName, projectName: r.projectName, parentTitle: r.parentTitle }));
+}
+
+const subtaskOrder = [sql`${tasks.sortOrder} asc nulls last`, asc(tasks.createdAt)];
+
+/** Subtaken per hoofdtaak, op volgorde. */
+export async function subtasksOf(parentIds: string[]): Promise<Map<string, SubtaskItem[]>> {
+  const out = new Map<string, SubtaskItem[]>();
+  if (!parentIds.length) return out;
+  const rows = await db
+    .select({ id: tasks.id, title: tasks.title, status: tasks.status, sortOrder: tasks.sortOrder, planDate: tasks.planDate, dueDate: tasks.dueDate, parentId: tasks.parentId })
+    .from(tasks)
+    .where(inArray(tasks.parentId, parentIds))
+    .orderBy(...subtaskOrder);
+  for (const { parentId, ...r } of rows) out.set(parentId!, [...(out.get(parentId!) ?? []), r]);
+  return out;
+}
+
+async function attachSubtasks(list: TaskWithRefs[]): Promise<TaskWithRefs[]> {
+  const parents = list.filter((t) => !t.parentId).map((t) => t.id);
+  const subs = await subtasksOf(parents);
+  return list.map((t) => (t.parentId ? t : { ...t, subtasks: subs.get(t.id) ?? [] }));
 }
 
 export type TaskView = "today" | "overdue" | "upcoming" | "open" | "someday" | "done" | "all";
@@ -185,6 +221,8 @@ export type TaskFilter = {
   search?: string;
   days?: number; // voor upcoming
   limit?: number;
+  /** "eigen" = de volgorde die je zelf sleept; standaard op datum */
+  order?: "datum" | "eigen";
 };
 
 export async function listTasks(filter: TaskFilter = {}): Promise<TaskWithRefs[]> {
@@ -224,21 +262,27 @@ export async function listTasks(filter: TaskFilter = {}): Promise<TaskWithRefs[]
   if (filter.projectId) conds.push(eq(tasks.projectId, filter.projectId));
   if (filter.general) conds.push(eq(tasks.area, "zakelijk"), isNull(tasks.clientId));
   if (filter.search) conds.push(ilike(tasks.title, `%${filter.search}%`));
+  // Subtaken staan onder hun hoofdtaak; alleen met een eigen datum tellen ze los mee
+  if (!filter.search) conds.push(or(isNull(tasks.parentId), sql`${when} is not null`)!);
 
+  const sortOrder = sql`${tasks.sortOrder} asc nulls last`;
   const order =
     view === "done"
       ? [desc(tasks.completedAt)]
-      : [sql`${when} asc nulls last`, asc(tasks.priority), asc(tasks.createdAt)];
+      : filter.order === "eigen"
+        ? [sortOrder, sql`${when} asc nulls last`, asc(tasks.priority), asc(tasks.createdAt)]
+        : [sql`${when} asc nulls last`, sortOrder, asc(tasks.priority), asc(tasks.createdAt)];
 
   const rows = await db
     .select(taskSelect)
     .from(tasks)
     .leftJoin(clients, eq(tasks.clientId, clients.id))
     .leftJoin(projects, eq(tasks.projectId, projects.id))
+    .leftJoin(parentTask, eq(tasks.parentId, parentTask.id))
     .where(conds.length ? and(...conds) : undefined)
     .orderBy(...order)
     .limit(filter.limit ?? 500);
-  return withRefs(rows);
+  return attachSubtasks(withRefs(rows));
 }
 
 export async function getTask(id: string): Promise<TaskWithRefs | null> {
@@ -247,8 +291,55 @@ export async function getTask(id: string): Promise<TaskWithRefs | null> {
     .from(tasks)
     .leftJoin(clients, eq(tasks.clientId, clients.id))
     .leftJoin(projects, eq(tasks.projectId, projects.id))
+    .leftJoin(parentTask, eq(tasks.parentId, parentTask.id))
     .where(eq(tasks.id, id));
-  return withRefs(rows)[0] ?? null;
+  const [task] = await attachSubtasks(withRefs(rows));
+  return task ?? null;
+}
+
+/**
+ * Controleert een hoofdtaak en neemt gebied, klant en project ervan over.
+ * Eén niveau: een subtaak kan zelf geen subtaken hebben.
+ */
+async function inheritFromParent<T extends { parentId?: string | null; projectId?: string | null; clientId?: string | null; area?: "zakelijk" | "prive" }>(input: T, selfId?: string): Promise<T> {
+  if (!input.parentId) return input;
+  if (input.parentId === selfId) throw new Error("Een taak kan niet onder zichzelf hangen");
+  const [p] = await db.select().from(tasks).where(eq(tasks.id, input.parentId));
+  if (!p) throw new Error("Hoofdtaak niet gevonden");
+  if (p.parentId) throw new Error("Subtaken gaan één niveau diep: kies de hoofdtaak zelf");
+  if (selfId) {
+    const [child] = await db.select({ id: tasks.id }).from(tasks).where(eq(tasks.parentId, selfId)).limit(1);
+    if (child) throw new Error("Deze taak heeft zelf subtaken en kan geen subtaak worden");
+  }
+  return {
+    ...input,
+    area: input.area ?? p.area,
+    clientId: input.clientId === undefined ? p.clientId : input.clientId,
+    projectId: input.projectId === undefined ? p.projectId : input.projectId,
+  };
+}
+
+/** Plaats voor een nieuwe subtaak: onderaan de lijst. */
+async function nextSubtaskOrder(parentId: string) {
+  const [r] = await db
+    .select({ max: sql<number | null>`max(${tasks.sortOrder})` })
+    .from(tasks)
+    .where(eq(tasks.parentId, parentId));
+  const [c] = await db.select({ n: sql<number>`count(*)::int` }).from(tasks).where(eq(tasks.parentId, parentId));
+  return Math.max(r?.max ?? -1, (c?.n ?? 0) - 1) + 1;
+}
+
+/**
+ * Eigen volgorde: zet de taken in deze volgorde (0, 1, 2 ...).
+ * Werkt voor een lijst taken en voor de subtaken van één hoofdtaak.
+ */
+export async function reorderTasks(ids: string[]) {
+  const list = z.array(z.string().uuid()).max(1000).parse(ids);
+  if (!list.length) return;
+  await db.execute(sql`
+    update ${tasks} set sort_order = v.pos
+    from (values ${sql.join(list.map((id, i) => sql`(${id}::uuid, ${i}::int)`), sql`, `)}) as v(id, pos)
+    where ${tasks.id} = v.id`);
 }
 
 /** Als een taak aan een project hangt, neem dan klant en gebied van het project over. */
@@ -264,16 +355,24 @@ async function inheritFromProject<T extends { projectId?: string | null; clientI
 }
 
 export async function createTask(input: TaskInput) {
-  const data = await inheritFromProject(taskInput.parse(input));
+  const data = await inheritFromProject(await inheritFromParent(taskInput.parse(input)));
+  const sortOrder = data.parentId ? await nextSubtaskOrder(data.parentId) : null;
   const [row] = await db
     .insert(tasks)
-    .values({ ...data, completedAt: data.status === "done" ? new Date() : null })
+    .values({ ...data, sortOrder, completedAt: data.status === "done" ? new Date() : null })
     .returning();
   return row;
 }
 
+/** Meerdere subtaken in één keer onder een hoofdtaak (bijv. een voorstel van Hermes). */
+export async function createSubtasks(parentId: string, titles: string[]) {
+  const out = [];
+  for (const title of titles.map((t) => t.trim()).filter(Boolean)) out.push(await createTask({ title, parentId }));
+  return out;
+}
+
 export async function updateTask(id: string, patch: Partial<TaskInput>) {
-  const data = await inheritFromProject(taskInput.partial().parse(patch));
+  const data = await inheritFromProject(await inheritFromParent(taskInput.partial().parse(patch), id));
   // Zonder plandatum hoort een taak ook niet in een blok of op een tijd
   if (data.planDate === null) {
     data.planBlockId = null;
@@ -302,6 +401,16 @@ export async function completeTask(id: string) {
   if (!row) throw new Error("Taak niet gevonden");
   await onTaskCompleted(row.id);
 
+  // Hoofdtaak af = alle open subtaken af
+  const subs = row.parentId ? [] : await db.select().from(tasks).where(eq(tasks.parentId, row.id)).orderBy(...subtaskOrder);
+  const openSubs = subs.filter((x) => x.status !== "done");
+  if (openSubs.length) {
+    await db
+      .update(tasks)
+      .set({ status: "done", completedAt: new Date() })
+      .where(inArray(tasks.id, openSubs.map((x) => x.id)));
+  }
+
   let next = null;
   if (row.recurrence !== "none") {
     const base = row.planDate ?? row.dueDate ?? today();
@@ -326,8 +435,25 @@ export async function completeTask(id: string) {
         planBlockId: row.planDate ? row.planBlockId : null,
         planTime: row.planDate ? row.planTime : null,
         dueDate: row.dueDate ? (shift !== null ? addDaysIso(nextPlan, shift) : nextPlan) : null,
+        sortOrder: row.sortOrder,
       })
       .returning();
+    // De subtaken komen open mee naar de volgende keer
+    if (subs.length) {
+      await db.insert(tasks).values(
+        subs.map((x, i) => ({
+          title: x.title,
+          area: next!.area,
+          clientId: next!.clientId,
+          projectId: next!.projectId,
+          parentId: next!.id,
+          priority: x.priority,
+          estimateMin: x.estimateMin,
+          notes: x.notes,
+          sortOrder: i,
+        })),
+      );
+    }
   }
   return { completed: row, next };
 }
@@ -347,8 +473,10 @@ export async function reopenTask(id: string) {
 }
 
 export async function deleteTask(id: string) {
+  // Subtaken gaan mee (cascade); hun bijlagen ruimen we zelf op
+  const subs = await db.select({ id: tasks.id }).from(tasks).where(eq(tasks.parentId, id));
   await db.delete(tasks).where(eq(tasks.id, id));
-  await deleteAttachmentsOf("task", id);
+  for (const x of [{ id }, ...subs]) await deleteAttachmentsOf("task", x.id);
 }
 
 /* ------------------------------------------------------------------ */
@@ -731,6 +859,7 @@ export async function completedBetween(fromIso: string, toIso: string) {
     .from(tasks)
     .leftJoin(clients, eq(tasks.clientId, clients.id))
     .leftJoin(projects, eq(tasks.projectId, projects.id))
+    .leftJoin(parentTask, eq(tasks.parentId, parentTask.id))
     .where(
       and(
         eq(tasks.status, "done"),
