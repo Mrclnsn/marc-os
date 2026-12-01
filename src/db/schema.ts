@@ -1424,3 +1424,41 @@ export const documents = pgTable(
 
 export type Contract = typeof contracts.$inferSelect;
 export type DocumentRow = typeof documents.$inferSelect;
+
+/* ------------------------------------------------------------------ */
+/* Media en lezen (1 december)                                          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Boek, film, serie, podcast of artikel: wat Marc wil lezen of kijken, waar hij mee bezig is en wat hij ervan vond.
+ * Studieboeken met een leerdoel horen bij Leren; dit is voor alles daarbuiten (en mag overlappen).
+ */
+export const mediaItems = pgTable(
+  "media_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    title: text("title").notNull(),
+    /** book | film | series | podcast | article | other */
+    kind: text("kind").notNull().default("book"),
+    /** Auteur, regisseur, maker of host */
+    creator: text("creator"),
+    /** want | busy | done | dropped */
+    status: text("status").notNull().default("want"),
+    /** 1 tot 5 */
+    rating: integer("rating"),
+    startedAt: date("started_at"),
+    finishedAt: date("finished_at"),
+    /** Bladzijde of aflevering waar Marc is, en het totaal */
+    progress: integer("progress"),
+    progressTotal: integer("progress_total"),
+    recommendedBy: text("recommended_by"),
+    url: text("url"),
+    notes: text("notes"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("media_items_status_idx").on(t.status, t.kind)],
+);
+
+export type MediaItem = typeof mediaItems.$inferSelect;

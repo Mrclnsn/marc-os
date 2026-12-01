@@ -59,6 +59,7 @@ export const GOAL_SOURCES = {
   quotes_won: { label: "Offertes gewonnen", measure: "auto", agg: "sum", unit: "num", noun: "offertes", modules: ["pipeline"], defaultPer: null, hint: "Offertes met akkoord in de periode." },
   active_clients: { label: "Actieve klanten", measure: "auto", agg: "level", unit: "num", noun: "klanten", hint: "Klanten met status actief." },
   tasks_done: { label: "Taken afgerond", measure: "auto", agg: "sum", unit: "num", noun: "taken", defaultPer: "week", hint: "Afgeronde taken, zakelijk en privé." },
+  books_read: { label: "Boeken uitgelezen", measure: "auto", agg: "sum", unit: "num", noun: "boeken", defaultPer: null, hint: "Boeken op Media met status klaar en een einddatum in de periode." },
   learning_hours: { label: "Uren leren", measure: "auto", agg: "sum", unit: "hours", defaultPer: "week", hint: "Tijd vastgelegd bij leeronderwerpen (alle, of één onderwerp)." },
   health_sessions: { label: "Sportsessies", measure: "health", agg: "sum", unit: "num", noun: "sessies", defaultPer: "week", hint: "Trainingen van minstens 10 minuten, geen wandeling (zoals op Gezondheid)." },
   health_steps: { label: "Stappen per dag", measure: "health", agg: "avg", unit: "num", noun: "stappen", hint: "Gemiddeld over afgelopen dagen met gegevens." },

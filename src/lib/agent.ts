@@ -34,6 +34,7 @@ export const NEVER_AUTO = new Set([
   "delete_task",
   "delete_task_template",
   "delete_fixed_cost",
+  "delete_media",
   "delete_document",
   "delete_note",
   "delete_source",
