@@ -4,7 +4,10 @@ import { PageHeader } from "@/components/brand";
 import { KpiTiles, Panel, type Tile } from "@/components/cockpit";
 import { TrendBars, TrendLine } from "@/components/health-charts";
 import { GoalsForm, WorkoutActions, WorkoutForm } from "@/components/health-parts";
+import { PlanActions, PlanWorkoutForm, ScheduleEditor } from "@/components/training-parts";
 import { healthTrend, healthWeek, lastHealthImport, type HealthDay } from "@/lib/health";
+import { listWorkoutSchedule, trainingWeek, type PlannedWorkoutView } from "@/lib/training";
+import { planLabel } from "@/lib/training-shared";
 import { WORKOUT_KINDS, countsAsSession, fmtMetric, fmtSleep, type MetricKey, type WorkoutKind } from "@/lib/health-shared";
 import { addDaysIso, today, weekStart } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
@@ -31,7 +34,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
   const t = today();
   const dag = sp.dag && isoRe.test(sp.dag) && sp.dag <= t ? sp.dag : null;
   const anchor = dag ?? (sp.week && isoRe.test(sp.week) ? sp.week : t);
-  const [week, trend, last] = await Promise.all([healthWeek(anchor), healthTrend(8, anchor), lastHealthImport()]);
+  const [week, trend, last, plan, schedule] = await Promise.all([healthWeek(anchor), healthTrend(8, anchor), lastHealthImport(), trainingWeek(anchor), listWorkoutSchedule()]);
   const stale = last ? isStale(last.receivedAt) : false;
   const g = week.goals;
   const isThisWeek = week.start === weekStart(t);
@@ -76,7 +79,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
           Week {weekNo} · {shortFmt.format(d12(week.start))} tot {shortFmt.format(d12(week.end))}
         </span>
         {!isThisWeek && <Link href="/gezondheid" className="btn-ghost text-sm">Deze week</Link>}
-        {next <= t && <Link href={`/gezondheid?week=${next}`} className="btn-ghost text-sm">Volgende →</Link>}
+        {next <= addDaysIso(weekStart(t), 7) && <Link href={`/gezondheid?week=${next}`} className="btn-ghost text-sm">Volgende →</Link>}
       </PageHeader>
 
       {!last ? (
@@ -175,7 +178,9 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
         </p>
       </Panel>
 
-      <DayDetail day={selected} t={t} goals={g} />
+      <TrainingPlan plan={plan} t={t} />
+
+      {week.start <= t && <DayDetail day={selected} t={t} goals={g} />}
 
       <Panel title="Laatste 8 weken">
         <div className="grid gap-6 p-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -202,6 +207,19 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
       </Panel>
 
       <div className="grid gap-6 lg:grid-cols-2">
+        <Panel title="Training plannen" aside={<span>een keer, vooruit</span>}>
+          <div className="p-4">
+            <PlanWorkoutForm date={t} />
+          </div>
+        </Panel>
+        <Panel title="Weekschema" aside={<span>elke week, twee weken vooruit gepland</span>}>
+          <div className="p-4">
+            <ScheduleEditor items={schedule.filter((x) => x.active).map((x) => ({ id: x.id, weekday: x.weekday, kind: x.kind, label: planLabel(x), durationMin: x.durationMin, time: x.time }))} />
+          </div>
+        </Panel>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
         <Panel title="Training toevoegen" aside={<span>als hij niet via Apple Health komt</span>}>
           <div className="p-4">
             <WorkoutForm date={t} />
@@ -219,6 +237,48 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
         <Link href="/planning/gewoontes" className="underline">Planning → Gewoontes</Link>.
       </p>
     </div>
+  );
+}
+
+const STATE_LABEL: Record<PlannedWorkoutView["state"], string> = { done: "gedaan", open: "gepland", missed: "gemist", skipped: "overgeslagen" };
+
+/** Trainingsplan van de week: wat gepland is, wat Apple Health of Marc heeft afgevinkt, en extra trainingen. */
+function TrainingPlan({ plan, t }: { plan: Awaited<ReturnType<typeof trainingWeek>>; t: string }) {
+  const days = Array.from({ length: 7 }, (_, i) => addDaysIso(plan.start, i));
+  const summary = plan.planned
+    ? `${plan.done} van ${plan.planned} gedaan${plan.extra ? `, ${plan.extra} extra` : ""} · doel ${plan.goal} per week`
+    : plan.extra
+      ? `${plan.extra} ongeplande ${plan.extra === 1 ? "training" : "trainingen"} · doel ${plan.goal} per week`
+      : `doel ${plan.goal} per week`;
+  return (
+    <Panel title="Trainingsplan" aside={<span>{summary}</span>}>
+      {plan.plans.length === 0 ? (
+        <p className="p-4 text-sm text-steen">Niets gepland deze week. Plan hieronder een training, of zet een weekschema op zodat het vanzelf gaat.</p>
+      ) : (
+        <ul className="divide-y divide-lijn">
+          {days.map((d) => {
+            const list = plan.plans.filter((p) => p.date === d);
+            if (!list.length) return null;
+            return list.map((p, i) => (
+              <li key={p.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm ${p.state === "skipped" ? "opacity-60" : ""}`}>
+                <span className={`w-16 shrink-0 text-xs sm:w-24 ${d === t ? "font-bold text-nacht" : "text-steen"}`}>{i === 0 ? (d === t ? "Vandaag" : dayFmt.format(d12(d))) : ""}</span>
+                <span className={`min-w-0 flex-1 ${p.state === "skipped" ? "line-through" : ""}`}>
+                  <span className="font-bold text-nacht">{planLabel(p)}</span>
+                  <span className="text-steen">
+                    {" "}· {p.time ? `${p.time}, ` : ""}{p.durationMin} min{p.scheduleId ? " · schema" : ""}
+                  </span>
+                  {p.match && <span className="block text-xs text-steen">✓ {p.match.name}{p.match.durationMin ? `, ${p.match.durationMin} min` : ""}{p.match.source === "health" ? " (Apple Health)" : ""}</span>}
+                </span>
+                <span className="flex basis-full items-center gap-2 pl-[76px] sm:basis-auto sm:pl-0">
+                  <span className={`chip text-[11px] ${p.state === "done" ? "bg-nacht text-white" : p.state === "missed" ? "border-nacht text-nacht" : ""}`}>{STATE_LABEL[p.state]}</span>
+                  <PlanActions id={p.id} title={planLabel(p)} state={p.state} status={p.status} matched={!!p.match} />
+                </span>
+              </li>
+            ));
+          })}
+        </ul>
+      )}
+    </Panel>
   );
 }
 

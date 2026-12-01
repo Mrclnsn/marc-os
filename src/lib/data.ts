@@ -21,6 +21,7 @@ export * from "./habits";
 export * from "./health";
 export * from "./goals";
 export * from "./learning";
+export * from "./training";
 export * from "./attachments";
 export { searchKnowledge, searchStatus, syncEmbeddings, type SearchHit, type SearchResult } from "./search";
 

@@ -6,7 +6,8 @@ import { HabitCheckList } from "@/components/habit-parts";
 import { DayRhythmSelect, DropZone, PlanTask, type SlotOption } from "@/components/planning-parts";
 import { PlanningTabs } from "@/components/planning-nav";
 import { setDayRhythmAction } from "@/app/leven-actions";
-import { getDayPlan, getWeekPlan, listHabits, listRhythms, type DayPlan, type TaskWithRefs } from "@/lib/data";
+import { getDayPlan, getWeekPlan, listHabits, listRhythms, workoutPlansByDate, type DayPlan, type PlannedWorkoutView, type TaskWithRefs } from "@/lib/data";
+import { planLabel } from "@/lib/training-shared";
 import { addDaysIso, formatLong, today, weekStart } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
 import { BLOCK_KINDS, PLANNABLE_KINDS, WEEKDAYS, type BlockKind, type Weekday } from "@/lib/rhythm-shared";
@@ -50,7 +51,9 @@ function slotOf(task: TaskWithRefs): string {
 }
 
 async function DayView({ date, t }: { date: string; t: string }) {
-  const [plan, rhythms, habits] = await Promise.all([getDayPlan(date), listRhythms(), date === t ? listHabits() : Promise.resolve([])]);
+  const [plan, rhythms, habits, workouts] = await Promise.all([getDayPlan(date), listRhythms(), date === t ? listHabits() : Promise.resolve([]), workoutPlansByDate(date, date)]);
+  const trainings = workouts.get(date) ?? [];
+  const sportBlockId = plan.blocksPlanned.find((b) => b.kind === "sport")?.id ?? null;
   const slots = daySlots(plan, t);
   const prev = addDaysIso(date, -1);
   const next = addDaysIso(date, 1);
@@ -101,9 +104,10 @@ async function DayView({ date, t }: { date: string; t: string }) {
         {/* Dagindeling */}
         <div className="min-w-0 space-y-5">
           <Panel title="Dagindeling" aside={plan.override ? `ander ritme dan standaard${plan.overrideNote ? ` · ${plan.overrideNote}` : ""}` : plan.rhythm ? <Link href="/planning/dagritme" className="hover:text-nacht">ritme aanpassen</Link> : undefined}>
-            {allDay.length > 0 && (
+            {(allDay.length > 0 || (!sportBlockId && trainings.length > 0)) && (
               <div className="flex flex-wrap gap-1.5 border-b border-lijn px-4 py-2.5">
                 {allDay.map((e, i) => <span key={i} className="chip">Hele dag · {e.title}</span>)}
+                {!sportBlockId && trainings.map((w) => <Link key={w.id} href="/gezondheid" className="chip">Training · {trainingText(w)}</Link>)}
               </div>
             )}
             {items.length === 0 && (
@@ -146,6 +150,15 @@ async function DayView({ date, t }: { date: string; t: string }) {
                           <div className="mt-1 h-1 overflow-hidden rounded-[1px] bg-parel">
                             <div className="accent h-full bg-nacht" style={{ width: `${Math.min(100, Math.round((it.block.plannedMin / it.block.minutes) * 100))}%` }} />
                           </div>
+                        )}
+                        {it.block.id === sportBlockId && trainings.length > 0 && (
+                          <p className="mt-1 text-[11px] text-steen">
+                            Training:{" "}
+                            {trainings.map((w, i) => (
+                              <span key={w.id} className={w.state === "done" ? "font-bold text-nacht" : undefined}>{i > 0 ? ", " : ""}{trainingText(w)}</span>
+                            ))}{" "}
+                            · <Link href="/gezondheid" className="underline decoration-lijn underline-offset-2 hover:decoration-nacht">plan</Link>
+                          </p>
                         )}
                         {(habitsByBlock.get(it.block.id) ?? []).length > 0 && (
                           <p className="mt-1 text-[11px] text-steen">Gewoonte: {habitsByBlock.get(it.block.id)!.join(", ")}</p>
@@ -225,7 +238,7 @@ function TaskPile({ title, tasks, slots, t, empty, showDate = true }: { title: s
 
 async function WeekView({ date, t }: { date: string; t: string }) {
   const monday = weekStart(date);
-  const week = await getWeekPlan(monday);
+  const [week, workouts] = await Promise.all([getWeekPlan(monday), workoutPlansByDate(monday, addDaysIso(monday, 6))]);
   const slots: SlotOption[] = week.days.map((d) => ({ value: `${d.date}|`, label: `${WEEKDAYS[d.weekday as Weekday]} ${dayShort(d.date)}`, group: "Deze week" }));
   const totalPlanned = week.days.reduce((s, d) => s + d.plannedMin, 0);
   const totalWork = week.days.reduce((s, d) => s + (d.workMin ?? 0), 0);
@@ -264,6 +277,11 @@ async function WeekView({ date, t }: { date: string; t: string }) {
                   <span className="hud-mono text-steen">{e.allDay ? "dag" : e.time}</span> {e.title}
                 </p>
               ))}
+              {(workouts.get(d.date) ?? []).map((w) => (
+                <p key={w.id} className={`truncate border-l-[3px] pl-2 text-[12px] ${w.state === "done" ? "border-nacht font-bold text-nacht" : "border-dashed border-steen text-grafiet"}`} title={`Training · ${trainingText(w)}`}>
+                  <span className="hud-mono text-steen">{w.time ?? "sport"}</span> {trainingText(w)}
+                </p>
+              ))}
               {d.blocksPlanned
                 .filter((b) => b.tasks.length > 0)
                 .map((b) => (
@@ -279,7 +297,7 @@ async function WeekView({ date, t }: { date: string; t: string }) {
                   {d.loose.map((task) => <PlanTask key={task.id} task={task} slots={slots} current={slotOf(task)} today={t} compact />)}
                 </div>
               )}
-              {!d.events.length && !d.loose.length && !d.blocksPlanned.some((b) => b.tasks.length) && <p className="px-1 text-[12px] text-steen">Nog niets gepland</p>}
+              {!d.events.length && !d.loose.length && !d.blocksPlanned.some((b) => b.tasks.length) && !workouts.get(d.date)?.length && <p className="px-1 text-[12px] text-steen">Nog niets gepland</p>}
             </div>
           </DropZone>
         ))}
@@ -293,4 +311,10 @@ async function WeekView({ date, t }: { date: string; t: string }) {
       {week.calendarErrors.map((e) => <p key={e} className="text-xs text-steen">{e}</p>)}
     </div>
   );
+}
+
+const TRAINING_STATE: Record<PlannedWorkoutView["state"], string> = { done: "✓ ", open: "", missed: "gemist: ", skipped: "overgeslagen: " };
+/** "✓ Kracht 45 min" */
+function trainingText(w: PlannedWorkoutView) {
+  return `${TRAINING_STATE[w.state]}${planLabel(w)} ${w.durationMin} min`;
 }
