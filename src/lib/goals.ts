@@ -254,6 +254,9 @@ async function sumSource(source: string, from: string, to: string, ctx: Ctx, lea
   switch (source) {
     case "revenue":
       return memo(ctx, `rev:${from}:${to}`, async () => (await effectiveRates("year", ctx.t, { from, to, clampToTracking: false })).totals.revenueCents / 100);
+    case "mb_revenue":
+    case "mb_profit":
+      return memo(ctx, `${source}:${from}:${to}`, async () => (await import("./moneybird")).moneybirdSum(source === "mb_revenue" ? "revenue" : "profit", from, to));
     case "billable_hours":
       return memo(ctx, `bh:${from}:${to}`, async () => (await listTimeEntries({ from, to, area: "zakelijk" })).filter((e) => e.billable).reduce((s, e) => s + e.minutes, 0) / 60);
     case "quotes_won":

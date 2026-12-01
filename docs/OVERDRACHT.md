@@ -129,7 +129,7 @@ De startprompts staan in het werkplan. De open voorstellen uit sectie 5 kunnen v
 - Hermes-instellingen staan in `hermes/config.yaml.template`, `hermes/whatsapp.yaml.template` en `hermes/SOUL.md`; `update.sh` zet ze op de server.
 - Lessen: `hermes pm install` werkt niet in de Hermes-image (geen pnpm), daarom een eigen `stt`-container; faster-whisper 1.1.1 mist `requests`, PyAV 17+ breekt `decode_audio`; een geannuleerde WhatsApp-koppeling mag WhatsApp niet aanzetten (setup controleert `creds.json`).
 
-**Geheimen in `/opt/marc-os/.env`** (nooit in git; `ensure-env.sh` vult ontbrekende aan): `POSTGRES_PASSWORD`, `SESSION_SECRET`, `APP_PASSWORD_HASH`, `MCP_TOKEN`, `BACKUP_PASSPHRASE`, `ANTHROPIC_API_KEY`, `HERMES_API_KEY`, `HERMES_MCP_TOKEN`, `HERMES_MODEL`, `HERMES_WEBHOOK_SECRET`, `WHATSAPP_APPROVE_TOKEN`, `WHATSAPP_NUMBER`, `WHATSAPP_HOME_CHANNEL`, `HERMES_WHATSAPP`, `STT_API_KEY`, `COMPOSE_PROFILES`, optioneel `CALENDAR_ICS_URLS`, `EMBEDDING_PROVIDER`, `EMBEDDING_API_KEY`.
+**Geheimen in `/opt/marc-os/.env`** (nooit in git; `ensure-env.sh` vult ontbrekende aan): `POSTGRES_PASSWORD`, `SESSION_SECRET`, `APP_PASSWORD_HASH`, `MCP_TOKEN`, `BACKUP_PASSPHRASE`, `ANTHROPIC_API_KEY`, `HERMES_API_KEY`, `HERMES_MCP_TOKEN`, `HERMES_MODEL`, `HERMES_WEBHOOK_SECRET`, `WHATSAPP_APPROVE_TOKEN`, `WHATSAPP_NUMBER`, `WHATSAPP_HOME_CHANNEL`, `HERMES_WHATSAPP`, `STT_API_KEY`, `COMPOSE_PROFILES`, optioneel `CALENDAR_ICS_URLS`, `MONEYBIRD_TOKEN`, `MONEYBIRD_ADMINISTRATION_ID`, `EMBEDDING_PROVIDER`, `EMBEDDING_API_KEY`.
 
 **Docker Compose-diensten:** `db` (pgvector/pg17), `migrate`, `app`, `hermes` (profiel `hermes`), `stt`, `caddy`. Volumes: `db-data`, `stt-models`, `caddy-data`, `caddy-config`; mappen `backups/`, `hermes-data/`, `obsidian/`, `logs/`.
 

@@ -1224,3 +1224,24 @@ export type AgentRoutineRun = typeof agentRoutineRuns.$inferSelect;
 export type AgentLogRow = typeof agentLog.$inferSelect;
 export type ChatThread = typeof chatThreads.$inferSelect;
 export type ChatMessage = typeof chatMessages.$inferSelect;
+
+/* ------------------------------------------------------------------ */
+/* Moneybird (1 december): omzet, kosten en winst van MLC per maand     */
+/* ------------------------------------------------------------------ */
+
+export type MoneybirdLine = { group: string; ledgerId: string; name: string; cents: number };
+
+/**
+ * Winst-en-verliesrekening per maand, opgehaald uit Moneybird (alleen lezen).
+ * Bedragen in centen, exclusief btw. Een maand wordt overschreven bij elke synchronisatie.
+ */
+export const moneybirdMonths = pgTable("moneybird_months", {
+  month: text("month").primaryKey(), // YYYY-MM
+  revenueCents: integer("revenue_cents").notNull().default(0),
+  expensesCents: integer("expenses_cents").notNull().default(0),
+  profitCents: integer("profit_cents").notNull().default(0),
+  lines: jsonb("lines").$type<MoneybirdLine[]>().notNull().default([]),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type MoneybirdMonth = typeof moneybirdMonths.$inferSelect;
