@@ -355,6 +355,8 @@ export type GoalRow = Goal & {
   milestones: { done: number; total: number };
   /** Wacht op een module die uit staat */
   inactiveModules: string[];
+  /** Verloop voor de sparkline (design v3): handmatige standen binnen de periode, oud naar nieuw; null als er te weinig zijn */
+  spark: number[] | null;
 };
 
 type Loaded = { list: Goal[]; ms: GoalMilestone[]; entries: GoalEntry[]; projectsDone: Set<string>; habitTitles: Map<string, string>; learningTitles: Map<string, string> };
@@ -457,9 +459,27 @@ async function evaluate(g: Goal, all: Loaded, ctx: Ctx, rows: Map<string, GoalRo
     childIds: children.map((c) => c.id),
     milestones: { done: msDone, total: myMs.length },
     inactiveModules,
+    spark: (() => {
+      const vals = all.entries.filter((e) => e.goalId === g.id && e.date >= g.startDate && e.date <= g.endDate).map((e) => Number(e.value));
+      return vals.length >= 2 ? vals.slice(-12) : null;
+    })(),
   };
   rows.set(g.id, row);
   return row;
+}
+
+/** Mijlpalen met een datum in deze maand (of eerder en nog open), voor de doelenpagina (design v3). */
+export async function milestonesThisMonth(): Promise<{ id: string; goalId: string; goalTitle: string; title: string; dueDate: string; done: boolean }[]> {
+  const t = today();
+  const monthEnd = `${t.slice(0, 7)}-31`;
+  const monthStart = `${t.slice(0, 7)}-01`;
+  const all = await loadAll(false);
+  return all.ms
+    .filter((m) => m.dueDate && m.dueDate <= monthEnd)
+    .map((m) => ({ m, done: milestoneDone(m, all.projectsDone) }))
+    .filter(({ m, done }) => (done ? m.dueDate! >= monthStart : true))
+    .sort((a, b) => a.m.dueDate!.localeCompare(b.m.dueDate!))
+    .map(({ m, done }) => ({ id: m.id, goalId: m.goalId, goalTitle: all.list.find((g) => g.id === m.goalId)?.title ?? "", title: m.title, dueDate: m.dueDate!, done }));
 }
 
 /** Alle doelen met status. Standaard zonder gearchiveerde. Volgorde: hoofddoel, lopend, komend, afgelopen. */
