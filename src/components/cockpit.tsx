@@ -100,13 +100,13 @@ export type Tile = Omit<Kpi, "key"> & { key: string };
 function KpiTile({ k }: { k: Tile }) {
   const inner = (
     <>
-      <span aria-hidden className={`accent absolute left-0 top-0 h-[3px] bg-nacht ${k.alert ? "w-full" : "w-10"}`} />
+      <span aria-hidden className={`accent absolute inset-x-0 top-0 h-[3px] ${k.alert ? "bg-rood" : "bg-nacht"}`} />
       <span className="hud-mono block text-[11px] uppercase tracking-[0.14em] text-steen">{k.label}</span>
       <span className="glow hud-mono mt-2 block text-3xl font-bold leading-none tabular-nums text-nacht">{k.value}</span>
       {k.sub && <span className="mt-1.5 block truncate text-xs text-steen">{k.sub}</span>}
     </>
   );
-  const cls = "card hoeken relative block min-w-0 px-4 pb-3.5 pt-4";
+  const cls = "card hoeken relative block min-w-0 overflow-hidden px-4 pb-3.5 pt-4";
   return k.href ? (
     <Link href={k.href} className={`${cls} transition-colors hover:border-nacht`}>{inner}</Link>
   ) : (

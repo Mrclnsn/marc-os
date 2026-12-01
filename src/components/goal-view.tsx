@@ -4,16 +4,16 @@ import type { GoalRow } from "@/lib/goals";
 
 /* Weergave van doelen (gesprek 10): status, balk met "waar je nu zou moeten zijn", kaart. Zonder hooks: ook op de server. */
 
-/** Status als label. Goed = gevuld, achter = omlijnd, risico = omlijnd en vet met teken. Eén kleur (MLC), vorm draagt de betekenis. */
+/** Status als label (design v3): goed klein in groen, achter omlijnd, risico in rood met teken. Vorm draagt de betekenis ook zonder kleur. */
 export function StatusChip({ status, className = "" }: { status: GoalStatus; className?: string }) {
   const tone = STATUS_TONE[status];
   const cls =
     tone === "good"
-      ? "bg-nacht text-op-nacht"
+      ? "bg-ok-zacht text-ok"
       : tone === "warn"
         ? "border border-nacht text-nacht"
         : tone === "bad"
-          ? "border-2 border-nacht font-bold text-nacht"
+          ? "border border-rood bg-rood-zacht font-bold text-rood"
           : "bg-parel text-steen";
   return (
     <span className={`hud-mono inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-sm px-1.5 py-0.5 text-[11px] uppercase tracking-[0.08em] ${cls} ${className}`}>
