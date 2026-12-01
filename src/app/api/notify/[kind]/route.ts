@@ -19,6 +19,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ kind: s
   if (!tokenOk(bearer)) return new Response("Geen toegang", { status: 401 });
   const { kind } = await params;
 
+  if (kind === "blocks") {
+    // Focus voorbij: vastgehouden meldingen nu sturen (deze cron draait elke 5 minuten)
+    const { takeExpiredHeld } = await import("@/lib/focus");
+    const { releaseHeld } = await import("@/lib/push");
+    const held = await takeExpiredHeld();
+    if (held) await releaseHeld(held);
+  }
+
   if (kind === "routines") {
     const { tickRoutines } = await import("@/lib/routines");
     return Response.json({ kind, ...(await tickRoutines()) });

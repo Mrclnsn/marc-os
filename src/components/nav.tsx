@@ -9,6 +9,7 @@ type Item = { href: string; label: string; module?: ModuleKey };
 
 const items: Item[] = [
   { href: "/", label: "Vandaag" },
+  { href: "/dag", label: "Mijn dag" },
   { href: "/planning", label: "Planning" },
   { href: "/gezondheid", label: "Gezondheid" },
   { href: "/doelen", label: "Doelen" },
@@ -29,8 +30,8 @@ const items: Item[] = [
   { href: "/hermes", label: "Hermes" },
 ];
 
-/** Vijf vaste plekken in de onderbalk op de telefoon; de rest staat in de kop. */
-const BOTTOM = ["/", "/planning", "/inbox", "/taken", "/projecten"];
+/** Vijf vaste plekken in de onderbalk op de telefoon; de rest staat in de kop. Mijn dag (design v3) is het telefoonscherm. */
+const BOTTOM = ["/", "/dag", "/planning", "/inbox", "/taken"];
 
 export function Nav({ inbox, pending = 0, footer, modules }: { inbox: number; pending?: number; footer: React.ReactNode; modules: Modules }) {
   const path = usePathname();

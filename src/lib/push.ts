@@ -10,6 +10,7 @@ import { daysBetween, today } from "./dates";
 import { blockTaskTitles, dayRhythm, nowMinutes } from "./rhythm";
 import { listHabits } from "./habits";
 import { PLANNABLE_KINDS, toMin, type BlockKind } from "./rhythm-shared";
+import { holdIfFocused, takeExpiredHeld, type HeldPush } from "./focus";
 
 /* ------------------------------------------------------------------ */
 /* Soorten meldingen en voorkeuren                                     */
@@ -146,6 +147,12 @@ export type PushResult = { skipped?: string; devices: number; sent: number; fail
  */
 export async function sendPush(msg: PushMessage, kind?: PushKind): Promise<PushResult> {
   if (kind && !(await getPushPrefs())[kind]) return { skipped: `${PUSH_KINDS[kind].label} staat uit`, devices: 0, sent: 0, failed: 0, removed: 0 };
+  // Focus (design v3): meldingen met een soort wachten tot de focus voorbij is; systeemmeldingen gaan altijd door
+  if (kind && kind !== "system") {
+    const expired = await takeExpiredHeld();
+    if (expired) await releaseHeld(expired);
+    if (await holdIfFocused({ title: msg.title, body: msg.body, url: msg.url, kind })) return { skipped: "Vastgehouden tijdens focus", devices: 0, sent: 0, failed: 0, removed: 0 };
+  }
   const subs = await listDevices();
   if (!subs.length) return { skipped: "Geen apparaten aangemeld", devices: 0, sent: 0, failed: 0, removed: 0 };
 
@@ -188,6 +195,18 @@ export async function sendPush(msg: PushMessage, kind?: PushKind): Promise<PushR
   return result;
 }
 
+/** Na een focusblok: de vastgehouden meldingen in één bericht. */
+export async function releaseHeld(held: HeldPush[]): Promise<PushResult | null> {
+  if (!held.length) return null;
+  const titles = [...new Set(held.map((h) => h.title))];
+  return sendPush({
+    title: `${held.length} ${held.length === 1 ? "melding" : "meldingen"} tijdens je focus`,
+    body: titles.slice(0, 4).join(" · ") + (titles.length > 4 ? " · ..." : ""),
+    url: held.length === 1 && held[0]!.url ? held[0]!.url : "/focus",
+    tag: "focus-held",
+  });
+}
+
 /* ------------------------------------------------------------------ */
 /* Vaste meldingen                                                     */
 /* ------------------------------------------------------------------ */
@@ -215,10 +234,10 @@ export async function morningMessage(): Promise<PushMessage> {
     // Agenda niet bereikbaar: melding zonder afspraak
   }
 
-  if (!open.length) return { title: "Goedemorgen", body: `Niets gepland voor vandaag.${first} Kies in de cockpit je 1 tot 3 kerntaken.`, url: "/", tag: "morning" };
+  if (!open.length) return { title: "Goedemorgen", body: `Niets gepland voor vandaag.${first} Kies in de cockpit je 1 tot 3 kerntaken.`, url: "/dag", tag: "morning" };
   const top = open[0]?.title;
   const body = `${plural(open.length, "taak", "taken")} voor vandaag${overdue ? `, waarvan ${overdue} achterstallig` : ""}.${first}${top ? ` Eerst: ${top}.` : ""}`;
-  return { title: "Goedemorgen", body, url: "/", tag: "morning" };
+  return { title: "Goedemorgen", body, url: "/dag", tag: "morning" };
 }
 
 /** Deadlines: taken met een deadline vandaag of eerder die nog open staan. */
