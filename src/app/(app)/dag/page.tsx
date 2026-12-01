@@ -11,6 +11,8 @@ import { addDaysIso, formatLong } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
 import { planMoves } from "@/lib/dayplan";
 import { getFocus, isActive } from "@/lib/focus";
+import { getEntry } from "@/lib/journal";
+import { MOODS } from "@/lib/journal-shared";
 
 export const metadata = { title: "Mijn dag" };
 
@@ -20,6 +22,7 @@ export const metadata = { title: "Mijn dag" };
  */
 export default async function DayPage() {
   const [c, pending, moves, focus] = await Promise.all([getCockpit(), agent.listProposals({ status: "pending", limit: 20 }), planMoves(), getFocus()]);
+  const journal = await getEntry(c.date);
   const others = await Promise.all(pending.filter((p) => p.tool !== "plan_task").map(toView));
   const hour = Number(new Intl.DateTimeFormat("nl-NL", { hour: "numeric", hour12: false, timeZone: "Europe/Amsterdam" }).format(new Date()));
   const hello = hour < 6 ? "Goedenacht" : hour < 12 ? "Goedemorgen" : hour < 18 ? "Goedemiddag" : "Goedenavond";
@@ -66,6 +69,17 @@ export default async function DayPage() {
         <Link href="/focus" className="rounded-sm bg-diep px-4 py-3 text-center text-sm font-bold text-op-nacht">{focusOn ? "Naar je focus" : "Focus starten"}</Link>
         <Link href="/dag/plan" className="btn py-3">{moves.length ? `Dagplan (${moves.length})` : "Dagplan"}</Link>
       </div>
+
+      {/* Dagboek: 's avonds even stilstaan */}
+      {hour >= 17 && (
+        <Link href="/dagboek" className="card flex items-center justify-between gap-3 px-4 py-3">
+          <span className="min-w-0">
+            <span className="block text-sm font-bold text-nacht">{journal?.mood ? `Vandaag: ${MOODS[journal.mood - 1]!.label.toLowerCase()} ${MOODS[journal.mood - 1]!.face}` : "Hoe was je dag?"}</span>
+            <span className="block text-xs text-steen">{journal ? "Je dagboek van vandaag aanvullen" : "Stemming en twee zinnen in je dagboek"}</span>
+          </span>
+          <span className="shrink-0 text-sm font-bold text-diep">Dagboek →</span>
+        </Link>
+      )}
 
       {/* Vandaag */}
       <section>

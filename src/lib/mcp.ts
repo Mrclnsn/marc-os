@@ -1,4 +1,5 @@
 import "server-only";
+import * as journal from "./journal";
 import * as templates from "./templates";
 import { sendPush } from "./push";
 import { timingSafeEqual } from "node:crypto";
@@ -270,6 +271,7 @@ const INSTRUCTION_LINES: { text: string; module?: ModuleKey }[] = [
   { text: "- Subtaken: een taak kan subtaken hebben (één niveau diep), te zien als subtasks (done/total) bij de taak. Subtaken zonder eigen datum staan alleen onder hun hoofdtaak. Een hoofdtaak afronden rondt de open subtaken mee af. Een grote taak opknippen doe je met add_subtasks; stel dat voor, maak ze alleen na akkoord van Marc." },
   { text: "- Dagritme en planning: elke dag heeft een dagritme (werkdag, vrijdag, weekend ...) met vaste blokken (dagstart, diep werk, administratie, sport, pauze, dagafsluiting). Taken plan je met plan_task op een dag en in een blok (timeblocking), eventueel op een tijd. get_day_plan geeft per blok de taken, de beschikbare werktijd en wat ingeschat is; get_week_plan de hele week plus taken zonder plek. Een voorstel voor de dagindeling (ochtendbriefing) zet zware taken in diep werk, klein werk in klantwerk of administratie, en past binnen de tijd van het blok (estimateMin). Verplaats taken alleen als Marc daarom vraagt of het voorstel goedkeurt. Voor Hermes: een dagindeling zijn losse plan_task-voorstellen (met reden); Marc ziet ze samen op Dagplan (telefoon) en keurt ze in één keer goed. Tijdens een focusblok houdt Marc OS pushmeldingen vast tot het einde." },
   { text: "- Gewoontes: list_habits geeft per gewoonte of hij vandaag moet, of hij gedaan is, de reeks en het percentage van week en maand. Vink af met check_habit (op naam mag: \"sport\"). Noem in de briefing en dagafsluiting welke gewoontes nog open staan; in de weekreview de reeksen en percentages." },
+  { text: "- Dagboek: één notitie per dag met stemming en energie (1 tot 5), tekst, dankbaar en labels (get_journal, write_journal). Schrijf alleen Marc's eigen woorden; vraag in de dagafsluiting naar zijn stemming als die nog ontbreekt. Noem in de weekreview de gemiddelde stemming en wat opvalt, zonder oordeel of advies." },
   { text: "- Gezondheid: Apple Health komt dagelijks binnen (stappen, beweegminuten, actieve energie, slaap, gewicht, voeding met eiwit/koolhydraten/vet, en trainingen). get_health geeft per dag de waarden en per week de sportsessies tegenover het doel (training van minstens 10 minuten, geen wandeling), gemiddelden en gewicht; met weeks ook de trend. Noem in de briefing kort de slaap van vannacht en de sportsessies van deze week; in de weekreview sport, stappen, slaap en gewicht tegenover de doelen (\"drie trainingen deze week, doel is vier\"). Een training die niet via Apple Health binnenkomt, leg je vast met log_workout als Marc dat vraagt. Gewoontes kunnen een healthRule hebben: die worden automatisch afgevinkt (bron health). Geef geen medisch advies; benoem alleen wat de cijfers laten zien." },
   { text: "- Verlanglijst: wensen privé en zakelijk in eigen categorieën (list_wishes, get_wish). Zet iets op de lijst met add_wish (een productlink is het best: Marc OS leest titel en prijs). Marc OS leest elke ochtend de prijzen en meldt flinke dalingen. Goedkoper zoeken: dezelfde productversie (EAN of typenummer) bij een andere grote webwinkel, en vastleggen met add_wish_offer. Gekocht of hoeft niet meer: update_wish met status. Koop nooit zelf iets." },
   { text: "- Geld: get_finance geeft omzet, kosten en winst van MLC uit Moneybird per maand, kwartaal of jaar (exclusief btw, winst voor belasting), met vergelijking met de vorige periode en vorig jaar en de grootste kostenposten. Noem in de weekreview de omzet en winst van de lopende maand tegenover dezelfde maand vorig jaar; in een maand- of kwartaalreview ook de grootste kosten. Alleen lezen: Moneybird wordt nooit gewijzigd. Geef geen belastingadvies." },
@@ -2087,6 +2089,42 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
   );
 
   /* ---- Gezondheid (gesprek 9) ---- */
+
+  /* ---- Dagboek en stemming (1 december) ---- */
+
+  server.registerTool(
+    "get_journal",
+    {
+      title: "Dagboek lezen",
+      description: "Dagboek van de laatste dagen (stemming en energie 1 tot 5, tekst, dankbaar, labels) en cijfers: reeks, gemiddelden, verbanden met sport, slaap en stappen.",
+      inputSchema: { days: z.number().int().min(1).max(365).optional().describe("Standaard 14"), date: isoDate.optional().describe("Eén dag") },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ days, date }) => {
+      if (date) return json(await journal.getEntry(date));
+      const n = days ?? 14;
+      const [entries, stats] = await Promise.all([journal.listEntries(addDaysIso(today(), -(n - 1))), journal.journalStats(Math.max(30, n))]);
+      return json({ entries: entries.map((e) => ({ date: e.date, mood: e.mood, energy: e.energy, body: e.body, gratitude: e.gratitude, tags: e.tags })), stats });
+    },
+  );
+
+  server.registerTool(
+    "write_journal",
+    {
+      title: "Dagboek schrijven",
+      description: "Schrijf of vul het dagboek van een dag aan (standaard vandaag). append=true zet tekst onder wat er al staat. Alleen met Marc's eigen woorden, nooit zelf verzinnen.",
+      inputSchema: {
+        date: isoDate.optional(),
+        mood: z.number().int().min(1).max(5).nullable().optional().describe("1 zwaar, 2 matig, 3 oké, 4 goed, 5 top"),
+        energy: z.number().int().min(1).max(5).nullable().optional(),
+        body: z.string().nullable().optional(),
+        gratitude: z.string().nullable().optional(),
+        tags: z.array(z.string()).max(12).optional(),
+        append: z.boolean().optional(),
+      },
+    },
+    async (a) => json(await journal.saveEntry(a)),
+  );
 
   server.registerTool(
     "get_health",

@@ -693,6 +693,21 @@ export const reviews = pgTable("reviews", {
   ...timestamps,
 });
 
+/**
+ * Dagboek en stemming (1 december): één notitie per dag met stemming en energie (1 tot 5),
+ * vrije tekst, waar je dankbaar voor bent, en labels. Los van de dag-review van Hermes.
+ */
+export const journalEntries = pgTable("journal_entries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  date: date("date").notNull().unique(),
+  mood: integer("mood"), // 1 zwaar, 5 top
+  energy: integer("energy"), // 1 leeg, 5 vol
+  body: text("body"),
+  gratitude: text("gratitude"),
+  tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+  ...timestamps,
+});
+
 /** Instellingen van de app als sleutel/waarde (bijv. welke modules aan staan). */
 export const settings = pgTable("settings", {
   key: text("key").primaryKey(),
