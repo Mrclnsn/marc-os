@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/brand";
 import { KpiTiles, Panel, type Tile } from "@/components/cockpit";
 import { FinBars } from "@/components/money-charts";
 import { SyncButton } from "@/components/money-parts";
+import { MoneySwitch } from "@/components/money-switch";
 import { today } from "@/lib/dates";
 import { formatEuroRound } from "@/lib/money";
 import {
@@ -66,6 +67,8 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
     <div className="space-y-8">
       <PageHeader eyebrow="Zakelijk · MLC" title="Geld">
         <div className="flex flex-wrap items-center gap-4">
+          <MoneySwitch active="zakelijk" />
+          <span className="h-4 w-px bg-lijn" aria-hidden />
           {FIN_VIEWS.map((v) => (
             <Link key={v.key} href={link(v.key, anchor)} className={v.key === view ? "tab-active" : "tab"}>{v.label}</Link>
           ))}

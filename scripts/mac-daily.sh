@@ -1,7 +1,8 @@
 #!/bin/bash
 # Dagelijkse taak op de Mac (via launchd, zie scripts/mac-install.sh):
 #  1. haalt de nieuwste versleutelde database-back-up op van de VPS (back-up buiten de VPS);
-#  2. werkt optioneel de Obsidian-map bij.
+#  2. werkt optioneel de Obsidian-map bij;
+#  3. stuurt optioneel de privéfinanciën uit het Huishoudboekje (Firefly) naar Marc OS (scripts/firefly-mac.sh).
 # Instellingen in ~/.marc-os.conf, token in ~/.marc-os-token. Logboek: ~/Library/Logs/marc-os.log
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -39,3 +40,6 @@ find "$BACKUP_DIR" -maxdepth 1 -name 'marcos-*.sql.gz.enc' -mtime +"$KEEP_DAYS" 
 if [[ -n "$OBSIDIAN_DIR" ]]; then
   MARC_OS_URL="$URL" MARC_OS_TOKEN="$TOKEN" bash "$HERE/obsidian-mac.sh" "$OBSIDIAN_DIR" || fail "Obsidian-export mislukt"
 fi
+
+# Privéfinanciën (alleen als ~/.marc-os-firefly-token bestaat); een fout hier stopt de back-up niet
+MARC_OS_URL="$URL" MARC_OS_TOKEN="$TOKEN" bash "$HERE/firefly-mac.sh" || osascript -e 'display notification "Privéfinanciën naar Marc OS mislukt, zie het logboek" with title "Marc OS"' >/dev/null 2>&1 || true
