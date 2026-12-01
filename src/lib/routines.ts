@@ -125,12 +125,13 @@ function prompt(key: RoutineKey, ctx: { date: string; modules: Modules }): strin
         "Vat kort samen: wat is gedaan tegenover wat gepland was, welke gewoontes van vandaag nog open staan, en welke open eindjes er zijn.",
         modules.uren ? "Meld het als de timer nog loopt, of als er voor afgeronde klanttaken geen uren staan." : "",
         `Stel voor om taken die vandaag gepland waren en niet af zijn naar de volgende werkdag (${nextWorkday}) te schuiven met plan_task (hooguit 5 voorstellen; geen voorstel voor taken die al later staan).`,
+        "Vraag aan het eind kort hoe Marc zich voelt (stemming 1 tot 5) als het dagboek van vandaag nog leeg is (get_journal); schrijf niets in zijn dagboek zonder dat hij het zegt.",
         "Sluit af met één zin voor morgen: waar Marc mee begint.",
       );
       break;
     case "weekreview": {
       const ws = routinePeriod("weekreview", date);
-      const tools = ["completed_tasks (deze week)", "get_health", "list_goals (running=true)", "list_learning", "list_habits", "list_projects", "list_tasks (view=open)", "get_week_plan voor volgende week"];
+      const tools = ["completed_tasks (deze week)", "get_health", "get_journal (days=7)", "list_goals (running=true)", "list_learning", "list_habits", "list_projects", "list_tasks (view=open)", "get_week_plan voor volgende week"];
       if (modules.uren) tools.push("get_hours (period=month)");
       if (modules.pipeline) tools.push("get_pipeline");
       if (modules.aangiftes) tools.push("list_filings");
@@ -138,7 +139,7 @@ function prompt(key: RoutineKey, ctx: { date: string; modules: Modules }): strin
       lines.push(
         `Vaste routine: weekreview van de week die begon op ${longDate(ws)} (${ws}). Vandaag is het ${longDate(date)}.`,
         `Haal op: ${tools.join(", ")}.`,
-        "Maak een weekreview: wat is bereikt per klant en privé, welke projecten achterlopen, wat structureel blijft liggen, gewoontes (percentage), sport, stappen, slaap en gewicht tegenover de doelen, alle lopende doelen met status en wat er nodig is, en de tijd aan leren.",
+        "Maak een weekreview: wat is bereikt per klant en privé, welke projecten achterlopen, wat structureel blijft liggen, gewoontes (percentage), sport, stappen, slaap en gewicht tegenover de doelen, de stemming van de week uit het dagboek, alle lopende doelen met status en wat er nodig is, en de tijd aan leren.",
         modules.uren ? "Uren per klant (declarabel/totaal), budgetten boven 80% en opvallend lage effectieve uurtarieven." : "",
         modules.afspraken ? "Wat er klaarstaat om te factureren." : "",
         modules.pipeline ? "De pipeline: open leads zonder volgende stap, offertes zonder reactie, gewonnen en verloren." : "",

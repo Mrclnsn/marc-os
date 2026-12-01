@@ -12,6 +12,7 @@ const items: Item[] = [
   { href: "/dag", label: "Mijn dag" },
   { href: "/planning", label: "Planning" },
   { href: "/gezondheid", label: "Gezondheid" },
+  { href: "/dagboek", label: "Dagboek" },
   { href: "/doelen", label: "Doelen" },
   { href: "/verlanglijst", label: "Verlanglijst" },
   { href: "/leren", label: "Leren" },
@@ -35,7 +36,7 @@ const BOTTOM = ["/", "/dag", "/planning", "/inbox", "/taken"];
 
 export function Nav({ inbox, pending = 0, footer, modules }: { inbox: number; pending?: number; footer: React.ReactNode; modules: Modules }) {
   const path = usePathname();
-  const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  const active = (href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
   const visible = items.filter((i) => !i.module || modules[i.module]);
   const top = [...visible.filter((i) => !BOTTOM.includes(i.href)), { href: "/instellingen", label: "Instellingen" }];
 
