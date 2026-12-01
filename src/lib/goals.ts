@@ -512,6 +512,8 @@ export type GoalBarData = {
   /** Lopende doelen per toon: goed (voor/op schema/gehaald), let op (achter), slecht (risico) */
   counts: { good: number; warn: number; bad: number; total: number };
   atRisk: GoalRow[];
+  /** Lopende doelen (met meting), hoofddoel eerst, dan wat aandacht vraagt (design v3: doelenrij op Vandaag) */
+  running: GoalRow[];
 };
 
 /** Het hoofddoel (gekozen, anders het eerste lopende doel bovenaan) en hoe de andere lopende doelen ervoor staan. */
@@ -529,7 +531,11 @@ export async function goalBar(): Promise<GoalBarData> {
     else if (tone === "warn") counts.warn++;
     else if (tone === "bad") counts.bad++;
   }
-  return { goal, counts, atRisk: running.filter((g) => g.eval.status === "at_risk") };
+  const urgency: Partial<Record<GoalRow["eval"]["status"], number>> = { at_risk: 0, behind: 1, on_track: 2, ahead: 3, achieved: 4 };
+  const measured = running
+    .filter((g) => g.eval.status !== "inactive" && g.eval.status !== "no_data")
+    .sort((a, b) => Number(b.id === goal?.id) - Number(a.id === goal?.id) || (urgency[a.eval.status] ?? 9) - (urgency[b.eval.status] ?? 9));
+  return { goal, counts, atRisk: running.filter((g) => g.eval.status === "at_risk"), running: measured };
 }
 
 /** Compacte weergave voor de MCP (Claude, straks Hermes). */

@@ -2,7 +2,9 @@
 
 /*
  * MLC huisstijl: "een lijn, geen ruis."
- * Palet: Nacht, Grafiet, Steen, Parel + wit. Geen accentkleur.
+ * Palet: Nacht, Grafiet, Steen, Parel + wit, met één accent: Diep (indigo, design v3).
+ * Diep alleen voor wat nu telt: het huidige blok, diep werk, focus en het hoofddoel.
+ * Status klein in groen (ok) en rood (rood); verder geen kleur.
  * Lettertype: Calibri (Carlito als webfont-terugval, zelfde maten).
  */
 /*
@@ -27,6 +29,13 @@
   --op-nacht: #ffffff;
   --zijbalk: #16112b;
   --balk: #2c2c2c;
+  --diep: #5a4bd1;
+  --diep-zacht: #5a4bd114;
+  --diep-vlak: #5a4bd10a;
+  --ok: #1f7a55;
+  --ok-zacht: #1f7a5514;
+  --rood: #b3261e;
+  --rood-zacht: #b3261e14;
   color-scheme: light;
 }
 
@@ -43,6 +52,13 @@
   --op-nacht: #16112b;
   --zijbalk: #0f0b1f;
   --balk: #2c2c2c;
+  --diep: #9d93ff;
+  --diep-zacht: #9d93ff22;
+  --diep-vlak: #9d93ff12;
+  --ok: #5fc99a;
+  --ok-zacht: #5fc99a1f;
+  --rood: #ff8a80;
+  --rood-zacht: #ff8a801f;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -58,6 +74,13 @@
     --op-nacht: #16112b;
     --zijbalk: #0f0b1f;
     --balk: #2c2c2c;
+    --diep: #9d93ff;
+    --diep-zacht: #9d93ff22;
+    --diep-vlak: #9d93ff12;
+    --ok: #5fc99a;
+    --ok-zacht: #5fc99a1f;
+    --rood: #ff8a80;
+    --rood-zacht: #ff8a801f;
     color-scheme: dark;
   }
 }
@@ -72,6 +95,14 @@
   --color-op-nacht: var(--op-nacht);
   --color-zijbalk: var(--zijbalk);
   --color-balk: var(--balk);
+  --color-diep: var(--diep);
+  --color-diep-zacht: var(--diep-zacht);
+  --color-diep-vlak: var(--diep-vlak);
+  --color-ok: var(--ok);
+  --color-ok-zacht: var(--ok-zacht);
+  --color-rood: var(--rood);
+  --color-rood-zacht: var(--rood-zacht);
+  --radius-sm: 3px; /* design v3: 3px hoeken */
   --font-sans: Calibri, Carlito, "Segoe UI", system-ui, sans-serif;
 }
 

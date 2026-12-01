@@ -4,8 +4,10 @@ import { getISOWeek, parseISO } from "date-fns";
 import { TaskList } from "@/components/task-row";
 import { QuickAddTask } from "@/components/quick-add";
 import { CaptureForm } from "@/components/attachment-parts";
-import { AgentsPanel, BriefingPanel, GoalBar, HabitsPanel, HourTimeline, KpiTiles, Panel, SignalPanel } from "@/components/cockpit";
-import { CockpitStyleSwitch, LiveClock } from "@/components/cockpit-client";
+import { AgentsPanel, HabitsPanel, KpiTiles, Panel, SignalPanel } from "@/components/cockpit";
+import { CockpitStyleSwitch } from "@/components/cockpit-client";
+import { DayRhythm, GoalRowCards, HermesStrip, InboxPanel, ProjectsPanel, StatRow } from "@/components/dashboard";
+import { SearchCapture } from "@/components/search-capture";
 import { getCockpit } from "@/lib/cockpit";
 import { TIMEZONE, addDaysIso, formatLong } from "@/lib/dates";
 import { COCKPIT_COOKIE, parseCockpitStyle } from "@/lib/modules";
@@ -56,11 +58,11 @@ function greeting() {
 }
 
 /**
- * Vandaag: de cockpit, naar de opzet uit de inspiratievideo.
- * Boven: klok, doelbalk en KPI-tegels. Daaronder drie kolommen:
- * links Hermes en agents, midden briefing, focus en taken, rechts de tijdlijn voor de komende 8 uur en signalen.
- * Twee stijlen per apparaat: Strak (MLC) en Iron Man (HUD met gloed en animaties).
- * Op de telefoon: briefing en focus eerst, dan tijdlijn en signalen, dan Hermes.
+ * Vandaag volgens design v3 (1 december).
+ * Kop met begroeting en samenvatting, zoeken of vastleggen; de briefingstrook van Hermes; vier cijfers;
+ * de doelenrij; drie kolommen: dagritme, klanten en projecten, inbox. Daaronder de taken van vandaag,
+ * gewoontes, signalen en Hermes. Geen agenda en geen focusuren op Vandaag (die staan op Planning).
+ * De stijl Iron Man (HUD) blijft per apparaat te kiezen.
  */
 export default async function TodayPage({ searchParams }: { searchParams: Promise<{ gebied?: string }> }) {
   const { gebied } = await searchParams;
@@ -71,27 +73,33 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const hud = style === "ironman";
   const t = c.date;
   const tomorrow = addDaysIso(t, 1);
+  const open = c.focus.length + c.rest.length;
+  const business = c.kpis.filter((k) => ["uren", "mrr", "factureren", "offertes", "aangiftes"].includes(k.key));
 
   const tabs = [
     { key: undefined, label: "Alles" },
     { key: "zakelijk", label: "Zakelijk" },
     { key: "prive", label: "Privé" },
   ];
+  const events = c.timeline.calendar === "ok" ? ` en ${c.eventsToday === 0 ? "geen afspraken" : c.eventsToday === 1 ? "1 afspraak" : `${c.eventsToday} afspraken`}` : "";
+  const summary = `Je hebt ${c.doneCount} van ${c.doneCount + open} ${c.doneCount + open === 1 ? "taak" : "taken"} af${events} vandaag.${c.rhythm.current ? ` Nu: ${c.rhythm.current}.` : c.rhythm.next ? ` Straks: ${c.rhythm.next}.` : ""}`;
 
   return (
     <div className={`-mx-5 -mb-28 -mt-8 min-h-dvh px-5 pb-36 pt-6 md:-mx-12 md:-mb-16 md:-mt-12 md:px-8 md:pb-24 md:pt-8 ${hud ? "hud" : ""}`}>
       <div className="space-y-5">
-        {/* Kop: datum, begroeting, klok, filter en stijl */}
-        <header className={`flex flex-wrap items-end justify-between gap-x-6 gap-y-3 pb-4 ${hud ? "border-b border-[var(--hud)]/40" : "border-b-[3px] border-nacht"}`}>
+        {/* Kop: datum, begroeting en samenvatting; rechts filter, zoeken en stijl */}
+        <header className={`flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pb-4 ${hud ? "border-b border-[var(--hud)]/40" : "border-b-[3px] border-nacht"}`}>
           <div className="min-w-0">
             <p className="hud-mono eyebrow mb-1.5">
               <span className="capitalize">{formatLong(t)}</span> · week {getISOWeek(parseISO(t))}
               {hud && <span className="ml-2 text-[var(--hud)]">· systemen online</span>}
             </p>
             <h1 className="glow text-3xl font-bold leading-none tracking-tight text-nacht md:text-4xl">{greeting()}, Marc</h1>
+            <p className="mt-2 text-[15px] text-grafiet">{summary}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            <div className="flex gap-4">
+          <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-3 md:w-auto">
+            <SearchCapture />
+            <div className="flex items-center gap-4">
               {tabs.map((tab) => (
                 <Link key={tab.label} href={tab.key ? `/?gebied=${tab.key}` : "/"} className={area === tab.key ? "tab-active" : "tab"}>
                   {tab.label}
@@ -99,21 +107,29 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
               ))}
             </div>
             <CockpitStyleSwitch style={style} />
-            <LiveClock initial={c.nowLabel} tz={TIMEZONE} className="glow hud-mono text-3xl font-bold leading-none text-nacht md:text-4xl" />
+            <Link href="/instellingen" aria-label="Instellingen" className="hidden h-9 w-9 place-items-center rounded-full bg-nacht text-sm font-bold text-op-nacht md:grid">
+              M
+            </Link>
           </div>
         </header>
 
-        <GoalBar goal={c.goal} />
+        <HermesStrip briefing={c.briefing} auto={c.autoBriefing} at={c.briefingAt} pending={agents.pendingTotal} />
 
-        <KpiTiles kpis={c.kpis} />
+        <StatRow c={c} />
 
-        <div className="grid gap-5 min-[1024px]:grid-cols-[minmax(0,1fr)_380px] min-[1360px]:grid-cols-[290px_minmax(0,1fr)_370px] min-[1700px]:grid-cols-[330px_minmax(0,1fr)_420px]">
-          {/* Midden: briefing, braindump, focus en taken */}
-          <div className="min-w-0 space-y-5 min-[1360px]:order-2">
-            <BriefingPanel hud={hud} briefing={c.briefing} auto={c.autoBriefing} at={c.briefingAt} nowLabel={c.nowLabel} />
+        <GoalRowCards goals={c.goalCards} />
 
+        <div className="grid gap-5 lg:grid-cols-3">
+          <DayRhythm day={c.day} name={c.rhythm.name} />
+          <ProjectsPanel projects={c.projects} />
+          <InboxPanel inbox={c.inbox}>
             <CaptureForm />
+          </InboxPanel>
+        </div>
 
+        <div className="grid gap-5 min-[1024px]:grid-cols-[minmax(0,1fr)_380px] min-[1700px]:grid-cols-[minmax(0,1fr)_420px]">
+          {/* Taken van vandaag */}
+          <div id="taken" className="min-w-0 scroll-mt-20 space-y-5">
             <Panel id="vandaag" title="Focus" aside={`${c.doneCount} afgerond vandaag`}>
               <div className="genummerd">
                 <TaskList tasks={c.focus} today={t} tomorrow={tomorrow} empty="Niets meer open voor vandaag. Kies iets uit de komende dagen." />
@@ -132,15 +148,17 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             </Panel>
           </div>
 
-          {/* Rechts: tijdlijn en signalen */}
-          <div className="min-w-0 space-y-5 min-[1360px]:order-3">
-            <HourTimeline window={c.window} timeline={c.timeline} />
+          {/* Rechts: gewoontes, signalen, cijfers van de zaak en Hermes */}
+          <div className="min-w-0 space-y-5">
             <HabitsPanel habits={c.habits} date={t} />
             <SignalPanel signals={c.signals} />
-          </div>
-
-          {/* Links: Hermes en agents (op een smaller scherm onder de rest) */}
-          <div className="min-w-0 space-y-5 min-[1024px]:col-span-2 min-[1360px]:order-1 min-[1360px]:col-span-1">
+            {business.length > 0 && (
+              <div className="grid grid-cols-2 gap-3">
+                {business.map((k) => (
+                  <KpiTiles key={k.key} kpis={[k]} />
+                ))}
+              </div>
+            )}
             <AgentsPanel data={agents} />
           </div>
         </div>

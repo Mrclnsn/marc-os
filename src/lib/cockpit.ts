@@ -15,7 +15,10 @@ import {
   filingSignals,
   hourlyBudgets,
   inboxCount,
+  listNotes,
+  listProjects,
   listReviews,
+  projectPct,
   listTasks,
   pipelineSignals,
   revenueOverview,
@@ -136,6 +139,8 @@ export type Goal = {
   others: { good: number; warn: number; bad: number; total: number } | null;
 };
 
+export type GoalCard = { id: string; title: string; area: string; areaLabel: string; status: GoalStatus; valueLabel: string; targetLabel: string; pct: number; expectedPct: number | null; hint: string; featured: boolean };
+
 export type Cockpit = {
   date: string;
   nowLabel: string;
@@ -155,6 +160,15 @@ export type Cockpit = {
   briefing: { body: string; heading?: string | null } | null;
   habits: HabitToday[];
   rhythm: { name: string | null; current: string | null; next: string | null };
+  /* Design v3 */
+  /** Dagritme van vandaag, het hele dagdeel (niet alleen 8 uur) */
+  day: { id: string; title: string; kind: string; start: string; end: string; past: boolean; current: boolean; tasks: string[] }[];
+  goalCards: GoalCard[];
+  projects: { id: string; title: string; client: string | null; pct: number; open: number; next: string | null }[];
+  inbox: { count: number; items: { id: string; title: string }[] };
+  eventsToday: number;
+  habitTotals: { done: number; total: number; weekPct: number | null };
+  training: { sessions: number; goal: number; today: string[] } | null;
 };
 
 /** Wat er bovenaan moet: achterstallig en hoge prioriteit eerst, dan deadline, dan plandatum. */
@@ -192,13 +206,15 @@ export async function getCockpit(area?: "zakelijk" | "prive"): Promise<Cockpit> 
     modules.aangiftes && work ? filingSignals() : none,
     modules.websites && work ? expiringDomains() : none,
   ]);
-  const [rhythmsByDay, habitList, blockTitles, blockTitlesTomorrow, health, goals] = await Promise.all([
+  const [rhythmsByDay, habitList, blockTitles, blockTitlesTomorrow, health, goals, projectRows, inboxNotes] = await Promise.all([
     dayRhythms([t, tomorrow]),
     listHabits(),
     blockTaskTitles(t),
     blockTaskTitles(tomorrow),
     area === "zakelijk" ? Promise.resolve(null) : healthSnapshot(t),
     goalBar().catch(() => null),
+    listProjects({ area }),
+    listNotes({ type: "inbox", limit: 4 }),
   ]);
   const dayToday = rhythmsByDay.get(t)!;
   const dayTomorrow = rhythmsByDay.get(tomorrow)!;
@@ -464,5 +480,35 @@ export async function getCockpit(area?: "zakelijk" | "prive"): Promise<Cockpit> 
     briefing,
     habits: visibleHabits.map((h) => ({ id: h.id, title: h.title, done: h.doneToday, due: h.dueToday, streak: h.streak, streakUnit: h.streakUnit, weekPct: h.week.pct, frequency: h.whenLabel, block: h.blockTitle, time: h.time, moment: h.momentKey })),
     rhythm: { name: dayToday.rhythm?.name ?? null, current: blockNow ? `${blockNow.title} tot ${blockNow.endTime}` : null, next: blockNext ? `${blockNext.startTime} ${blockNext.title}` : null },
+    day: dayToday.blocks.map((b) => {
+      const from = toMin(b.startTime);
+      const to = toMin(b.endTime);
+      return { id: b.id, title: b.title, kind: b.kind, start: b.startTime, end: b.endTime, past: to <= now, current: from <= now && to > now, tasks: blockTitles.get(b.id) ?? [] };
+    }),
+    goalCards: (goals?.running ?? [])
+      .filter((g) => !area || (area === "zakelijk") === (g.area === "zakelijk"))
+      .slice(0, 4)
+      .map((g) => ({
+        id: g.id,
+        title: g.title,
+        area: g.area,
+        areaLabel: g.areaLabel,
+        status: g.eval.status,
+        valueLabel: g.eval.valueLabel,
+        targetLabel: g.eval.targetLabel,
+        pct: Math.max(0, Math.round(g.eval.pct ?? 0)),
+        expectedPct: g.eval.expectedPct,
+        hint: g.eval.needed ? `Nodig: ${g.eval.needed}` : g.eval.summary,
+        featured: g.id === main?.id,
+      })),
+    projects: projectRows
+      .filter((r) => r.project.status === "active" || r.project.status === "waiting")
+      .sort((a, b) => b.openTasks - a.openTasks)
+      .slice(0, 5)
+      .map((r) => ({ id: r.project.id, title: r.project.name, client: r.clientName, pct: projectPct(r), open: r.openTasks, next: r.nextMilestone?.title ?? r.nextTask })),
+    inbox: { count: inbox, items: inboxNotes.map((n) => ({ id: n.note.id, title: n.note.title })) },
+    eventsToday: eventsToday.length,
+    habitTotals: { done: habitSum.done, total: habitSum.total, weekPct: habitSum.weekPct },
+    training: health && (health.configured || health.week.workouts) ? { sessions: health.week.sessions, goal: health.week.goal, today: health.today.workouts.map((w) => w.name) } : null,
   };
 }
