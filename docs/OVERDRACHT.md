@@ -53,10 +53,10 @@ Migraties: `drizzle/0000` tot en met `0016`. Ze draaien vanzelf bij `update.sh` 
 ## 4. Wat Marc nog moet doen
 
 **Op de VPS:**
-- [ ] `bash /opt/marc-os/scripts/update.sh` voor migratie 0015 (gewoontes) en 0016 (bijlagen), als dat nog niet is gebeurd. Het script mag vaker draaien.
+- [ ] `bash /opt/marc-os/scripts/update.sh` voor migratie 0015 (gewoontes) en 0016 (bijlagen). *Gecontroleerd op 1 december via de MCP-koppeling: de live versie kent het dagdeel bij gewoontes nog niet, dus update.sh is sinds 25 november niet gedraaid.* Het script mag vaker draaien.
 - [ ] Controleren of spraakberichten in WhatsApp nu goed worden omgezet (na de fix met PyAV 16.1.0).
 
-**Inrichten in de app:**
+**Inrichten in de app:** *(stand 1 december via de MCP-koppeling: nog geen gewoontes, doelen, leeronderwerpen of dagritmes, geen gezondheidsdata; agenda werkt)*
 - [ ] Hermes → Routines nalopen (tijden, WhatsApp en/of push)
 - [ ] Instellingen → Hermes: nalopen wat zonder akkoord mag
 - [ ] Agenda-links toevoegen (Instellingen → Agenda)
@@ -67,7 +67,7 @@ Migraties: `drizzle/0000` tot en met `0016`. Ze draaien vanzelf bij `update.sh` 
 **Overig:**
 - [ ] Back-upsleutel (`BACKUP_PASSPHRASE`) in de wachtwoordmanager (controleren)
 - [ ] Mail en website van marclonsain.nl testen na de verhuizing; DKIM aanzetten bij Hostinger-mail
-- [ ] Lokale map `marc-os` op de Mac bijwerken (`git pull`, `npm install`)
+- [x] Lokale map `marc-os` op de Mac bijwerken (`git pull`, `npm install`). *Gedaan op 1 december; typecheck en productie-build slagen.*
 - [ ] Leveranciersregister ISO 27001: Hostinger, Anthropic (API, DPA, geen training op API-data), WhatsApp (Meta), Apple/Google push, later de embedding-provider en een eventuele zoekdienst voor Hermes
 - [ ] In de Anthropic Console (Usage) de werkelijke kosten bekijken en een maandlimiet zetten (bijv. € 50)
 - [ ] Meldingen van het Hermes-nummer op de eigen telefoon dempen (dat nummer staat in de gewone WhatsApp-app op Marc's telefoon)

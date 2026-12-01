@@ -24,6 +24,8 @@
 
 *Aanvulling 1 december 2026: braindump met titel, tekst en bijlagen, en bijlagen bij notities, taken, projecten en bronnen (commit `cb34adc`, migratie 0016). Daarna overdracht naar een nieuw project: `OVERDRACHT.md`.*
 
+*Aanvulling 1 december 2026 (eerste gesprek in het nieuwe project): sectie 4 van de overdracht nagelopen. Lokale map bijgewerkt (pull, install, build slaagt). Via de MCP-koppeling gezien: update.sh op de VPS nog niet gedraaid na 25 november; in de app nog geen gewoontes, doelen, leeronderwerpen, dagritmes of gezondheidsdata.*
+
 *Aanvulling 17 november 2026 (23:30): in gesprek 6 worden de geavanceerde zakelijke modules uit gesprek 1 tot 5 tijdelijk uitgeschakeld, zodat de MVP rustig en overzichtelijk blijft (zie "Modules aan en uit"). Gebouwd in gesprek 6.*
 
 ## Vaste afspraken voor elk gesprek
