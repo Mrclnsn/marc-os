@@ -15,6 +15,7 @@ Met een MCP-koppeling, zodat een AI-assistent (Claude) je kan helpen met de dagp
 | **Inbox** | Braindump. Snel iets vastleggen en later omzetten naar een taak of notitie. |
 | **Taken** | Alle taken met filters: klantwerk, bedrijf algemeen, privé, per klant, zonder datum, afgerond. Subtaken (één niveau) als afvinklijst met teller, en een eigen volgorde die je sleept, ook op de telefoon. |
 | **Projecten** | Als lijst (Klanten, Bedrijf algemeen, Privé) of als bord met kolommen per status waarin je projecten sleept. Voortgang uit de taken, mijlpalen als tijdlijn en een doel waar het project aan bijdraagt. |
+| **Geld** | Omzet, kosten en winst van MLC uit Moneybird (alleen lezen) per maand, kwartaal of jaar: tegels met vergelijking met vorig jaar, grafiek van de laatste periodes, grootste omzet- en kostenrekeningen en een tabel per maand. Doelen kunnen meten op omzet of winst uit Moneybird. |
 | **Klanten** | Per klant een dossier: basis, registratie (KvK, btw), adressen, facturatie, verwerkersovereenkomst, tags, meerdere contactpersonen (één primair), websites, documentlinks, projecten, taken en notities. Filter op status en tag. |
 | **Websites** | Alle websites van klanten met domein, registrar, verloopdatum, hosting, CMS en of hosting en beheer zijn afgenomen. Signaal 30 dagen voor het verlopen van een domein (ook op Vandaag en in `get_overview`). |
 | **Notities** | Gespreksverslagen, besluiten, info en ideeën, te koppelen aan klant of project. |
@@ -88,6 +89,8 @@ Invullen in `.env`:
 | `APP_PASSWORD_HASH` | Op je eigen computer: `npm run hash-password -- "wachtwoord"`, of op de VPS: `docker compose run --rm migrate npx tsx scripts/hash-password.ts "wachtwoord"` |
 | `MCP_TOKEN` | `openssl rand -hex 32` |
 | `CALENDAR_ICS_URLS` | Optioneel, zie Agenda |
+| `MONEYBIRD_TOKEN` | Optioneel: persoonlijke API-sleutel van Moneybird (alleen lezen) voor Geld |
+| `MONEYBIRD_ADMINISTRATION_ID` | Alleen nodig als de sleutel bij meer administraties kan: id van die van MLC |
 
 Bij elke start draait eerst de `migrate`-container (database bijwerken), daarna start de app.
 

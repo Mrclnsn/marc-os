@@ -17,6 +17,7 @@ const items: Item[] = [
   { href: "/taken", label: "Taken" },
   { href: "/projecten", label: "Projecten" },
   { href: "/klanten", label: "Klanten" },
+  { href: "/geld", label: "Geld" },
   { href: "/pipeline", label: "Pipeline", module: "pipeline" },
   { href: "/websites", label: "Websites", module: "websites" },
   { href: "/uren", label: "Uren", module: "uren" },

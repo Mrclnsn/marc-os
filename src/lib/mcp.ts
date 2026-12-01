@@ -267,6 +267,7 @@ const INSTRUCTION_LINES: { text: string; module?: ModuleKey }[] = [
   { text: "- Dagritme en planning: elke dag heeft een dagritme (werkdag, vrijdag, weekend ...) met vaste blokken (dagstart, diep werk, administratie, sport, pauze, dagafsluiting). Taken plan je met plan_task op een dag en in een blok (timeblocking), eventueel op een tijd. get_day_plan geeft per blok de taken, de beschikbare werktijd en wat ingeschat is; get_week_plan de hele week plus taken zonder plek. Een voorstel voor de dagindeling (ochtendbriefing) zet zware taken in diep werk, klein werk in klantwerk of administratie, en past binnen de tijd van het blok (estimateMin). Verplaats taken alleen als Marc daarom vraagt of het voorstel goedkeurt." },
   { text: "- Gewoontes: list_habits geeft per gewoonte of hij vandaag moet, of hij gedaan is, de reeks en het percentage van week en maand. Vink af met check_habit (op naam mag: \"sport\"). Noem in de briefing en dagafsluiting welke gewoontes nog open staan; in de weekreview de reeksen en percentages." },
   { text: "- Gezondheid: Apple Health komt dagelijks binnen (stappen, beweegminuten, actieve energie, slaap, gewicht, voeding met eiwit/koolhydraten/vet, en trainingen). get_health geeft per dag de waarden en per week de sportsessies tegenover het doel (training van minstens 10 minuten, geen wandeling), gemiddelden en gewicht; met weeks ook de trend. Noem in de briefing kort de slaap van vannacht en de sportsessies van deze week; in de weekreview sport, stappen, slaap en gewicht tegenover de doelen (\"drie trainingen deze week, doel is vier\"). Een training die niet via Apple Health binnenkomt, leg je vast met log_workout als Marc dat vraagt. Gewoontes kunnen een healthRule hebben: die worden automatisch afgevinkt (bron health). Geef geen medisch advies; benoem alleen wat de cijfers laten zien." },
+  { text: "- Geld: get_finance geeft omzet, kosten en winst van MLC uit Moneybird per maand, kwartaal of jaar (exclusief btw, winst voor belasting), met vergelijking met de vorige periode en vorig jaar en de grootste kostenposten. Noem in de weekreview de omzet en winst van de lopende maand tegenover dezelfde maand vorig jaar; in een maand- of kwartaalreview ook de grootste kosten. Alleen lezen: Moneybird wordt nooit gewijzigd. Geef geen belastingadvies." },
   { text: "- Trainingsplan: trainingen plan je vooruit (plan_workout) of via een vast weekschema (set_workout_schedule, plant twee weken vooruit). get_training_plan geeft per geplande training of hij gedaan is (automatisch zodra Apple Health een passende training die dag stuurt), open, gemist of overgeslagen. Noem in de ochtendbriefing de training van vandaag als die gepland staat; in de dagafsluiting een geplande training die nog open is; in de weekreview gepland tegenover gedaan. Een voorstel voor trainingen mag, plannen alleen na akkoord van Marc." },
   { text: "- Doelen: list_goals geeft per doel de meetwijze, de stand, het doel en de on-track-status (ahead = voor op schema, on_track, behind = achter, at_risk = risico, achieved, missed, upcoming, inactive = wacht op een module die uit staat, no_data). summary legt uit hoe het ervoor staat; needed zegt wat er nog nodig is. Verwacht = waar Marc nu zou moeten staan (het deel van de periode dat voorbij is); bij een doel per week of maand telt het gemiddelde. Noem in de ochtendbriefing kort het hoofddoel (featured) en doelen met risico; in de weekreview alle lopende doelen met status en wat er nodig is. Handmatige doelen (bijv. LinkedIn-volgers) werk je bij met log_goal_value als Marc een stand noemt; mijlpalen vink je af met set_milestone. Maak of wijzig doelen alleen op verzoek van Marc." },
   { text: "- Leren: leeronderwerpen (cursus, boek, vaardigheid, certificering) met doel, status, voortgang en bestede tijd (list_learning, get_learning). Tijd leg je vast met log_learning (\"1 uur aan de Google Ads-cursus\" → topic \"Google Ads\", duration \"1u\"), los van de module Uren. Een leerplan bestaat uit taken met learning (create_task met learning); die plan je met plan_task in een blok van soort leren. Bewaar bronnen bij een onderwerp met add_source en learning. Link in notities naar een onderwerp met [[leren:Titel]]. Een leerplan voorstellen mag; taken aanmaken alleen na akkoord van Marc." },
@@ -2106,6 +2107,45 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
     async (patch) => json(await data.setHealthGoals(patch)),
   );
 
+  /* ---------- Geld (Moneybird) ---------- */
+  server.registerTool(
+    "get_finance",
+    {
+      title: "Omzet, kosten en winst (Moneybird)",
+      description:
+        "Omzet, kosten en winst van MLC uit Moneybird (exclusief btw, winst voor belasting) voor een maand, kwartaal of jaar (standaard de lopende), met vergelijking met de vorige periode en dezelfde periode vorig jaar, per maand, en de grootste omzet- en kostenrekeningen. Haalt verouderde maanden eerst op. Bedragen in euro.",
+      inputSchema: {
+        view: z.enum(["maand", "kwartaal", "jaar"]).optional().describe("Standaard maand"),
+        date: isoDate.optional().describe("Een dag in de gewenste periode; standaard vandaag"),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ view, date }) => {
+      const mb = await import("./moneybird");
+      const v = view ?? "maand";
+      const d = date ?? today();
+      if (!mb.moneybirdConfigured()) return json({ configured: false, message: "Moneybird is nog niet gekoppeld (MONEYBIRD_TOKEN in .env op de server)." });
+      const todo = await mb.monthsToSync(v, d);
+      const sync = todo.length ? await mb.syncMoneybird(todo) : null;
+      const f = await mb.finOverview(v, d);
+      const eur = (c: number) => Math.round(c) / 100;
+      const tot = (x: typeof f.totals) => ({ revenue: eur(x.revenue), expenses: eur(x.expenses), profit: eur(x.profit), monthsWithData: x.months, monthsMissing: x.missing });
+      return json({
+        period: mb.periodLabel(f.period),
+        totals: tot(f.totals),
+        marginPct: f.totals.revenue ? Math.round((f.totals.profit / f.totals.revenue) * 100) : null,
+        previous: { period: mb.periodLabel(f.prev), ...tot(f.prevTotals) },
+        lastYear: { period: mb.periodLabel(f.lastYear), ...tot(f.lastYearTotals) },
+        months: f.months.filter((m) => m.known).map((m) => ({ month: m.month, revenue: eur(m.revenue), expenses: eur(m.expenses), profit: eur(m.profit) })),
+        topRevenue: f.revenueLines.slice(0, 8).map((l) => ({ name: l.name, amount: eur(l.cents) })),
+        topCosts: f.costLines.slice(0, 10).map((l) => ({ name: l.name, group: l.group, amount: eur(l.cents) })),
+        administration: f.state.administration?.name ?? null,
+        lastSync: f.state.lastSync,
+        error: sync?.error ?? null,
+      });
+    },
+  );
+
   /* ---------- Trainingsplan ---------- */
   const planKind = z.enum(["kracht", "cardio", "hardlopen", "fietsen", "wandelen", "zwemmen", "yoga", "sport", "overig", "vrij"]);
   const slimPlan = (p: data.PlannedWorkoutView) => ({
@@ -2226,7 +2266,7 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
 
   /* ---- Doelen en leren (gesprek 10) ---- */
 
-  const goalSource = z.enum(["mrr", "revenue", "billable_hours", "effective_rate", "quotes_won", "active_clients", "tasks_done", "learning_hours", "health_sessions", "health_steps", "health_exercise", "health_sleep", "weight"]);
+  const goalSource = z.enum(["mrr", "revenue", "mb_revenue", "mb_profit", "billable_hours", "effective_rate", "quotes_won", "active_clients", "tasks_done", "learning_hours", "health_sessions", "health_steps", "health_exercise", "health_sleep", "weight"]);
   const resolveGoal = async (ref: string) => {
     const g = await data.findGoal(ref);
     if (!g) throw new Error(`Doel "${ref}" niet gevonden. Gebruik list_goals.`);
@@ -2246,7 +2286,7 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
     endDate: isoDate.optional().describe("Alleen bij custom"),
     parent: z.string().nullable().optional().describe("Bovenliggend doel (id of titel)"),
     measure: z.enum(["auto", "health", "habit", "manual", "milestones", "subgoals"]).optional().describe("auto = uit de app, health = uit Apple Health, habit = gewoonte (doel in %), manual = handmatig getal, milestones, subgoals"),
-    source: goalSource.nullable().optional().describe("Bij auto: mrr, revenue (omzet), billable_hours, effective_rate (€/u), quotes_won, active_clients, tasks_done, learning_hours. Bij health: health_sessions, health_steps, health_exercise, health_sleep (uren), weight"),
+    source: goalSource.nullable().optional().describe("Bij auto: mrr, revenue (omzet uit afspraken en uren), mb_revenue (omzet uit Moneybird), mb_profit (winst uit Moneybird), billable_hours, effective_rate (€/u), quotes_won, active_clients, tasks_done, learning_hours. Bij health: health_sessions, health_steps, health_exercise, health_sleep (uren), weight"),
     habit: z.string().nullable().optional().describe("Bij measure habit: gewoonte (id of naam)"),
     learning: z.string().nullable().optional().describe("Bij source learning_hours: één leeronderwerp (id of titel); leeg = alle"),
     targetValue: z.number().nullable().optional().describe("In gewone eenheden: euro's (niet centen), uren, kg, aantal, procent"),

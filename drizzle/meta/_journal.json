@@ -141,6 +141,13 @@
       "when": 1796154175466,
       "tag": "0019_workout_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796154932998,
+      "tag": "0020_moneybird_months",
+      "breakpoints": true
     }
   ]
 }

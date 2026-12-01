@@ -52,6 +52,8 @@ export type GoalSourceDef = {
 export const GOAL_SOURCES = {
   mrr: { label: "MRR (vaste maandomzet)", measure: "auto", agg: "level", unit: "eur", modules: ["afspraken"], hint: "Som van de lopende vaste afspraken per maand." },
   revenue: { label: "Omzet", measure: "auto", agg: "sum", unit: "eur", modules: ["afspraken"], defaultPer: "month", hint: "Vaste afspraken naar rato, eenmalig werk (klaar of gefactureerd) en declarabele uren, zoals bij het effectief uurtarief." },
+  mb_revenue: { label: "Omzet uit Moneybird", measure: "auto", agg: "sum", unit: "eur", defaultPer: "month", hint: "Omzet van MLC volgens de boekhouding in Moneybird (per maand, exclusief btw)." },
+  mb_profit: { label: "Winst uit Moneybird", measure: "auto", agg: "sum", unit: "eur", defaultPer: "month", hint: "Omzet min kosten van MLC volgens Moneybird (per maand, voor belasting)." },
   billable_hours: { label: "Declarabele uren", measure: "auto", agg: "sum", unit: "hours", modules: ["uren"], defaultPer: null, hint: "Geschreven uren met vinkje declarabel." },
   effective_rate: { label: "Effectief uurtarief", measure: "auto", agg: "avg", unit: "eur_h", modules: ["uren", "afspraken"], hint: "Omzet gedeeld door alle zakelijke uren in de periode (tot nu toe)." },
   quotes_won: { label: "Offertes gewonnen", measure: "auto", agg: "sum", unit: "num", noun: "offertes", modules: ["pipeline"], defaultPer: null, hint: "Offertes met akkoord in de periode." },
