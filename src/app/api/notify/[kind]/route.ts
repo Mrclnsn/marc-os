@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic";
  *   backupcheck  back-up van vannacht aanwezig en opgehaald door de Mac (na de back-up)
  *   system       vrije systeemmelding, body {"title","body"} (bijv. als de back-up mislukt)
  *   routines     vaste routines van Hermes die nu aan de beurt zijn starten (elke 5 minuten; gesprek 13)
+ *   prices       prijzen van de verlanglijst lezen en melden wat flink goedkoper werd (dagelijks 06:40)
  *   whatsapp     testbericht naar WhatsApp via Hermes (scripts/whatsapp-setup.sh)
  */
 export async function POST(req: Request, { params }: { params: Promise<{ kind: string }> }) {
@@ -29,7 +30,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ kind: s
   }
 
   let messages: PushMessage[];
-  let pushKind: "morning" | "deadlines" | "blocks" | "system";
+  let pushKind: "morning" | "deadlines" | "blocks" | "system" | "prices";
   switch (kind) {
     case "morning": {
       // Draait de ochtendbriefing van Hermes, dan stuurt die zijn eigen melding (of bij een fout dit overzicht)
@@ -47,6 +48,22 @@ export async function POST(req: Request, { params }: { params: Promise<{ kind: s
       messages = [...(await blockReminderMessages()), ...(await habitReminderMessages())];
       pushKind = "blocks";
       break;
+    case "prices": {
+      const { checkAllOffers, notableDrops } = await import("@/lib/wishlist");
+      const { formatEuro } = await import("@/lib/money");
+      const r = await checkAllOffers({ pauseMs: 1500 });
+      const drops = await notableDrops(r.changes);
+      messages = drops.slice(0, 5).map((d) => ({
+        title: `Goedkoper: ${d.title}`,
+        body: `${d.shop}: ${formatEuro(d.newCents)} (was ${formatEuro(d.oldCents)})${d.targetCents != null && d.newCents <= d.targetCents ? ", onder je doelprijs" : ""}`,
+        url: `/verlanglijst/${d.wishId}`,
+        tag: `prijs-${d.wishId}`,
+      }));
+      pushKind = "prices";
+      const results: PushResult[] = [];
+      for (const m of messages) results.push(await sendPush(m, pushKind));
+      return Response.json({ kind, checked: r.checked, errors: r.errors, changes: r.changes.length, messages: messages.length, results });
+    }
     case "backupcheck":
       messages = await backupCheckMessages();
       pushKind = "system";

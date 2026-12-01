@@ -6,6 +6,7 @@
 #   bash scripts/cron.sh morning       pushmelding ochtendoverzicht (werkdagen 07:30)
 #   bash scripts/cron.sh deadlines     pushmelding deadlines (09:00)
 #   bash scripts/cron.sh blocks        herinneringen bij dagritmeblokken (elke 5 minuten; logt alleen als er iets verstuurd is)
+#   bash scripts/cron.sh prices        prijzen van de verlanglijst lezen, melding bij een flinke daling (06:40)
 #   bash scripts/cron.sh routines      vaste routines van Hermes starten die aan de beurt zijn (elke 5 minuten; logt alleen als er iets start)
 #
 # Logboek: /opt/marc-os/logs/cron.log. Mislukt de back-up of de export, dan volgt een systeemmelding op je telefoon.
@@ -91,6 +92,10 @@ case "$JOB" in
     if ! echo "$out" | grep -q '"messages":0'; then log "$out"; fi
     ;;
 
+  prices)
+    log "$(notify prices)"
+    ;;
+
   routines)
     out=$(notify routines)
     # Elke 5 minuten: alleen loggen als er een routine start of het misgaat
@@ -98,7 +103,7 @@ case "$JOB" in
     ;;
 
   *)
-    echo "Gebruik: bash scripts/cron.sh backup|second-brain|morning|deadlines|blocks|routines" >&2
+    echo "Gebruik: bash scripts/cron.sh backup|second-brain|morning|deadlines|blocks|prices|routines" >&2
     exit 2
     ;;
 esac

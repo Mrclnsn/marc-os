@@ -16,6 +16,7 @@ import {
   serial,
   type AnyPgColumn,
   customType,
+  primaryKey,
 } from "drizzle-orm/pg-core";
 
 export const areaEnum = pgEnum("area", ["zakelijk", "prive"]);
@@ -1165,7 +1166,7 @@ export const agentRoutineRuns = pgTable(
   "agent_routine_runs",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    /** briefing, dagafsluiting, weekreview, maandafsluiting, aangiftecheck */
+    /** briefing, dagafsluiting, weekreview, maandafsluiting, aangiftecheck, prijsscan */
     routine: text("routine").notNull(),
     /** Datum van de dag, maandag van de week of 1e van de maand (YYYY-MM-DD) */
     period: date("period").notNull(),
@@ -1245,3 +1246,76 @@ export const moneybirdMonths = pgTable("moneybird_months", {
 });
 
 export type MoneybirdMonth = typeof moneybirdMonths.$inferSelect;
+
+/* ------------------------------------------------------------------ */
+/* Verlanglijst (1 december): wensen, winkels en prijsgeschiedenis       */
+/* ------------------------------------------------------------------ */
+
+export const wishCategories = pgTable("wish_categories", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Iets wat Marc wil kopen, privé of zakelijk. Status open, gekocht of afgevallen. */
+export const wishes = pgTable(
+  "wishes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    title: text("title").notNull(),
+    area: areaEnum("area").notNull().default("prive"),
+    categoryId: uuid("category_id").references(() => wishCategories.id, { onDelete: "set null" }),
+    status: text("status").notNull().default("open"), // open | bought | dropped
+    notes: text("notes"),
+    /** Bedrag waaronder Marc een melding wil (centen, incl. btw zoals in de winkel) */
+    targetPriceCents: integer("target_price_cents"),
+    /** EAN of typenummer, om dezelfde productversie bij andere winkels te vinden */
+    ean: text("ean"),
+    imageUrl: text("image_url"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    boughtAt: date("bought_at"),
+    boughtPriceCents: integer("bought_price_cents"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("wishes_category_idx").on(t.categoryId, t.sortOrder)],
+);
+
+/** Een winkel waar de wens te koop is, met de laatst gelezen prijs. */
+export const wishOffers = pgTable(
+  "wish_offers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    wishId: uuid("wish_id")
+      .notNull()
+      .references(() => wishes.id, { onDelete: "cascade" }),
+    shop: text("shop").notNull(),
+    url: text("url").notNull(),
+    priceCents: integer("price_cents"),
+    available: boolean("available"),
+    /** Hoe de prijs binnenkwam: auto (pagina gelezen) of hand (Marc of de assistent vulde hem in) */
+    source: text("source").notNull().default("auto"),
+    lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("wish_offers_wish_url_idx").on(t.wishId, t.url)],
+);
+
+/** Prijs per aanbieder per dag (de laatste meting van die dag). */
+export const wishPrices = pgTable(
+  "wish_prices",
+  {
+    offerId: uuid("offer_id")
+      .notNull()
+      .references(() => wishOffers.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    priceCents: integer("price_cents").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.offerId, t.date] })],
+);
+
+export type WishCategory = typeof wishCategories.$inferSelect;
+export type Wish = typeof wishes.$inferSelect;
+export type WishOffer = typeof wishOffers.$inferSelect;

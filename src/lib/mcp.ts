@@ -267,6 +267,7 @@ const INSTRUCTION_LINES: { text: string; module?: ModuleKey }[] = [
   { text: "- Dagritme en planning: elke dag heeft een dagritme (werkdag, vrijdag, weekend ...) met vaste blokken (dagstart, diep werk, administratie, sport, pauze, dagafsluiting). Taken plan je met plan_task op een dag en in een blok (timeblocking), eventueel op een tijd. get_day_plan geeft per blok de taken, de beschikbare werktijd en wat ingeschat is; get_week_plan de hele week plus taken zonder plek. Een voorstel voor de dagindeling (ochtendbriefing) zet zware taken in diep werk, klein werk in klantwerk of administratie, en past binnen de tijd van het blok (estimateMin). Verplaats taken alleen als Marc daarom vraagt of het voorstel goedkeurt." },
   { text: "- Gewoontes: list_habits geeft per gewoonte of hij vandaag moet, of hij gedaan is, de reeks en het percentage van week en maand. Vink af met check_habit (op naam mag: \"sport\"). Noem in de briefing en dagafsluiting welke gewoontes nog open staan; in de weekreview de reeksen en percentages." },
   { text: "- Gezondheid: Apple Health komt dagelijks binnen (stappen, beweegminuten, actieve energie, slaap, gewicht, voeding met eiwit/koolhydraten/vet, en trainingen). get_health geeft per dag de waarden en per week de sportsessies tegenover het doel (training van minstens 10 minuten, geen wandeling), gemiddelden en gewicht; met weeks ook de trend. Noem in de briefing kort de slaap van vannacht en de sportsessies van deze week; in de weekreview sport, stappen, slaap en gewicht tegenover de doelen (\"drie trainingen deze week, doel is vier\"). Een training die niet via Apple Health binnenkomt, leg je vast met log_workout als Marc dat vraagt. Gewoontes kunnen een healthRule hebben: die worden automatisch afgevinkt (bron health). Geef geen medisch advies; benoem alleen wat de cijfers laten zien." },
+  { text: "- Verlanglijst: wensen privé en zakelijk in eigen categorieën (list_wishes, get_wish). Zet iets op de lijst met add_wish (een productlink is het best: Marc OS leest titel en prijs). Marc OS leest elke ochtend de prijzen en meldt flinke dalingen. Goedkoper zoeken: dezelfde productversie (EAN of typenummer) bij een andere grote webwinkel, en vastleggen met add_wish_offer. Gekocht of hoeft niet meer: update_wish met status. Koop nooit zelf iets." },
   { text: "- Geld: get_finance geeft omzet, kosten en winst van MLC uit Moneybird per maand, kwartaal of jaar (exclusief btw, winst voor belasting), met vergelijking met de vorige periode en vorig jaar en de grootste kostenposten. Noem in de weekreview de omzet en winst van de lopende maand tegenover dezelfde maand vorig jaar; in een maand- of kwartaalreview ook de grootste kosten. Alleen lezen: Moneybird wordt nooit gewijzigd. Geef geen belastingadvies." },
   { text: "- Trainingsplan: trainingen plan je vooruit (plan_workout) of via een vast weekschema (set_workout_schedule, plant twee weken vooruit). get_training_plan geeft per geplande training of hij gedaan is (automatisch zodra Apple Health een passende training die dag stuurt), open, gemist of overgeslagen. Noem in de ochtendbriefing de training van vandaag als die gepland staat; in de dagafsluiting een geplande training die nog open is; in de weekreview gepland tegenover gedaan. Een voorstel voor trainingen mag, plannen alleen na akkoord van Marc." },
   { text: "- Doelen: list_goals geeft per doel de meetwijze, de stand, het doel en de on-track-status (ahead = voor op schema, on_track, behind = achter, at_risk = risico, achieved, missed, upcoming, inactive = wacht op een module die uit staat, no_data). summary legt uit hoe het ervoor staat; needed zegt wat er nog nodig is. Verwacht = waar Marc nu zou moeten staan (het deel van de periode dat voorbij is); bij een doel per week of maand telt het gemiddelde. Noem in de ochtendbriefing kort het hoofddoel (featured) en doelen met risico; in de weekreview alle lopende doelen met status en wat er nodig is. Handmatige doelen (bijv. LinkedIn-volgers) werk je bij met log_goal_value als Marc een stand noemt; mijlpalen vink je af met set_milestone. Maak of wijzig doelen alleen op verzoek van Marc." },
@@ -2105,6 +2106,144 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
       },
     },
     async (patch) => json(await data.setHealthGoals(patch)),
+  );
+
+  /* ---------- Verlanglijst ---------- */
+  const euroToCents = (v: number | null | undefined) => (v == null ? v : Math.round(v * 100));
+  const centsToEuro = (v: number | null | undefined) => (v == null ? null : v / 100);
+  const slimWish = (w: import("./wishlist").WishView) => ({
+    id: w.id,
+    title: w.title,
+    area: w.area,
+    category: w.categoryName,
+    status: w.status,
+    best: w.best ? { shop: w.best.shop, price: centsToEuro(w.best.priceCents), url: w.best.url, available: w.best.available } : null,
+    firstPrice: centsToEuro(w.firstPriceCents),
+    targetPrice: centsToEuro(w.targetPriceCents),
+    belowTarget: w.belowTarget,
+    ean: w.ean,
+    shops: w.offers.map((o) => ({ id: o.id, shop: o.shop, price: centsToEuro(o.priceCents), url: o.url, lowest30: centsToEuro(o.lowest30), error: o.lastError })),
+    boughtPrice: centsToEuro(w.boughtPriceCents),
+    notes: w.notes,
+  });
+
+  server.registerTool(
+    "list_wishes",
+    {
+      title: "Verlanglijst",
+      description: "Wensen (privé en zakelijk) met categorie, goedkoopste winkel en prijs, eerste prijs (om dalingen te zien), doelprijs en alle gevolgde winkels. Prijzen in euro, zoals in de winkel (incl. btw).",
+      inputSchema: {
+        status: z.enum(["open", "bought", "dropped", "all"]).optional().describe("Standaard open"),
+        area: z.enum(["prive", "zakelijk"]).optional(),
+        q: z.string().optional().describe("Zoek in de omschrijving"),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ status, area, q }) => {
+      const wl = await import("./wishlist");
+      const [list, cats] = await Promise.all([wl.listWishes({ status, area, q }), wl.listWishCategories()]);
+      return json({ categories: cats.map((c) => c.name), wishes: list.map(slimWish) });
+    },
+  );
+
+  server.registerTool(
+    "get_wish",
+    {
+      title: "Wens met prijsverloop",
+      description: "Eén wens met alle winkels en de laagste prijs per dag (laatste 90 dagen).",
+      inputSchema: { id: z.string().uuid() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ id }) => {
+      const w = await (await import("./wishlist")).getWish(id);
+      if (!w) throw new Error("Wens niet gevonden");
+      return json({ ...slimWish(w), history: w.history.slice(-90).map((h) => ({ date: h.date, price: h.priceCents / 100 })) });
+    },
+  );
+
+  server.registerTool(
+    "add_wish",
+    {
+      title: "Op de verlanglijst zetten",
+      description: "Nieuwe wens. Met url leest Marc OS de productpagina (titel, afbeelding, EAN, prijs) en volgt die winkel. category op naam (bestaat hij niet, dan wordt hij gemaakt). Alleen als Marc iets op zijn verlanglijst wil.",
+      inputSchema: {
+        title: z.string().optional(),
+        url: z.string().url().optional(),
+        area: z.enum(["prive", "zakelijk"]).optional().describe("Standaard prive"),
+        category: z.string().optional(),
+        targetPrice: z.number().positive().optional().describe("Doelprijs in euro"),
+        notes: z.string().optional(),
+        ean: z.string().optional(),
+      },
+    },
+    async ({ category, targetPrice, ...rest }) => {
+      const r = await (await import("./wishlist")).addWish({ ...rest, categoryId: category, targetPriceCents: euroToCents(targetPrice) });
+      return json({ wish: slimWish(r.wish), warning: r.warning });
+    },
+  );
+
+  server.registerTool(
+    "update_wish",
+    {
+      title: "Wens wijzigen",
+      description: "Wijzig een wens: omschrijving, privé/zakelijk, categorie (naam, null = zonder), doelprijs (euro, null = geen), EAN, notitie, of status bought (met boughtPrice) of dropped (hoeft niet meer), open (terug op de lijst).",
+      inputSchema: {
+        id: z.string().uuid(),
+        title: z.string().optional(),
+        area: z.enum(["prive", "zakelijk"]).optional(),
+        category: z.string().nullable().optional(),
+        targetPrice: z.number().positive().nullable().optional(),
+        ean: z.string().nullable().optional(),
+        notes: z.string().nullable().optional(),
+        status: z.enum(["open", "bought", "dropped"]).optional(),
+        boughtPrice: z.number().positive().nullable().optional(),
+      },
+    },
+    async ({ id, category, targetPrice, boughtPrice, ...rest }) => {
+      const wl = await import("./wishlist");
+      await wl.updateWish(id, { ...rest, ...(category !== undefined ? { categoryId: category } : {}), ...(targetPrice !== undefined ? { targetPriceCents: euroToCents(targetPrice) } : {}), ...(boughtPrice !== undefined ? { boughtPriceCents: euroToCents(boughtPrice) } : {}) });
+      return json(slimWish((await wl.getWish(id))!));
+    },
+  );
+
+  server.registerTool(
+    "delete_wish",
+    {
+      title: "Wens verwijderen",
+      description: "Verwijder een wens met alle winkels en prijzen. Liever update_wish met status dropped. Alleen op verzoek van Marc.",
+      inputSchema: { id: z.string().uuid() },
+      annotations: { destructiveHint: true },
+    },
+    async ({ id }) => {
+      await (await import("./wishlist")).deleteWish(id);
+      return json({ deleted: true });
+    },
+  );
+
+  server.registerTool(
+    "add_wish_offer",
+    {
+      title: "Winkel toevoegen aan een wens",
+      description: "Voeg een winkel toe waar dezelfde wens te koop is (productpagina, zelfde EAN of typenummer). Marc OS leest de prijs en volgt hem dagelijks; geef price (euro) mee als je de prijs al weet of de winkel lezen weigert. Geen tweedehands of marktplaatsadvertenties.",
+      inputSchema: { wishId: z.string().uuid(), url: z.string().url(), price: z.number().positive().optional(), shop: z.string().optional() },
+    },
+    async ({ wishId, url, price, shop }) => {
+      const o = await (await import("./wishlist")).addWishOffer(wishId, url, { priceCents: euroToCents(price), shop });
+      return json({ id: o.id, shop: o.shop, price: centsToEuro(o.priceCents), error: o.lastError });
+    },
+  );
+
+  server.registerTool(
+    "check_prices",
+    {
+      title: "Prijzen nu lezen",
+      description: "Lees de prijzen van de verlanglijst nu opnieuw (anders elke ochtend vanzelf). Met wishId alleen die wens.",
+      inputSchema: { wishId: z.string().uuid().optional() },
+    },
+    async ({ wishId }) => {
+      const r = await (await import("./wishlist")).checkAllOffers({ wishId, pauseMs: wishId ? 0 : 1000 });
+      return json({ checked: r.checked, errors: r.errors, changes: r.changes.map((c) => ({ title: c.title, shop: c.shop, old: centsToEuro(c.oldCents), new: c.newCents / 100 })) });
+    },
   );
 
   /* ---------- Geld (Moneybird) ---------- */
