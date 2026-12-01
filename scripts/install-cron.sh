@@ -13,6 +13,7 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 30 7 * * 1-5 root bash $DIR/scripts/cron.sh morning
 0 9 * * *    root bash $DIR/scripts/cron.sh deadlines
 40 6 * * *   root bash $DIR/scripts/cron.sh prices
+50 6 * * *   root bash $DIR/scripts/cron.sh groceries
 */5 * * * *  root bash $DIR/scripts/cron.sh blocks
 1-59/5 * * * * root bash $DIR/scripts/cron.sh routines
 CRON
@@ -30,4 +31,4 @@ $DIR/logs/*.log {
   notifempty
 }
 ROT
-echo "Vaste taken ingesteld: back-up 03:15, export 03:45, ochtendmelding 07:30 (werkdagen), deadlines 09:00, dagritme en routines van Hermes elke 5 minuten"
+echo "Vaste taken ingesteld: back-up 03:15, export 03:45, ochtendmelding 07:30 (werkdagen), deadlines 09:00, boodschappenprijzen 06:50, dagritme en routines van Hermes elke 5 minuten"

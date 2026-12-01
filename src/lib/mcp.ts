@@ -2,6 +2,7 @@ import "server-only";
 import * as journal from "./journal";
 import * as fixed from "./contracts";
 import * as media from "./media";
+import * as groceries from "./groceries";
 import { searchEverything } from "./global-search";
 import * as templates from "./templates";
 import { sendPush } from "./push";
@@ -275,6 +276,7 @@ const INSTRUCTION_LINES: { text: string; module?: ModuleKey }[] = [
   { text: "- Dagritme en planning: elke dag heeft een dagritme (werkdag, vrijdag, weekend ...) met vaste blokken (dagstart, diep werk, administratie, sport, pauze, dagafsluiting). Taken plan je met plan_task op een dag en in een blok (timeblocking), eventueel op een tijd. get_day_plan geeft per blok de taken, de beschikbare werktijd en wat ingeschat is; get_week_plan de hele week plus taken zonder plek. Een voorstel voor de dagindeling (ochtendbriefing) zet zware taken in diep werk, klein werk in klantwerk of administratie, en past binnen de tijd van het blok (estimateMin). Verplaats taken alleen als Marc daarom vraagt of het voorstel goedkeurt. Voor Hermes: een dagindeling zijn losse plan_task-voorstellen (met reden); Marc ziet ze samen op Dagplan (telefoon) en keurt ze in één keer goed. Tijdens een focusblok houdt Marc OS pushmeldingen vast tot het einde." },
   { text: "- Gewoontes: list_habits geeft per gewoonte of hij vandaag moet, of hij gedaan is, de reeks en het percentage van week en maand. Vink af met check_habit (op naam mag: \"sport\"). Noem in de briefing en dagafsluiting welke gewoontes nog open staan; in de weekreview de reeksen en percentages." },
   { text: "- Dagboek: één notitie per dag met stemming en energie (1 tot 5), tekst, dankbaar en labels (get_journal, write_journal). Schrijf alleen Marc's eigen woorden; vraag in de dagafsluiting naar zijn stemming als die nog ontbreekt. Noem in de weekreview de gemiddelde stemming en wat opvalt, zonder oordeel of advies." },
+  { text: "- Boodschappen en recepten: de boodschappenlijst toont per regel de prijs bij AH, Jumbo en Lidl (get_shopping_list). Zet dingen erop met add_to_shopping_list of recipe_to_shopping_list. Noem bij de lijst altijd waar het in totaal het goedkoopst is, wat slim splitsen scheelt en concrete ruilvoorstellen (\"Heineken is bij Lidl 30% goedkoper per liter dan Amstel\"). Prijzen komen uit open data (Checkjebon); aanbiedingen en de Lidl-folder kunnen ontbreken, zeg dat als het ertoe doet. compare_prices zoekt los een product. Recepten: list_recipes, save_recipe." },
   { text: "- Media en lezen: boeken, films, series, podcasts en artikelen met status, voortgang, beoordeling en notities (list_media, save_media). Leg vast wat Marc noemt (\"ik ben begonnen aan ...\", \"bladzijde 120\", \"film gezien, vier sterren\"). Een doel kan uitgelezen boeken tellen (bron books_read). Noem in de weekreview wat hij af heeft en waar hij mee bezig is." },
   { text: "- Zoeken: search_all zoekt op woord of naam in alles tegelijk (taken, klanten, projecten, notities, vaste lasten, documenten en meer); search_knowledge zoekt op betekenis in notities en bronnen. In de app opent ⌘K overal het zoekvenster." },
   { text: "- Vaste lasten en documenten: abonnementen, verzekeringen, energie, wonen en leningen met bedrag per periode, volgende afschrijving, looptijd en opzegtermijn (list_fixed_costs, save_fixed_cost). cancelBy is de laatste dag om op te zeggen voordat het verlengt. Documenten (bonnen met garantie, polissen, paspoort, handleidingen) staan in list_documents en save_document; het bestand voegt Marc in de app toe. Noem in de weekreview wat binnen 30 dagen opgezegd moet worden en garanties of documenten die binnenkort aflopen. Zeg nooit zelf iets op; zet een taak of vraag Marc. Sla nooit wachtwoorden op." },
@@ -2106,6 +2108,169 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
       annotations: { readOnlyHint: true },
     },
     async ({ query, limit }) => json((await searchEverything(query, { perKind: 10, limit: limit ?? 30 })).map((h) => ({ kind: h.kind, id: h.id, title: h.title, sub: h.sub, href: h.href }))),
+  );
+
+  /* ---- Recepten en boodschappen (1 december) ---- */
+
+  const groceryView = async () => {
+    const cmp = await groceries.compareList();
+    const eur = (c: number) => Math.round(c) / 100;
+    return {
+      totals: cmp.totals.map((t) => ({ shop: t.label, total: eur(t.cents), missing: t.missing })),
+      cheapestShop: cmp.bestShop?.label ?? null,
+      splitTotal: eur(cmp.split),
+      pricesMissing: cmp.catalogEmpty,
+      items: cmp.items.map((i) => ({
+        id: i.item.id,
+        name: i.item.name,
+        amount: i.item.amount,
+        qty: i.item.qty,
+        checked: i.item.checked,
+        cheapest: i.cheapestShop ? groceries.SHOPS[i.cheapestShop].label : null,
+        prices: Object.fromEntries(
+          groceries.SHOP_KEYS.map((s) => {
+            const p = i.shops[s];
+            return [groceries.SHOPS[s].label, p ? { product: p.product.name, price: eur(p.product.priceCents), size: p.product.sizeText, chosenByMarc: p.chosen } : null];
+          }),
+        ),
+        swap: i.swap ? { suggest: i.swap.to.name, shop: groceries.SHOPS[i.swap.to.shop].label, instead: i.swap.from.name, cheaperPct: i.swap.savingPct } : null,
+      })),
+    };
+  };
+
+  server.registerTool(
+    "get_shopping_list",
+    {
+      title: "Boodschappenlijst",
+      description:
+        "De boodschappenlijst met per regel de prijs bij AH, Jumbo en Lidl (best passend product, of het product dat Marc koos), de goedkoopste winkel per regel, het totaal per winkel, het totaal als je slim splitst en ruilvoorstellen (een merk dat elders als ander merk flink goedkoper is per liter of kilo). Prijzen uit Checkjebon; aanbiedingen alleen als de winkel ze als prijs toont.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    async () => json(await groceryView()),
+  );
+
+  server.registerTool(
+    "add_to_shopping_list",
+    {
+      title: "Op de boodschappenlijst",
+      description: "Zet een of meer dingen op de boodschappenlijst: \"melk, eieren, 2x brood\" of één per regel. Staat iets er al, dan gaat het aantal omhoog. Geeft daarna de lijst met prijzen terug.",
+      inputSchema: { items: z.string().min(1).max(2000) },
+    },
+    async ({ items }) => {
+      const added = await groceries.addItems(items);
+      return json({ added: added.map((a) => a.name), list: await groceryView() });
+    },
+  );
+
+  server.registerTool(
+    "update_shopping_item",
+    {
+      title: "Regel van de boodschappenlijst bijwerken",
+      description: "Een regel afvinken (checked), het aantal wijzigen (qty) of weghalen (remove). id of naam. clearChecked=true haalt alles wat afgevinkt is weg.",
+      inputSchema: { id: z.string().optional(), checked: z.boolean().optional(), qty: z.number().int().min(1).max(99).optional(), remove: z.boolean().optional(), clearChecked: z.boolean().optional() },
+    },
+    async ({ id, checked, qty, remove, clearChecked }) => {
+      if (clearChecked) return json({ removed: await groceries.clearChecked() });
+      if (!id) throw new Error("id of naam is nodig.");
+      const item = await groceries.findItem(id);
+      if (remove) {
+        await groceries.removeItem(item.id);
+        return json({ removed: item.name });
+      }
+      return json(await groceries.updateItem(item.id, { ...(checked !== undefined ? { checked } : {}), ...(qty ? { qty } : {}) }));
+    },
+  );
+
+  server.registerTool(
+    "compare_prices",
+    {
+      title: "Prijzen vergelijken",
+      description: "Zoek een product bij AH, Jumbo en Lidl: per winkel de best passende producten met prijs, inhoud en prijs per kilo, liter of stuk (goedkoopste per eenheid eerst).",
+      inputSchema: { query: z.string().min(2).max(100), perShop: z.number().int().min(1).max(10).optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ query, perShop }) => {
+      const r = await groceries.searchProducts(query, perShop ?? 4);
+      return json(
+        Object.fromEntries(
+          groceries.SHOP_KEYS.map((s) => [
+            groceries.SHOPS[s].label,
+            r[s].map((p) => ({ name: p.name, price: p.priceCents / 100, size: p.sizeText, perUnit: p.perUnitCents != null && p.size ? `${(p.perUnitCents / 100).toFixed(2)} ${groceries.UNIT_LABEL[p.size.unit]}` : null, link: p.link })),
+          ]),
+        ),
+      );
+    },
+  );
+
+  server.registerTool(
+    "list_recipes",
+    {
+      title: "Recepten",
+      description: "Bewaarde recepten met personen, bereidingstijd, labels en ingrediënten (één per regel). id of titel geeft één recept met de bereiding.",
+      inputSchema: { id: z.string().optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ id }) => {
+      if (id) return json(await groceries.findRecipe(id));
+      return json((await groceries.listRecipes()).map((r) => ({ id: r.id, title: r.title, servings: r.servings, prepMinutes: r.prepMinutes, tags: r.tags, favorite: r.favorite, lastOnList: r.lastCookedAt, ingredients: r.ingredients.split("\n").filter((l) => l.trim()) })));
+    },
+  );
+
+  server.registerTool(
+    "save_recipe",
+    {
+      title: "Recept opslaan",
+      description: "Recept toevoegen of bijwerken (met id of titel van een bestaand recept alleen de meegegeven velden). ingredients: één per regel met hoeveelheid vooraan (\"500 g kipfilet\").",
+      inputSchema: {
+        id: z.string().optional(),
+        title: z.string().optional(),
+        servings: z.number().int().min(1).max(50).optional(),
+        ingredients: z.string().optional(),
+        method: z.string().nullable().optional(),
+        prepMinutes: z.number().int().min(0).nullable().optional(),
+        tags: z.array(z.string()).optional(),
+        url: z.string().nullable().optional(),
+        notes: z.string().nullable().optional(),
+        favorite: z.boolean().optional(),
+      },
+    },
+    async ({ id, ...rest }) => {
+      if (id) {
+        const cur = await groceries.findRecipe(id);
+        return json(await groceries.saveRecipe({ ...rest, title: rest.title ?? cur.title, id: cur.id }));
+      }
+      if (!rest.title) throw new Error("title is nodig voor een nieuw recept.");
+      return json(await groceries.saveRecipe({ ...rest, title: rest.title }));
+    },
+  );
+
+  server.registerTool(
+    "recipe_to_shopping_list",
+    {
+      title: "Recept op de boodschappenlijst",
+      description: "Zet de ingrediënten van een recept (id of titel) op de boodschappenlijst, geschaald naar servings. Zout, peper en water worden overgeslagen.",
+      inputSchema: { id: z.string(), servings: z.number().int().min(1).max(50).optional() },
+    },
+    async ({ id, servings }) => {
+      const r = await groceries.findRecipe(id);
+      return json(await groceries.addRecipeToList(r.id, servings));
+    },
+  );
+
+  server.registerTool(
+    "delete_recipe",
+    {
+      title: "Recept weghalen",
+      description: "Een recept weghalen (id of titel).",
+      inputSchema: { id: z.string() },
+      annotations: { destructiveHint: true },
+    },
+    async ({ id }) => {
+      const r = await groceries.findRecipe(id);
+      await groceries.deleteRecipe(r.id);
+      return json({ deleted: r.title });
+    },
   );
 
   /* ---- Media en lezen (1 december) ---- */

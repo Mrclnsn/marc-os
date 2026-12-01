@@ -183,6 +183,13 @@
       "when": 1796161678272,
       "tag": "0025_media",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796162114449,
+      "tag": "0026_boodschappen",
+      "breakpoints": true
     }
   ]
 }
