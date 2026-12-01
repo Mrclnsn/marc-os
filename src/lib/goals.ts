@@ -118,7 +118,7 @@ export async function createGoal(input: GoalInput) {
   if (!parsed.area) {
     const [parent] = parsed.parentId ? await db.select({ area: goals.area }).from(goals).where(eq(goals.id, parsed.parentId)) : [];
     const src = sourceDef(parsed.source);
-    parsed.area = (parent?.area as GoalInput["area"]) ?? (parsed.measure === "health" ? "gezondheid" : parsed.source === "learning_hours" ? "leren" : parsed.measure === "habit" ? "prive" : src ? "zakelijk" : undefined);
+    parsed.area = (parent?.area as GoalInput["area"]) ?? (parsed.measure === "health" ? "gezondheid" : parsed.source === "learning_hours" || parsed.source === "books_read" ? "leren" : parsed.measure === "habit" ? "prive" : src ? "zakelijk" : undefined);
   }
   const data = fillPeriod(await withDefaults({ measure: "manual" as const, ...parsed }, true));
   if (data.measure === "habit" && data.targetValue == null) data.targetValue = 80;
@@ -272,6 +272,8 @@ async function sumSource(source: string, from: string, to: string, ctx: Ctx, lea
         const { completedBetween } = await import("./data");
         return (await completedBetween(from, to)).length;
       });
+    case "books_read":
+      return memo(ctx, `br:${from}:${to}`, async () => (await import("./media")).finishedCount(from, to, "book"));
     case "learning_hours":
       return memo(ctx, `lh:${from}:${to}:${learningId ?? ""}`, async () => (await learningMinutes(from, to, learningId)) / 60);
     case "health_sessions":
