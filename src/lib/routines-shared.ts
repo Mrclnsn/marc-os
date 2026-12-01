@@ -4,7 +4,7 @@
  */
 import type { ModuleKey } from "./modules";
 
-export const ROUTINE_KEYS = ["briefing", "dagafsluiting", "weekreview", "maandafsluiting", "aangiftecheck"] as const;
+export const ROUTINE_KEYS = ["briefing", "dagafsluiting", "weekreview", "maandafsluiting", "aangiftecheck", "prijsscan"] as const;
 export type RoutineKey = (typeof ROUTINE_KEYS)[number];
 
 /** workdays = dagen met een werkdag in het dagritme (vrije dagen slaan over), weekly = vaste weekdag, monthly = eerste werkdag van de maand */
@@ -75,6 +75,16 @@ export const ROUTINES: Record<RoutineKey, RoutineDef> = {
     heading: "Aangiftecheck",
     module: "aangiftes",
     href: "/aangiftes",
+  },
+  prijsscan: {
+    label: "Prijsscan verlanglijst",
+    description: "Prijsdalingen en wensen onder de doelprijs, en (met de web-tools van Hermes aan) zoeken naar goedkopere winkels voor dezelfde wens.",
+    schedule: "weekly",
+    weekday: 6,
+    time: "10:00",
+    review: "week",
+    heading: "Prijsscan",
+    href: "/verlanglijst",
   },
 };
 

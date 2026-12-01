@@ -21,6 +21,7 @@ export const PUSH_KINDS = {
   blocks: { label: "Dagritme", description: "Bij het begin van een dagritmeblok met herinnering (dagstart, diep werk, sport, dagafsluiting), met wat je erin hebt gepland. Per blok aan te zetten op Planning → Dagritme. Ook gewoontes met een vast tijdstip en herinnering." },
   routines: { label: "Routines van Hermes", description: "Als de ochtendbriefing, dagafsluiting, weekreview of een andere vaste routine klaar is (per routine aan te zetten op Hermes → Routines)." },
   assistant: { label: "Van Claude en Hermes", description: "Meldingen die de assistent via de MCP-koppeling stuurt (send_push)." },
+  prices: { label: "Prijzen", description: "Als iets op je verlanglijst flink goedkoper wordt of onder je doelprijs zakt (elke ochtend gecontroleerd)." },
   system: { label: "Systeem", description: "Als de nachtelijke back-up of export mislukt, of de Mac de back-up een paar dagen niet heeft opgehaald." },
 } as const;
 export type PushKind = keyof typeof PUSH_KINDS;

@@ -167,6 +167,15 @@ function prompt(key: RoutineKey, ctx: { date: string; modules: Modules }): strin
         "Verstuur niets, wijzig geen statussen en doe geen voorstellen. Is er niets te melden, zeg dat in één zin.",
       );
       break;
+    case "prijsscan":
+      lines.push(
+        `Vaste routine: prijsscan van de verlanglijst, ${longDate(date)} (${date}).`,
+        "Haal list_wishes op (status open). Noem kort de wensen die deze week goedkoper werden, die onder de doelprijs staan, en wensen zonder bekende prijs.",
+        "Heb je web_search of web_extract, zoek dan voor hooguit 5 wensen (eerst de duurste en die met een doelprijs) dezelfde productversie (zelfde EAN of typenummer) bij grote Nederlandse webwinkels (bol, Coolblue, MediaMarkt, Amazon.nl, Alternate, BCC, Expert, of de winkel van het merk). Vind je hem goedkoper dan de goedkoopste winkel die er al staat, leg die winkel dan vast met add_wish_offer (wishId, url, price). Alleen echte productpagina's, geen tweedehands of marktplaatsadvertenties, en noem een verschil in levertijd of garantie.",
+        "Heb je geen web-tools, zeg dan in één zin dat zoeken naar goedkopere winkels pas werkt als de web-tools van Hermes aan staan.",
+        "Koop niets en wijzig geen wensen. Is er niets te melden, zeg dat in één zin.",
+      );
+      break;
   }
   return [...lines.filter(Boolean), "", FORMAT].join("\n");
 }

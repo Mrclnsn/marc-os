@@ -12,6 +12,7 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 45 3 * * *   root bash $DIR/scripts/cron.sh second-brain
 30 7 * * 1-5 root bash $DIR/scripts/cron.sh morning
 0 9 * * *    root bash $DIR/scripts/cron.sh deadlines
+40 6 * * *   root bash $DIR/scripts/cron.sh prices
 */5 * * * *  root bash $DIR/scripts/cron.sh blocks
 1-59/5 * * * * root bash $DIR/scripts/cron.sh routines
 CRON
