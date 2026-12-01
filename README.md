@@ -1,7 +1,7 @@
 # Marc OS
 
 Eén plek voor taken, projecten, klanten, notities en reviews, zakelijk en privé.
-Achtergrond, keuzes en openstaande punten: zie [docs/PROJECTCONTEXT.md](docs/PROJECTCONTEXT.md).
+Begin bij [docs/OVERDRACHT.md](docs/OVERDRACHT.md). Achtergrond, keuzes en openstaande punten: [docs/PROJECTCONTEXT.md](docs/PROJECTCONTEXT.md); ontwerp: [docs/FUNCTIONEEL-ONTWERP.md](docs/FUNCTIONEEL-ONTWERP.md); werkplan: [docs/WERKPLAN.md](docs/WERKPLAN.md).
 
 Met een MCP-koppeling, zodat een AI-assistent (Claude) je kan helpen met de dagplanning, ochtendbriefings, dagafsluitingen en het verwerken van je braindump.
 
