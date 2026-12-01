@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AttachmentSection } from "@/components/attachment-parts";
 import { BacklinksPanel, MentionsPanel } from "@/components/brain-parts";
 import { AreaSelect, ClientSelect, Field, ProjectSelect } from "@/components/forms";
 import { LinkEditor } from "@/components/link-editor";
 import { Markdown } from "@/components/markdown";
-import { findLearning, getBacklinks, getSource, getUnlinkedMentions, linkSuggestions, resolveLinksIn } from "@/lib/data";
+import { findLearning, getBacklinks, getSource, listAttachments, getUnlinkedMentions, linkSuggestions, resolveLinksIn } from "@/lib/data";
 import { AREAS, SOURCE_KIND, SOURCE_STATUS } from "@/lib/labels";
 import { formatDate } from "@/lib/dates";
 import { getOptions } from "@/lib/options";
@@ -54,7 +55,7 @@ export default async function SourcePage({ params, searchParams }: { params: Pro
     );
   }
 
-  const [resolved, backlinks, mentions] = await Promise.all([resolveLinksIn(s.body), getBacklinks("source", id), getUnlinkedMentions("source", id)]);
+  const [resolved, backlinks, mentions, files] = await Promise.all([resolveLinksIn(s.body), getBacklinks("source", id), getUnlinkedMentions("source", id), listAttachments("source", id)]);
   const next = s.status === "new" ? "read" : s.status === "read" ? "processed" : null;
 
   return (
@@ -98,6 +99,7 @@ export default async function SourcePage({ params, searchParams }: { params: Pro
             </section>
           )}
           {s.body?.trim() ? <Markdown text={s.body} links={resolved} /> : <p className="text-sm text-steen">Nog geen eigen aantekeningen. <Link href={`/notities/bronnen/${id}?bewerken`} className="underline">Schrijf er iets bij</Link>.</p>}
+          <AttachmentSection kind="source" ownerId={id} items={files} />
         </article>
         <aside className="space-y-8">
           <BacklinksPanel backlinks={backlinks} />

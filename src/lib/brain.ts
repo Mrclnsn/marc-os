@@ -1,3 +1,4 @@
+import { deleteAttachmentsOf } from "./attachments";
 /**
  * Second brain: [[links]], backlinks, bronnen en de grafiek.
  * Zonder "server-only", zodat ook de scripts (Obsidian-export, index bijwerken) het kunnen gebruiken.
@@ -474,6 +475,7 @@ export async function updateSource(id: string, patch: SourcePatch) {
 
 export async function deleteSource(id: string) {
   await db.delete(sources).where(eq(sources.id, id));
+  await deleteAttachmentsOf("source", id);
   await deleteLinksFrom("source", id);
   queueRemove("source", id);
 }

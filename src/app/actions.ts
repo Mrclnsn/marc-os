@@ -88,13 +88,6 @@ export async function deleteTaskAction(id: string, back?: string) {
 
 /* ---------------- Inbox ---------------- */
 
-export async function captureAction(fd: FormData) {
-  await requireSession();
-  const text = s(fd, "text");
-  if (text) await data.capture(text);
-  refresh();
-}
-
 export async function inboxToTaskAction(noteId: string, fd: FormData) {
   await requireSession();
   await data.inboxToTask(noteId, taskFromForm(fd));
@@ -200,7 +193,9 @@ export async function inboxToSourceAction(noteId: string) {
   const url = data.firstUrl(`${note.title}\n${note.body ?? ""}`);
   const title = url && note.title.includes(url) ? null : note.title;
   const rest = (note.body ?? "").replace(url ?? "\u0000", "").trim();
-  await data.createSource({ url, title, body: rest || null, area: note.area, clientId: note.clientId, projectId: note.projectId, capturedVia: "inbox" });
+  const source = await data.createSource({ url, title, body: rest || null, area: note.area, clientId: note.clientId, projectId: note.projectId, capturedVia: "inbox" });
+  // Bijlagen gaan mee naar de bron
+  if (source) await data.moveAttachments({ kind: "note", id: noteId }, { kind: "source", id: source.id });
   await data.deleteNote(noteId);
   refresh();
 }

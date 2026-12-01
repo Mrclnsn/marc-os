@@ -65,6 +65,11 @@ async function resolveLearning(ref: string | null | undefined): Promise<string |
   return l.id;
 }
 
+/** Bijlage zonder inhoud: Hermes en Claude zien naam, type en grootte; openen kan Marc in de app. */
+function slimAttachment(a: data.AttachmentMeta) {
+  return { id: a.id, name: a.filename, type: a.mime, size: data.formatBytes(a.size), added: a.createdAt.toISOString().slice(0, 10) };
+}
+
 function slimTask(t: data.TaskWithRefs) {
   return {
     id: t.id,
@@ -692,9 +697,10 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
     async ({ id }) => {
       const row = await data.getNote(id);
       if (!row) throw new Error("Notitie niet gevonden");
-      const [outgoing, backlinks] = await Promise.all([data.getOutgoing("note", id), data.getBacklinks("note", id)]);
+      const [outgoing, backlinks, files] = await Promise.all([data.getOutgoing("note", id), data.getBacklinks("note", id), data.listAttachments("note", id)]);
       return json({
         ...row,
+        attachments: files.map(slimAttachment),
         links: outgoing.map((o) => (o.resolved ? { label: o.label, kind: o.resolved.kind, id: o.resolved.id, title: o.resolved.title } : { label: o.label, missing: true })),
         backlinks: backlinks.map((b) => ({ kind: b.fromKind, id: b.fromId, title: b.title, context: b.contexts })),
       });
@@ -813,8 +819,8 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
     async ({ id }) => {
       const r = await data.getSource(id);
       if (!r) throw new Error("Bron niet gevonden");
-      const backlinks = await data.getBacklinks("source", id);
-      return json({ ...slimSource(r), body: r.source.body, backlinks: backlinks.map((b) => ({ kind: b.fromKind, id: b.fromId, title: b.title })) });
+      const [backlinks, files] = await Promise.all([data.getBacklinks("source", id), data.listAttachments("source", id)]);
+      return json({ ...slimSource(r), body: r.source.body, attachments: files.map(slimAttachment), backlinks: backlinks.map((b) => ({ kind: b.fromKind, id: b.fromId, title: b.title })) });
     },
   );
 
@@ -1564,8 +1570,8 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
     "get_project",
     { title: "Project", description: "Project met taken en notities.", inputSchema: { id: z.string().uuid() }, annotations: { readOnlyHint: true } },
     async ({ id }) => {
-      const [p, tasks, notes] = await Promise.all([data.getProject(id), data.listTasks({ projectId: id, view: "all" }), data.listNotes({ projectId: id, excludeInbox: true })]);
-      return json({ project: p, tasks: tasks.map(slimTask), notes: notes.map((r) => ({ id: r.note.id, title: r.note.title, type: r.note.type })) });
+      const [p, tasks, notes, files] = await Promise.all([data.getProject(id), data.listTasks({ projectId: id, view: "all" }), data.listNotes({ projectId: id, excludeInbox: true }), data.listAttachments("project", id)]);
+      return json({ project: p, tasks: tasks.map(slimTask), attachments: files.map(slimAttachment), notes: notes.map((r) => ({ id: r.note.id, title: r.note.title, type: r.note.type })) });
     },
   );
 

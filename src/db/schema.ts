@@ -15,6 +15,7 @@ import {
   doublePrecision,
   serial,
   type AnyPgColumn,
+  customType,
 } from "drizzle-orm/pg-core";
 
 export const areaEnum = pgEnum("area", ["zakelijk", "prive"]);
@@ -1120,6 +1121,33 @@ export const agentRoutineRuns = pgTable(
     index("agent_routine_runs_started_idx").on(t.startedAt),
     uniqueIndex("agent_routine_runs_schedule_uq").on(t.routine, t.period).where(sql`${t.trigger} = 'schedule'`),
   ],
+);
+
+/* ------------------------------------------------------------------ */
+/* Bijlagen (1 december): bestanden bij notities, inbox, taken, projecten en bronnen  */
+/* ------------------------------------------------------------------ */
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+
+export const attachmentOwnerEnum = pgEnum("attachment_owner", ["note", "task", "project", "source"]);
+
+/**
+ * Bijlagen staan in de database zelf (bytea): zo gaan ze vanzelf mee in de versleutelde back-up,
+ * het terugzetten en het ophalen door de Mac, en verdwijnen ze met hun eigenaar. Lijsten lezen nooit `data`.
+ */
+export const attachments = pgTable(
+  "attachments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerKind: attachmentOwnerEnum("owner_kind").notNull(),
+    ownerId: uuid("owner_id").notNull(),
+    filename: text("filename").notNull(),
+    mime: text("mime").notNull(),
+    size: integer("size").notNull(),
+    data: bytea("data").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("attachments_owner_idx").on(t.ownerKind, t.ownerId)],
 );
 
 export type AgentProposal = typeof agentProposals.$inferSelect;

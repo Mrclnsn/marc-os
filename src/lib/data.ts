@@ -8,6 +8,7 @@ import { listAgreements, listInstallments, markProjectDelivered } from "./agreem
 import { onTaskCompleted, onTaskReopened } from "./filings";
 import { deleteLinksFrom, syncLinks } from "./brain";
 import { queueIndex, queueRemove } from "./search";
+import { deleteAttachmentsOf, moveAttachments } from "./attachments";
 
 export * from "./agreements";
 export * from "./time";
@@ -19,6 +20,7 @@ export * from "./habits";
 export * from "./health";
 export * from "./goals";
 export * from "./learning";
+export * from "./attachments";
 export { searchKnowledge, searchStatus, syncEmbeddings, type SearchHit, type SearchResult } from "./search";
 
 /* ------------------------------------------------------------------ */
@@ -346,6 +348,7 @@ export async function reopenTask(id: string) {
 
 export async function deleteTask(id: string) {
   await db.delete(tasks).where(eq(tasks.id, id));
+  await deleteAttachmentsOf("task", id);
 }
 
 /* ------------------------------------------------------------------ */
@@ -397,6 +400,7 @@ export async function updateProject(id: string, patch: Partial<ProjectInput>) {
 
 export async function deleteProject(id: string) {
   await db.delete(projects).where(eq(projects.id, id));
+  await deleteAttachmentsOf("project", id);
 }
 
 /* ------------------------------------------------------------------ */
@@ -648,10 +652,11 @@ export async function createNote(input: NoteInput) {
 }
 
 /** Snel iets in de inbox gooien (braindump). */
-export async function capture(text: string) {
+export async function capture(text: string, extra: { body?: string | null } = {}) {
   const trimmed = text.trim();
   const [first, ...rest] = trimmed.split("\n");
-  return createNote({ title: first.slice(0, 200), body: rest.join("\n").trim() || null, type: "inbox" });
+  const body = [rest.join("\n").trim(), extra.body?.trim()].filter(Boolean).join("\n\n");
+  return createNote({ title: first.slice(0, 200), body: body || null, type: "inbox" });
 }
 
 export async function updateNote(id: string, patch: Partial<NoteInput>) {
@@ -666,6 +671,7 @@ export async function updateNote(id: string, patch: Partial<NoteInput>) {
 
 export async function deleteNote(id: string) {
   await db.delete(notes).where(eq(notes.id, id));
+  await deleteAttachmentsOf("note", id);
   await deleteLinksFrom("note", id);
   queueRemove("note", id);
 }
@@ -682,6 +688,8 @@ export async function inboxToTask(noteId: string, extra: Partial<TaskInput> = {}
     projectId: n.projectId,
     ...extra,
   });
+  // Bijlagen gaan mee naar de taak
+  await moveAttachments({ kind: "note", id: noteId }, { kind: "task", id: task.id });
   await deleteNote(noteId);
   return task;
 }

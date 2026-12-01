@@ -1,4 +1,4 @@
-import { captureAction, createTaskAction } from "@/app/actions";
+import { createTaskAction } from "@/app/actions";
 import { AreaSelect, ClientSelect, ProjectSelect, type Option } from "./forms";
 
 type Defaults = {
@@ -26,16 +26,6 @@ export function QuickAddTask({ clients, projects, defaults = {}, placeholder = "
         </div>
       </details>
       {/* Zonder "Meer" open te klikken gelden deze standaardwaarden */}
-    </form>
-  );
-}
-
-/** Braindump: alles wat in je hoofd zit, zonder nadenken. */
-export function CaptureBar() {
-  return (
-    <form action={captureAction} className="flex gap-2">
-      <input name="text" placeholder="Braindump: typ iets en druk op enter" className="input flex-1" autoComplete="off" required />
-      <button className="btn">Naar inbox</button>
     </form>
   );
 }

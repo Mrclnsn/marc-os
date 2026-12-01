@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AttachmentSection } from "@/components/attachment-parts";
 import { SectionTitle } from "@/components/brand";
 import { BacklinksPanel, MentionsPanel } from "@/components/brain-parts";
 import { AreaSelect, ClientSelect, Field, NoteTypeSelect, ProjectSelect } from "@/components/forms";
 import { GraphView } from "@/components/graph-view";
 import { LinkEditor } from "@/components/link-editor";
 import { Markdown } from "@/components/markdown";
-import { getBacklinks, getGraph, getNote, getOutgoing, getUnlinkedMentions, linkSuggestions, resolveLinksIn } from "@/lib/data";
+import { getBacklinks, getGraph, getNote, listAttachments, getOutgoing, getUnlinkedMentions, linkSuggestions, resolveLinksIn } from "@/lib/data";
 import { AREAS, NOTE_TYPES } from "@/lib/labels";
 import { formatDate } from "@/lib/dates";
 import { getOptions } from "@/lib/options";
@@ -49,12 +50,13 @@ export default async function NotePage({ params, searchParams }: { params: Promi
     );
   }
 
-  const [resolved, backlinks, outgoing, mentions, graph] = await Promise.all([
+  const [resolved, backlinks, outgoing, mentions, graph, files] = await Promise.all([
     resolveLinksIn(note.body),
     getBacklinks("note", id),
     getOutgoing("note", id),
     getUnlinkedMentions("note", id),
     getGraph(),
+    listAttachments("note", id),
   ]);
   const hasLocal = graph.edges.some((e) => e.source === `note:${id}` || e.target === `note:${id}`);
 
@@ -78,6 +80,7 @@ export default async function NotePage({ params, searchParams }: { params: Promi
             <div className="rule" />
           </header>
           <Markdown text={note.body} links={resolved} />
+          <AttachmentSection kind="note" ownerId={id} items={files} />
         </article>
 
         <aside className="space-y-8">

@@ -1,12 +1,13 @@
 import { PageHeader, SectionTitle } from "@/components/brand";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AttachmentSection } from "@/components/attachment-parts";
 import { AreaSelect, ClientSelect, Field, ProjectStatusSelect } from "@/components/forms";
 import { NoteList } from "@/components/note-list";
 import { BacklinksPanel } from "@/components/brain-parts";
 import { QuickAddTask } from "@/components/quick-add";
 import { TaskList } from "@/components/task-row";
-import { getBacklinks, getProject, listNotes, listTasks, projectHours, recentDescriptions } from "@/lib/data";
+import { getBacklinks, getProject, listAttachments, listNotes, listTasks, projectHours, recentDescriptions } from "@/lib/data";
 import { BudgetLine, ManualTimeForm, RecentEntries } from "@/components/time-parts";
 import { StartTimerButton } from "@/components/timer";
 import { formatHours } from "@/lib/duration";
@@ -21,7 +22,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   if (!row) notFound();
   const { project, clientName } = row;
   const modules = await getModules();
-  const [open, done, notesRows, options, hours, descriptions, backlinks] = await Promise.all([
+  const [open, done, notesRows, options, hours, descriptions, backlinks, files] = await Promise.all([
     listTasks({ projectId: id, view: "open" }),
     listTasks({ projectId: id, view: "done", limit: 20 }),
     listNotes({ projectId: id, excludeInbox: true }),
@@ -29,6 +30,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     projectHours(id),
     recentDescriptions(),
     getBacklinks("project", id),
+    listAttachments("project", id),
   ]);
   const t = today();
 
@@ -60,6 +62,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         <ManualTimeForm clients={options.clients} projects={options.projects} descriptions={descriptions} today={t} clientId={project.clientId ?? undefined} projectId={id} />
       </section>
       )}
+
+      <AttachmentSection kind="project" ownerId={id} items={files} />
 
       <section className="space-y-2">
         <SectionTitle>Notities</SectionTitle>

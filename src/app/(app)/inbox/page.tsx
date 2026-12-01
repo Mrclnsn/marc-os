@@ -1,7 +1,8 @@
 import { PageHeader } from "@/components/brand";
-import { CaptureBar } from "@/components/quick-add";
+import { AttachmentList, CaptureForm, InboxEditForm } from "@/components/attachment-parts";
+import { Markdown } from "@/components/markdown";
 import { AreaSelect, ClientSelect, NoteTypeSelect, ProjectSelect } from "@/components/forms";
-import { listNotes } from "@/lib/data";
+import { attachmentsFor, listNotes } from "@/lib/data";
 import { getOptions } from "@/lib/options";
 import { today } from "@/lib/dates";
 import { deleteNoteAction, inboxToNoteAction, inboxToSourceAction, inboxToTaskAction } from "../../actions";
@@ -9,22 +10,30 @@ import { firstUrl } from "@/lib/data";
 
 export default async function InboxPage() {
   const [items, options] = await Promise.all([listNotes({ type: "inbox" }), getOptions()]);
+  const files = await attachmentsFor("note", items.map((i) => i.note.id));
   const t = today();
 
   return (
     <div className="space-y-8">
       <PageHeader eyebrow="Braindump" title="Inbox" />
-      <p className="-mt-4 text-[15px] text-grafiet">Alles wat je snel hebt vastgelegd. Maak er een taak of notitie van, of gooi het weg.</p>
-      <CaptureBar />
+      <p className="-mt-4 text-[15px] text-grafiet">Alles wat je snel hebt vastgelegd. Werk het uit, maak er een taak of notitie van, of gooi het weg. Bijlagen gaan mee.</p>
+      <CaptureForm startOpen />
 
       {items.length === 0 && <p className="text-sm text-steen">Je inbox is leeg.</p>}
 
       <ul className="space-y-3">
         {items.map(({ note }) => (
           <li key={note.id} className="card p-3 space-y-3">
-            <div>
+            <div className="space-y-2">
               <p className="font-medium">{note.title}</p>
-              {note.body && <p className="mt-1 whitespace-pre-wrap text-sm text-steen">{note.body}</p>}
+              {note.body && <Markdown text={note.body} className="text-sm text-grafiet" />}
+              <AttachmentList items={files.get(note.id) ?? []} />
+              <details>
+                <summary className="cursor-pointer select-none text-xs text-steen hover:text-nacht">Uitwerken of bijlage toevoegen</summary>
+                <div className="mt-2">
+                  <InboxEditForm id={note.id} title={note.title} body={note.body} />
+                </div>
+              </details>
             </div>
 
             <form action={inboxToTaskAction.bind(null, note.id)} className="grid grid-cols-2 gap-2 md:grid-cols-5">

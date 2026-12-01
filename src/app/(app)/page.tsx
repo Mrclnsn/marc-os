@@ -2,7 +2,8 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { getISOWeek, parseISO } from "date-fns";
 import { TaskList } from "@/components/task-row";
-import { CaptureBar, QuickAddTask } from "@/components/quick-add";
+import { QuickAddTask } from "@/components/quick-add";
+import { CaptureForm } from "@/components/attachment-parts";
 import { AgentsPanel, BriefingPanel, GoalBar, HabitsPanel, HourTimeline, KpiTiles, Panel, SignalPanel } from "@/components/cockpit";
 import { CockpitStyleSwitch, LiveClock } from "@/components/cockpit-client";
 import { getCockpit } from "@/lib/cockpit";
@@ -111,7 +112,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           <div className="min-w-0 space-y-5 min-[1360px]:order-2">
             <BriefingPanel hud={hud} briefing={c.briefing} auto={c.autoBriefing} at={c.briefingAt} nowLabel={c.nowLabel} />
 
-            <CaptureBar />
+            <CaptureForm />
 
             <Panel id="vandaag" title="Focus" aside={`${c.doneCount} afgerond vandaag`}>
               <div className="genummerd">

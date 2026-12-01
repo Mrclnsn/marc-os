@@ -5,6 +5,12 @@ const nextConfig: NextConfig = {
   // Caddy comprimeert al; zo blijft de chat met Hermes (stroom per regel) direct zichtbaar
   compress: false,
   serverExternalPackages: ["node-ical"],
+  experimental: {
+    // Bijlagen (1 december): tot 48 MB per keer opslaan (zie ATTACHMENT_MAX_TOTAL), plus ruimte voor de formulierkoppen.
+    // proxy.ts buffert de body ook; zonder deze grens zou hij bij 10 MB stil afkappen.
+    serverActions: { bodySizeLimit: "50mb" },
+    proxyClientMaxBodySize: "50mb",
+  },
   turbopack: {
     rules: {
       "*.css": {

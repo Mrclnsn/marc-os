@@ -31,6 +31,9 @@ async function main() {
     console.log(`Links opnieuw opgebouwd: ${l.notes} notities, ${l.sources} bronnen`);
     const e = await syncEmbeddings(5000);
     console.log(e.ok ? `Zoekindex: ${e.indexed} bijgewerkt, ${e.unchanged} ongewijzigd, ${e.removed} opgeruimd` : `Zoekindex niet bijgewerkt: ${e.reason}`);
+    const { cleanupOrphanAttachments } = await import("../src/lib/attachments");
+    const orphans = await cleanupOrphanAttachments();
+    if (orphans) console.log(`Bijlagen zonder eigenaar opgeruimd: ${orphans}`);
   }
   if (cmd === "export" || cmd === "nightly") {
     if (!dirArg) throw new Error("Geef de map op, bijv. ~/Obsidian/Marc OS");

@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AttachmentSection } from "@/components/attachment-parts";
 import { AreaSelect, ClientSelect, Field, PrioritySelect, ProjectSelect, RecurrenceSelect, TaskStatusSelect } from "@/components/forms";
-import { findLearning, getTask, listRhythms } from "@/lib/data";
+import { findLearning, getTask, listAttachments, listRhythms } from "@/lib/data";
 import { getOptions } from "@/lib/options";
 import { deleteTaskAction, updateTaskAction } from "../../../actions";
 
 export default async function TaskPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [task, options, rhythms] = await Promise.all([getTask(id), getOptions(), listRhythms()]);
+  const [task, options, rhythms, files] = await Promise.all([getTask(id), getOptions(), listRhythms(), listAttachments("task", id)]);
   if (!task) notFound();
   const learning = task.learningId ? await findLearning(task.learningId) : null;
 
@@ -52,6 +53,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           <Link href="/taken" className="btn">Annuleren</Link>
         </div>
       </form>
+      <AttachmentSection kind="task" ownerId={id} items={files} />
       <form action={deleteTaskAction.bind(null, id, "/taken")}>
         <button className="btn-ghost text-xs text-nacht">Taak verwijderen</button>
       </form>
