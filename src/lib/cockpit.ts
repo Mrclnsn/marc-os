@@ -321,6 +321,10 @@ export async function getCockpit(area?: "zakelijk" | "prive"): Promise<Cockpit> 
   else for (const g of risky) {
     signals.push({ group: "Doel", title: g.title, detail: `${GOAL_STATUS[g.eval.status].toLowerCase()}: ${g.eval.valueLabel} tegenover ${g.eval.targetLabel}${g.eval.needed ? ` · nodig: ${g.eval.needed}` : ""}`, href: `/doelen/${g.id}`, level: "info" });
   }
+  // Wachten op (1 december): na een week navragen
+  for (const w of (await listTasks({ view: "waiting", area })).filter((x) => x.waitingSince && daysBetween(x.waitingSince, t) >= 7).slice(0, 5)) {
+    signals.push({ group: "Wacht op", title: w.title, detail: `${w.waitingFor ? `${w.waitingFor}, ` : ""}al ${daysBetween(w.waitingSince!, t)} dagen; navragen?`, href: `/taken/${w.id}`, level: "info" });
+  }
   if (inbox >= 10) signals.push({ group: "Inbox", title: `${inbox} items in je inbox`, detail: "tijd om te verwerken", href: "/inbox", level: "info" });
 
   if (filings) {
