@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Beeldmerk } from "./brand";
+import { SearchButton } from "./command-palette";
 import type { ModuleKey, Modules } from "@/lib/modules";
 
 type Item = { href: string; label: string; module?: ModuleKey };
@@ -52,6 +53,7 @@ export function Nav({ inbox, pending = 0, footer, modules }: { inbox: number; pe
             <span className="block text-[10px] uppercase tracking-[0.2em] text-white/50">Marc Lonsain Consultancy</span>
           </span>
         </Link>
+        <SidebarSearch />
         <div className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3">
           {visible.map((i) => (
             <NavLink key={i.href} item={i} on={active(i.href)} badge={i.href === "/inbox" ? inbox : i.href === "/hermes" ? pending : 0} />
@@ -69,6 +71,7 @@ export function Nav({ inbox, pending = 0, footer, modules }: { inbox: number; pe
           <Beeldmerk className="h-5 w-auto" color="#fff" strokeWidth={22} />
           <span className="whitespace-nowrap font-bold">Marc OS</span>
         </Link>
+        <SearchButton className="mr-3 shrink-0 text-white/80 hover:text-white" />
         <div className="-mr-4 flex gap-4 overflow-x-auto pr-4 text-sm text-white/70">
           {top.map((i) => (
             <Link key={i.href} href={i.href} className={`whitespace-nowrap ${active(i.href) ? "font-bold text-white" : ""}`}>
@@ -107,5 +110,18 @@ function NavLink({ item, on, badge }: { item: Item; on: boolean; badge: number }
       {item.label}
       {badge > 0 && <span className="min-w-5 rounded-sm bg-white px-1.5 text-center text-xs font-bold text-zijbalk">{badge}</span>}
     </Link>
+  );
+}
+
+function SidebarSearch() {
+  return (
+    <button
+      type="button"
+      onClick={() => window.dispatchEvent(new CustomEvent("marcos:zoeken", { detail: "" }))}
+      className="mx-3 mb-4 flex items-center justify-between rounded-sm border border-white/15 px-3 py-2 text-sm text-white/60 transition-colors hover:border-white/30 hover:text-white"
+    >
+      <span>Zoeken</span>
+      <kbd className="text-[11px] text-white/40">⌘K</kbd>
+    </button>
   );
 }
