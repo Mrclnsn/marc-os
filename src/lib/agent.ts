@@ -43,6 +43,7 @@ export const NEVER_AUTO = new Set([
   "delete_filing_schedule",
   "delete_document",
   "delete_workout",
+  "delete_workout_plan",
   "delete_goal",
   "delete_learning",
   "delete_learning_session",

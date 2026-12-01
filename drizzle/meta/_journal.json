@@ -134,6 +134,13 @@
       "when": 1796150860811,
       "tag": "0018_projects_goals",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796154175466,
+      "tag": "0019_workout_plans",
+      "breakpoints": true
     }
   ]
 }

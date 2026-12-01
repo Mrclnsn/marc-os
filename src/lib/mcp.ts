@@ -267,6 +267,7 @@ const INSTRUCTION_LINES: { text: string; module?: ModuleKey }[] = [
   { text: "- Dagritme en planning: elke dag heeft een dagritme (werkdag, vrijdag, weekend ...) met vaste blokken (dagstart, diep werk, administratie, sport, pauze, dagafsluiting). Taken plan je met plan_task op een dag en in een blok (timeblocking), eventueel op een tijd. get_day_plan geeft per blok de taken, de beschikbare werktijd en wat ingeschat is; get_week_plan de hele week plus taken zonder plek. Een voorstel voor de dagindeling (ochtendbriefing) zet zware taken in diep werk, klein werk in klantwerk of administratie, en past binnen de tijd van het blok (estimateMin). Verplaats taken alleen als Marc daarom vraagt of het voorstel goedkeurt." },
   { text: "- Gewoontes: list_habits geeft per gewoonte of hij vandaag moet, of hij gedaan is, de reeks en het percentage van week en maand. Vink af met check_habit (op naam mag: \"sport\"). Noem in de briefing en dagafsluiting welke gewoontes nog open staan; in de weekreview de reeksen en percentages." },
   { text: "- Gezondheid: Apple Health komt dagelijks binnen (stappen, beweegminuten, actieve energie, slaap, gewicht, voeding met eiwit/koolhydraten/vet, en trainingen). get_health geeft per dag de waarden en per week de sportsessies tegenover het doel (training van minstens 10 minuten, geen wandeling), gemiddelden en gewicht; met weeks ook de trend. Noem in de briefing kort de slaap van vannacht en de sportsessies van deze week; in de weekreview sport, stappen, slaap en gewicht tegenover de doelen (\"drie trainingen deze week, doel is vier\"). Een training die niet via Apple Health binnenkomt, leg je vast met log_workout als Marc dat vraagt. Gewoontes kunnen een healthRule hebben: die worden automatisch afgevinkt (bron health). Geef geen medisch advies; benoem alleen wat de cijfers laten zien." },
+  { text: "- Trainingsplan: trainingen plan je vooruit (plan_workout) of via een vast weekschema (set_workout_schedule, plant twee weken vooruit). get_training_plan geeft per geplande training of hij gedaan is (automatisch zodra Apple Health een passende training die dag stuurt), open, gemist of overgeslagen. Noem in de ochtendbriefing de training van vandaag als die gepland staat; in de dagafsluiting een geplande training die nog open is; in de weekreview gepland tegenover gedaan. Een voorstel voor trainingen mag, plannen alleen na akkoord van Marc." },
   { text: "- Doelen: list_goals geeft per doel de meetwijze, de stand, het doel en de on-track-status (ahead = voor op schema, on_track, behind = achter, at_risk = risico, achieved, missed, upcoming, inactive = wacht op een module die uit staat, no_data). summary legt uit hoe het ervoor staat; needed zegt wat er nog nodig is. Verwacht = waar Marc nu zou moeten staan (het deel van de periode dat voorbij is); bij een doel per week of maand telt het gemiddelde. Noem in de ochtendbriefing kort het hoofddoel (featured) en doelen met risico; in de weekreview alle lopende doelen met status en wat er nodig is. Handmatige doelen (bijv. LinkedIn-volgers) werk je bij met log_goal_value als Marc een stand noemt; mijlpalen vink je af met set_milestone. Maak of wijzig doelen alleen op verzoek van Marc." },
   { text: "- Leren: leeronderwerpen (cursus, boek, vaardigheid, certificering) met doel, status, voortgang en bestede tijd (list_learning, get_learning). Tijd leg je vast met log_learning (\"1 uur aan de Google Ads-cursus\" → topic \"Google Ads\", duration \"1u\"), los van de module Uren. Een leerplan bestaat uit taken met learning (create_task met learning); die plan je met plan_task in een blok van soort leren. Bewaar bronnen bij een onderwerp met add_source en learning. Link in notities naar een onderwerp met [[leren:Titel]]. Een leerplan voorstellen mag; taken aanmaken alleen na akkoord van Marc." },
   { text: "- Klanten hebben een dossier (get_client) met contactpersonen, vaste informatie, projecten, taken en notities. Sla nooit wachtwoorden op; vaultRef is alleen een verwijzing." },
@@ -2103,6 +2104,124 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
       },
     },
     async (patch) => json(await data.setHealthGoals(patch)),
+  );
+
+  /* ---------- Trainingsplan ---------- */
+  const planKind = z.enum(["kracht", "cardio", "hardlopen", "fietsen", "wandelen", "zwemmen", "yoga", "sport", "overig", "vrij"]);
+  const slimPlan = (p: data.PlannedWorkoutView) => ({
+    id: p.id,
+    date: p.date,
+    time: p.time,
+    kind: p.kind,
+    title: p.title,
+    durationMin: p.durationMin,
+    state: p.state,
+    fromSchedule: !!p.scheduleId,
+    match: p.match ? { name: p.match.name, kind: p.match.kind, durationMin: p.match.durationMin, source: p.match.source } : null,
+    notes: p.notes,
+  });
+
+  server.registerTool(
+    "get_training_plan",
+    {
+      title: "Trainingsplan",
+      description:
+        "Geplande trainingen van een week (standaard deze week) met per training de stand: done (Apple Health of afgevinkt), open, missed (dag voorbij zonder training) of skipped. match is de training die erbij hoort. Plus planned/done/extra (ongeplande sessies) tegenover het weekdoel, en het vaste weekschema.",
+      inputSchema: { date: isoDate.optional().describe("Een dag in de gewenste week; standaard vandaag") },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ date }) => {
+      const [w, schedule] = await Promise.all([data.trainingWeek(date ?? today()), data.listWorkoutSchedule()]);
+      return json({
+        start: w.start,
+        end: w.end,
+        planned: w.planned,
+        done: w.done,
+        extra: w.extra,
+        goal: w.goal,
+        plans: w.plans.map(slimPlan),
+        schedule: schedule.filter((x) => x.active).map((x) => ({ id: x.id, weekday: x.weekday, kind: x.kind, title: x.title, durationMin: x.durationMin, time: x.time })),
+      });
+    },
+  );
+
+  server.registerTool(
+    "plan_workout",
+    {
+      title: "Training plannen",
+      description:
+        "Plan een training vooruit op een dag (\"donderdag kracht om 7:00\"). kind vrij = elke training telt. Hij wordt vanzelf afgevinkt als er die dag een passende training uit Apple Health komt. Alleen op verzoek van Marc, of na akkoord op een voorstel.",
+      inputSchema: {
+        date: isoDate,
+        kind: planKind,
+        title: z.string().optional(),
+        durationMin: z.number().int().min(5).max(600).optional(),
+        time: z.string().regex(/^\d{2}:\d{2}$/).optional().describe("HH:mm"),
+        notes: z.string().optional(),
+      },
+    },
+    async (input) => json(await data.addWorkoutPlan(input)),
+  );
+
+  server.registerTool(
+    "update_workout_plan",
+    {
+      title: "Geplande training wijzigen",
+      description:
+        "Wijzig een geplande training (id uit get_training_plan): verzetten (date, time), soort of duur, of status done (afvinken zonder Apple Health), skipped (overslaan) of planned (terugzetten).",
+      inputSchema: {
+        id: z.string().uuid(),
+        date: isoDate.optional(),
+        kind: planKind.optional(),
+        title: z.string().nullable().optional(),
+        durationMin: z.number().int().min(5).max(600).optional(),
+        time: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(),
+        notes: z.string().nullable().optional(),
+        status: z.enum(["planned", "done", "skipped"]).optional(),
+      },
+    },
+    async ({ id, ...patch }) => json(await data.updateWorkoutPlan(id, patch)),
+  );
+
+  server.registerTool(
+    "delete_workout_plan",
+    {
+      title: "Geplande training weghalen",
+      description: "Haal een geplande training weg. Komt hij uit het weekschema, dan wordt hij overgeslagen (anders zet het schema hem terug). Alleen op verzoek van Marc.",
+      inputSchema: { id: z.string().uuid() },
+      annotations: { destructiveHint: true },
+    },
+    async ({ id }) => {
+      await data.deleteWorkoutPlan(id);
+      return json({ ok: true });
+    },
+  );
+
+  server.registerTool(
+    "set_workout_schedule",
+    {
+      title: "Weekschema trainingen",
+      description:
+        "Vast weekschema: add voegt een training toe op een of meer weekdagen (1 = maandag ... 7 = zondag), remove haalt een schemaregel weg (id uit get_training_plan; open planningen vanaf vandaag gaan mee). Het schema plant steeds twee weken vooruit. Alleen op verzoek van Marc.",
+      inputSchema: {
+        add: z
+          .object({
+            weekdays: z.array(z.number().int().min(1).max(7)).min(1),
+            kind: planKind,
+            title: z.string().optional(),
+            durationMin: z.number().int().min(5).max(600).optional(),
+            time: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+          })
+          .optional(),
+        remove: z.array(z.string().uuid()).optional(),
+      },
+    },
+    async ({ add, remove }) => {
+      for (const id of remove ?? []) await data.deleteScheduleItem(id);
+      const added = [];
+      if (add) for (const weekday of add.weekdays) added.push(await data.addScheduleItem({ weekday, kind: add.kind, title: add.title, durationMin: add.durationMin, time: add.time }));
+      return json({ added: added.map((x) => x.id), removed: remove?.length ?? 0 });
+    },
   );
 
   /* ---- Doelen en leren (gesprek 10) ---- */

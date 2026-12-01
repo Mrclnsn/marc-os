@@ -872,6 +872,42 @@ export const healthWorkouts = pgTable(
   (t) => [uniqueIndex("health_workouts_external_uq").on(t.externalId), index("health_workouts_date_idx").on(t.date)],
 );
 
+/** Vast weekschema voor trainingen (1 december): bijv. kracht op ma, wo en vr. */
+export const workoutSchedule = pgTable("workout_schedule", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** 1 = maandag ... 7 = zondag */
+  weekday: integer("weekday").notNull(),
+  /** Soort uit WORKOUT_KINDS, of "vrij" (elke training telt) */
+  kind: text("kind").notNull(),
+  title: text("title"),
+  durationMin: integer("duration_min").notNull().default(45),
+  time: text("time"),
+  active: boolean("active").notNull().default(true),
+  ...timestamps,
+});
+
+/**
+ * Geplande training op een dag. Gedaan = een training uit Apple Health (of met de hand) die
+ * dag die past (berekend bij het lezen), of met de hand afgevinkt (status done).
+ * status: planned, done (met de hand), skipped (overgeslagen).
+ */
+export const workoutPlans = pgTable(
+  "workout_plans",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    date: date("date").notNull(),
+    kind: text("kind").notNull(),
+    title: text("title"),
+    durationMin: integer("duration_min").notNull().default(45),
+    time: text("time"),
+    status: text("status").notNull().default("planned"),
+    notes: text("notes"),
+    scheduleId: uuid("schedule_id").references(() => workoutSchedule.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [index("workout_plans_date_idx").on(t.date), uniqueIndex("workout_plans_schedule_date_uq").on(t.scheduleId, t.date)],
+);
+
 /** Logboek van ontvangen zendingen, voor de status op Instellingen. */
 export const healthImports = pgTable("health_imports", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -1014,6 +1050,8 @@ export type Website = typeof websites.$inferSelect;
 export type ClientDocument = typeof clientDocuments.$inferSelect;
 export type Project = typeof projects.$inferSelect;
 export type ProjectMilestone = typeof projectMilestones.$inferSelect;
+export type WorkoutPlan = typeof workoutPlans.$inferSelect;
+export type WorkoutScheduleRow = typeof workoutSchedule.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
 export type Note = typeof notes.$inferSelect;
 export type Review = typeof reviews.$inferSelect;
