@@ -1523,3 +1523,60 @@ export const recipes = pgTable("recipes", {
 
 export type Recipe = typeof recipes.$inferSelect;
 export type ShoppingItem = typeof shoppingItems.$inferSelect;
+
+/* ------------------------------------------------------------------ */
+/* Privéfinanciën (1 december, fase 1 van het samenvoegen met het       */
+/* Huishoudboekje): rekeningen en transacties uit Firefly op de Mac,    */
+/* dagelijks doorgestuurd door scripts/firefly-mac.sh. Alleen lezen.    */
+/* ------------------------------------------------------------------ */
+
+export const finAccounts = pgTable(
+  "fin_accounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    source: text("source").notNull().default("firefly"),
+    extId: text("ext_id").notNull(),
+    name: text("name").notNull(),
+    /** asset | liabilities */
+    type: text("type").notNull(),
+    /** defaultAsset, savingAsset, sharedAsset, ccAsset, cashWalletAsset; bij schulden het soort schuld */
+    role: text("role"),
+    balanceCents: integer("balance_cents").notNull().default(0),
+    balanceDate: date("balance_date"),
+    /** Alleen de laatste vier tekens, nooit het hele rekeningnummer */
+    ibanTail: text("iban_tail"),
+    active: boolean("active").notNull().default(true),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("fin_accounts_ext_idx").on(t.source, t.extId)],
+);
+
+/** Eén boeking (split) vanuit Marc gezien: geld eruit is negatief. Overboekingen tussen eigen rekeningen hebben type transfer. */
+export const finTransactions = pgTable(
+  "fin_transactions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    source: text("source").notNull().default("firefly"),
+    extId: text("ext_id").notNull(),
+    groupId: text("group_id"),
+    date: date("date").notNull(),
+    /** withdrawal | deposit | transfer | opening balance | reconciliation */
+    type: text("type").notNull(),
+    description: text("description").notNull().default(""),
+    accountExt: text("account_ext"),
+    account: text("account"),
+    toAccount: text("to_account"),
+    counterparty: text("counterparty"),
+    cents: integer("cents").notNull(),
+    category: text("category"),
+    budget: text("budget"),
+    tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+    /** Laatste synchronisatie waarin deze boeking voorkwam (om verwijderde op te ruimen) */
+    runId: text("run_id"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("fin_tx_ext_idx").on(t.source, t.extId), index("fin_tx_date_idx").on(t.date)],
+);
+
+export type FinAccount = typeof finAccounts.$inferSelect;
+export type FinTransaction = typeof finTransactions.$inferSelect;

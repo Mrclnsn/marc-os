@@ -1,6 +1,7 @@
 import "server-only";
 import * as journal from "./journal";
 import * as fixed from "./contracts";
+import * as privfin from "./finance";
 import * as media from "./media";
 import * as groceries from "./groceries";
 import { searchEverything } from "./global-search";
@@ -283,6 +284,7 @@ const INSTRUCTION_LINES: { text: string; module?: ModuleKey }[] = [
   { text: "- Gezondheid: Apple Health komt dagelijks binnen (stappen, beweegminuten, actieve energie, slaap, gewicht, voeding met eiwit/koolhydraten/vet, en trainingen). get_health geeft per dag de waarden en per week de sportsessies tegenover het doel (training van minstens 10 minuten, geen wandeling), gemiddelden en gewicht; met weeks ook de trend. Noem in de briefing kort de slaap van vannacht en de sportsessies van deze week; in de weekreview sport, stappen, slaap en gewicht tegenover de doelen (\"drie trainingen deze week, doel is vier\"). Een training die niet via Apple Health binnenkomt, leg je vast met log_workout als Marc dat vraagt. Gewoontes kunnen een healthRule hebben: die worden automatisch afgevinkt (bron health). Geef geen medisch advies; benoem alleen wat de cijfers laten zien." },
   { text: "- Verlanglijst: wensen privé en zakelijk in eigen categorieën (list_wishes, get_wish). Zet iets op de lijst met add_wish (een productlink is het best: Marc OS leest titel en prijs). Marc OS leest elke ochtend de prijzen en meldt flinke dalingen. Goedkoper zoeken: dezelfde productversie (EAN of typenummer) bij een andere grote webwinkel, en vastleggen met add_wish_offer. Gekocht of hoeft niet meer: update_wish met status. Koop nooit zelf iets." },
   { text: "- Geld: get_finance geeft omzet, kosten en winst van MLC uit Moneybird per maand, kwartaal of jaar (exclusief btw, winst voor belasting), met vergelijking met de vorige periode en vorig jaar en de grootste kostenposten. Noem in de weekreview de omzet en winst van de lopende maand tegenover dezelfde maand vorig jaar; in een maand- of kwartaalreview ook de grootste kosten. Alleen lezen: Moneybird wordt nooit gewijzigd. Geef geen belastingadvies." },
+  { text: "- Privégeld: get_private_finance geeft Marc's privé inkomsten, uitgaven, wat over bleef, uitgaven per categorie tegen het gemiddelde van drie maanden, rekeningen met saldo, nettovermogen en de grootste ontvangers, uit het Huishoudboekje (Firefly, dagelijks bijgewerkt vanaf de Mac). Overboekingen tussen eigen rekeningen tellen niet mee. Alleen lezen. Noem in de maandreview wat over bleef en categorieën die flink boven hun gemiddelde zitten. Geef geen beleggingsadvies." },
   { text: "- Trainingsplan: trainingen plan je vooruit (plan_workout) of via een vast weekschema (set_workout_schedule, plant twee weken vooruit). get_training_plan geeft per geplande training of hij gedaan is (automatisch zodra Apple Health een passende training die dag stuurt), open, gemist of overgeslagen. Noem in de ochtendbriefing de training van vandaag als die gepland staat; in de dagafsluiting een geplande training die nog open is; in de weekreview gepland tegenover gedaan. Een voorstel voor trainingen mag, plannen alleen na akkoord van Marc." },
   { text: "- Doelen: list_goals geeft per doel de meetwijze, de stand, het doel en de on-track-status (ahead = voor op schema, on_track, behind = achter, at_risk = risico, achieved, missed, upcoming, inactive = wacht op een module die uit staat, no_data). summary legt uit hoe het ervoor staat; needed zegt wat er nog nodig is. Verwacht = waar Marc nu zou moeten staan (het deel van de periode dat voorbij is); bij een doel per week of maand telt het gemiddelde. Noem in de ochtendbriefing kort het hoofddoel (featured) en doelen met risico; in de weekreview alle lopende doelen met status en wat er nodig is. Handmatige doelen (bijv. LinkedIn-volgers) werk je bij met log_goal_value als Marc een stand noemt; mijlpalen vink je af met set_milestone. Maak of wijzig doelen alleen op verzoek van Marc." },
   { text: "- Leren: leeronderwerpen (cursus, boek, vaardigheid, certificering) met doel, status, voortgang en bestede tijd (list_learning, get_learning). Tijd leg je vast met log_learning (\"1 uur aan de Google Ads-cursus\" → topic \"Google Ads\", duration \"1u\"), los van de module Uren. Een leerplan bestaat uit taken met learning (create_task met learning); die plan je met plan_task in een blok van soort leren. Bewaar bronnen bij een onderwerp met add_source en learning. Link in notities naar een onderwerp met [[leren:Titel]]. Een leerplan voorstellen mag; taken aanmaken alleen na akkoord van Marc." },
@@ -2355,6 +2357,42 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
       const cur = await media.findMedia(id);
       await media.deleteMedia(cur.id);
       return json({ deleted: cur.title });
+    },
+  );
+
+  /* ---- Privégeld uit het Huishoudboekje (1 december) ---- */
+
+  server.registerTool(
+    "get_private_finance",
+    {
+      title: "Privégeld",
+      description:
+        "Privé inkomsten, uitgaven en wat over bleef in een maand (month YYYY-MM, standaard deze maand), per categorie met het gemiddelde van de drie maanden ervoor, de laatste 6 maanden, rekeningen met saldo, nettovermogen, grootste ontvangers en optioneel de boekingen (transactions=true). Bron: Huishoudboekje (Firefly III), dagelijks bijgewerkt.",
+      inputSchema: { month: z.string().regex(/^\d{4}-\d{2}$/).optional(), transactions: z.boolean().optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ month, transactions }) => {
+      const o = await privfin.privateOverview(month ?? today().slice(0, 7));
+      if (!o.hasData) return json({ connected: false, message: "Het Huishoudboekje is nog niet gekoppeld: Firefly-token op de Mac in ~/.marc-os-firefly-token en scripts/firefly-mac.sh laten draaien." });
+      const e = (c: number) => c / 100;
+      return json({
+        month: o.month,
+        lastSync: o.sync?.at ?? null,
+        income: e(o.income),
+        expenses: e(o.expenses),
+        saved: e(o.saved),
+        netWorth: e(o.netWorth),
+        assets: e(o.assetCents),
+        debts: e(o.debtCents),
+        uncategorizedLast60Days: o.uncategorized,
+        categories: o.categories.map((c) => ({ name: c.name, amount: e(c.cents), avgPrev3Months: e(c.avgPrev) })),
+        last6Months: o.series.map((m) => ({ month: m.month, income: e(m.income), expenses: e(m.expenses), saved: e(m.income - m.expenses) })),
+        accounts: o.accounts.map((a) => ({ name: a.name, type: a.type === "liabilities" ? "schuld" : "rekening", balance: e(a.balanceCents), balanceDate: a.balanceDate })),
+        topPayees: o.topCounterparties.map((c) => ({ name: c.name, amount: e(c.cents) })),
+        ...(transactions
+          ? { transactions: o.transactions.map((t) => ({ date: t.date, type: t.type, description: t.description, counterparty: t.counterparty, amount: e(t.cents), category: t.category, account: t.account, toAccount: t.toAccount })) }
+          : {}),
+      });
     },
   );
 

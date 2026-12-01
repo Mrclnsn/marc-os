@@ -87,6 +87,7 @@ const PAGES: { title: string; href: string; words?: string }[] = [
   { title: "Projecten", href: "/projecten", words: "bord" },
   { title: "Klanten", href: "/klanten", words: "dossier" },
   { title: "Geld", href: "/geld", words: "moneybird omzet winst kosten" },
+  { title: "Privégeld", href: "/geld/prive", words: "huishoudboekje firefly rekeningen uitgaven vermogen prive" },
   { title: "Vaste lasten", href: "/vaste-lasten", words: "abonnementen verzekering opzeggen" },
   { title: "Documenten en garanties", href: "/vaste-lasten?tab=documenten", words: "bon garantie paspoort polis" },
   { title: "Notities", href: "/notities", words: "second brain" },
