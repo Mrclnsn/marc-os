@@ -3,7 +3,7 @@ import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, lte, ne, or, sql
 import { z } from "zod";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { clientContacts, clientDocuments, clients, notes, projects, reviews, tasks, websites, type Task } from "@/db/schema";
+import { clientContacts, clientDocuments, clients, goals, notes, projectMilestones, projects, reviews, tasks, websites, type ProjectMilestone, type Task } from "@/db/schema";
 import { addDaysIso, nextOccurrence, today, type Recurrence } from "./dates";
 import { listAgreements, listInstallments, markProjectDelivered } from "./agreements";
 import { onTaskCompleted, onTaskReopened } from "./filings";
@@ -61,6 +61,8 @@ export const taskInput = z.object({
   learningId: optId,
   /** Hoofdtaak: maakt hier een subtaak van (één niveau diep) */
   parentId: optId,
+  /** Draagt direct bij aan dit doel */
+  goalId: optId,
 });
 export type TaskInput = z.infer<typeof taskInput>;
 
@@ -72,6 +74,8 @@ export const projectInput = z.object({
   startDate: optDate,
   dueDate: optDate,
   description: optText,
+  /** Draagt bij aan dit doel */
+  goalId: optId,
 });
 export type ProjectInput = z.infer<typeof projectInput>;
 
@@ -483,32 +487,148 @@ export async function deleteTask(id: string) {
 /* Projecten                                                           */
 /* ------------------------------------------------------------------ */
 
-export async function listProjects(filter: { area?: "zakelijk" | "prive"; clientId?: string; general?: boolean; includeClosed?: boolean } = {}) {
+export type ProjectRow = {
+  project: typeof projects.$inferSelect;
+  clientName: string | null;
+  goalTitle: string | null;
+  openTasks: number;
+  doneTasks: number;
+  /** Eerstvolgende open mijlpaal */
+  nextMilestone: { title: string; dueDate: string | null } | null;
+  /** Eerstvolgende open taak (eigen volgorde, dan datum) */
+  nextTask: string | null;
+};
+
+/** Voortgang van een project in procenten (afgeronde taken van alle taken, subtaken tellen mee). */
+export const projectPct = (r: { openTasks: number; doneTasks: number }) =>
+  r.openTasks + r.doneTasks ? Math.round((r.doneTasks / (r.openTasks + r.doneTasks)) * 100) : 0;
+
+export async function listProjects(filter: { area?: "zakelijk" | "prive"; clientId?: string; general?: boolean; includeClosed?: boolean; goalId?: string; board?: boolean } = {}): Promise<ProjectRow[]> {
   const conds = [];
-  if (!filter.includeClosed) conds.push(inArray(projects.status, ["idea", "planned", "active", "waiting"]));
+  if (filter.board) {
+    // Bord: alles behalve gearchiveerd, afgerond alleen de laatste 30 dagen
+    conds.push(ne(projects.status, "archived"), sql`(${projects.status} <> 'done' or ${projects.updatedAt} > now() - interval '30 days')`);
+  } else if (!filter.includeClosed) conds.push(inArray(projects.status, ["idea", "planned", "active", "waiting"]));
   if (filter.area) conds.push(eq(projects.area, filter.area));
   if (filter.clientId) conds.push(eq(projects.clientId, filter.clientId));
   if (filter.general) conds.push(eq(projects.area, "zakelijk"), isNull(projects.clientId));
+  if (filter.goalId) conds.push(eq(projects.goalId, filter.goalId));
 
   // Let op: in subqueries kolommen expliciet met tabelnaam; drizzle laat die weg als de hoofdquery één tabel heeft
   const openCount = sql<number>`(select count(*)::int from "tasks" t where t.project_id = "projects"."id" and t.status <> 'done')`;
   const doneCount = sql<number>`(select count(*)::int from "tasks" t where t.project_id = "projects"."id" and t.status = 'done')`;
+  const nextMs = sql<{ title: string; dueDate: string | null } | null>`(select json_build_object('title', m.title, 'dueDate', m.due_date) from "project_milestones" m where m.project_id = "projects"."id" and not m.done order by m.due_date asc nulls last, m.sort_order asc limit 1)`;
+  const nextTask = sql<string | null>`(select t.title from "tasks" t where t.project_id = "projects"."id" and t.status <> 'done' and t.parent_id is null order by t.sort_order asc nulls last, coalesce(t.plan_date, t.due_date) asc nulls last, t.priority asc, t.created_at asc limit 1)`;
 
   return db
-    .select({ project: projects, clientName: clients.name, openTasks: openCount, doneTasks: doneCount })
+    .select({ project: projects, clientName: clients.name, goalTitle: goals.title, openTasks: openCount, doneTasks: doneCount, nextMilestone: nextMs, nextTask })
     .from(projects)
     .leftJoin(clients, eq(projects.clientId, clients.id))
+    .leftJoin(goals, eq(projects.goalId, goals.id))
     .where(conds.length ? and(...conds) : undefined)
-    .orderBy(sql`${projects.dueDate} asc nulls last`, asc(projects.name));
+    .orderBy(...(filter.board ? [sql`${projects.sortOrder} asc nulls last`] : []), sql`${projects.dueDate} asc nulls last`, asc(projects.name));
 }
 
 export async function getProject(id: string) {
   const [row] = await db
-    .select({ project: projects, clientName: clients.name })
+    .select({ project: projects, clientName: clients.name, goalTitle: goals.title })
     .from(projects)
     .leftJoin(clients, eq(projects.clientId, clients.id))
+    .leftJoin(goals, eq(projects.goalId, goals.id))
     .where(eq(projects.id, id));
-  return row ?? null;
+  if (!row) return null;
+  const [counts] = await db
+    .select({
+      openTasks: sql<number>`count(*) filter (where ${tasks.status} <> 'done')::int`,
+      doneTasks: sql<number>`count(*) filter (where ${tasks.status} = 'done')::int`,
+    })
+    .from(tasks)
+    .where(eq(tasks.projectId, id));
+  return { ...row, openTasks: counts?.openTasks ?? 0, doneTasks: counts?.doneTasks ?? 0 };
+}
+
+/**
+ * Bord: zet een project in een kolom (status) en de kolom in deze volgorde.
+ * Afgerond via het bord werkt net als in het formulier (termijnen bij oplevering).
+ */
+export async function moveProject(id: string, status: z.infer<typeof projectStatusSchema>, orderedIds: string[]) {
+  const st = projectStatusSchema.parse(status);
+  const [cur] = await db.select({ status: projects.status }).from(projects).where(eq(projects.id, id));
+  if (!cur) throw new Error("Project niet gevonden");
+  if (cur.status !== st) await updateProject(id, { status: st });
+  const list = z.array(z.string().uuid()).max(500).parse(orderedIds);
+  if (list.length)
+    await db.execute(sql`
+      update ${projects} set sort_order = v.pos
+      from (values ${sql.join(list.map((x, i) => sql`(${x}::uuid, ${i}::int)`), sql`, `)}) as v(id, pos)
+      where ${projects.id} = v.id`);
+}
+
+/* ---------------- Mijlpalen van een project ---------------- */
+
+export const projectMilestoneInput = z.object({
+  title: z.string().min(1),
+  dueDate: optDate,
+});
+
+export async function listProjectMilestones(projectId: string): Promise<ProjectMilestone[]> {
+  return db
+    .select()
+    .from(projectMilestones)
+    .where(eq(projectMilestones.projectId, projectId))
+    .orderBy(sql`${projectMilestones.dueDate} asc nulls last`, asc(projectMilestones.sortOrder), asc(projectMilestones.createdAt));
+}
+
+export async function addProjectMilestone(projectId: string, input: z.infer<typeof projectMilestoneInput>) {
+  const data = projectMilestoneInput.parse(input);
+  const [p] = await db.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId));
+  if (!p) throw new Error("Project niet gevonden");
+  const [c] = await db.select({ n: sql<number>`count(*)::int` }).from(projectMilestones).where(eq(projectMilestones.projectId, projectId));
+  const [row] = await db.insert(projectMilestones).values({ ...data, projectId, sortOrder: c?.n ?? 0 }).returning();
+  return row;
+}
+
+export async function updateProjectMilestone(id: string, patch: Partial<z.infer<typeof projectMilestoneInput>> & { done?: boolean }) {
+  const { done, ...rest } = patch;
+  const data = projectMilestoneInput.partial().parse(rest);
+  const set: Partial<ProjectMilestone> = { ...data };
+  if (done !== undefined) {
+    set.done = done;
+    set.doneAt = done ? today() : null;
+  }
+  const [row] = await db.update(projectMilestones).set(set).where(eq(projectMilestones.id, id)).returning();
+  if (!row) throw new Error("Mijlpaal niet gevonden");
+  return row;
+}
+
+export async function deleteProjectMilestone(id: string) {
+  await db.delete(projectMilestones).where(eq(projectMilestones.id, id));
+}
+
+/** Wat er aan een doel bijdraagt: projecten met voortgang en losse taken (direct gekoppeld). */
+export async function goalContributions(goalId: string) {
+  const [projectRows, taskRows] = await Promise.all([
+    listProjects({ goalId, includeClosed: true }),
+    db
+      .select({ task: tasks, projectName: projects.name })
+      .from(tasks)
+      .leftJoin(projects, eq(tasks.projectId, projects.id))
+      .where(eq(tasks.goalId, goalId))
+      .orderBy(asc(tasks.status), sql`coalesce(${tasks.planDate}, ${tasks.dueDate}) asc nulls last`, asc(tasks.createdAt)),
+  ]);
+  return {
+    projects: projectRows.filter((r) => r.project.status !== "archived"),
+    tasks: taskRows.map((r) => ({ ...r.task, projectName: r.projectName })),
+  };
+}
+
+/** Lopende doelen om aan te koppelen (keuzelijst). */
+export async function goalOptions() {
+  return db
+    .select({ id: goals.id, name: goals.title })
+    .from(goals)
+    .where(and(isNull(goals.archivedAt), sql`${goals.endDate} >= ${today()}`))
+    .orderBy(asc(goals.sortOrder), asc(goals.title));
 }
 
 export async function createProject(input: ProjectInput) {

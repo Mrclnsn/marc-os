@@ -48,6 +48,7 @@ function taskFromForm(fd: FormData) {
   if (has(fd, "recurrence")) out.recurrence = (s(fd, "recurrence") ?? "none") as data.TaskInput["recurrence"];
   if (has(fd, "notes")) out.notes = s(fd, "notes");
   if (has(fd, "parentId")) out.parentId = s(fd, "parentId");
+  if (has(fd, "goalId")) out.goalId = s(fd, "goalId");
   return out;
 }
 
@@ -241,7 +242,35 @@ function projectFromForm(fd: FormData) {
   if (has(fd, "startDate")) out.startDate = s(fd, "startDate");
   if (has(fd, "dueDate")) out.dueDate = s(fd, "dueDate");
   if (has(fd, "description")) out.description = s(fd, "description");
+  if (has(fd, "goalId")) out.goalId = s(fd, "goalId");
   return out;
+}
+
+/** Bord: project naar een kolom gesleept (of binnen een kolom verplaatst). */
+export async function moveProjectAction(id: string, status: data.ProjectInput["status"], orderedIds: string[]) {
+  await requireSession();
+  await data.moveProject(id, status ?? "planned", orderedIds);
+  refresh();
+}
+
+export async function addProjectMilestoneAction(projectId: string, fd: FormData) {
+  await requireSession();
+  const title = s(fd, "title");
+  if (!title) return;
+  await data.addProjectMilestone(projectId, { title, dueDate: s(fd, "dueDate") });
+  refresh();
+}
+
+export async function toggleProjectMilestoneAction(id: string, done: boolean) {
+  await requireSession();
+  await data.updateProjectMilestone(id, { done });
+  refresh();
+}
+
+export async function deleteProjectMilestoneAction(id: string) {
+  await requireSession();
+  await data.deleteProjectMilestone(id);
+  refresh();
 }
 
 export async function createProjectAction(fd: FormData) {

@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 import { PageHeader, SectionTitle } from "@/components/brand";
 import { DeleteEntry, GoalAdmin, GoalEntryForm, GoalForm, MilestoneForm, MilestoneRow } from "@/components/goal-parts";
 import { GoalProgress, GoalLine, StatusChip } from "@/components/goal-view";
-import { getGoal, listGoals, listHabits, listLearning } from "@/lib/data";
-import { formatDate, today } from "@/lib/dates";
+import { getGoal, goalContributions, listGoals, listHabits, listLearning, projectPct } from "@/lib/data";
+import { formatDate, formatShort, today } from "@/lib/dates";
+import { PROJECT_STATUS } from "@/lib/labels";
 import { fmtGoalValue, GOAL_CURVES, GOAL_PER, type GoalPer } from "@/lib/goals-shared";
 import { getOptions } from "@/lib/options";
 import { getModules } from "@/lib/settings";
@@ -16,7 +17,9 @@ export default async function GoalPage({ params }: { params: Promise<{ id: strin
   const g = await getGoal(id);
   if (!g) notFound();
   const t = today();
-  const [all, habits, learning, modules, options] = await Promise.all([listGoals(), listHabits({ includeArchived: true }), listLearning(), getModules(), getOptions()]);
+  const [all, habits, learning, modules, options, contrib] = await Promise.all([listGoals(), listHabits({ includeArchived: true }), listLearning(), getModules(), getOptions(), goalContributions(id)]);
+  const openTasks = contrib.tasks.filter((x) => x.status !== "done");
+  const doneTasks = contrib.tasks.length - openTasks.length;
   // Niet onder zichzelf of een eigen subdoel hangen
   const below = new Set<string>([g.id]);
   for (let changed = true; changed; ) {
@@ -90,6 +93,42 @@ export default async function GoalPage({ params }: { params: Promise<{ id: strin
           <div className="card p-4"><MilestoneForm goalId={g.id} projects={options.projects.map((p) => ({ id: p.id, label: p.name }))} /></div>
         </section>
       )}
+
+      <section className="space-y-3">
+        <SectionTitle aside={contrib.projects.length + contrib.tasks.length ? <span className="text-xs text-steen">{contrib.projects.length} projecten · {openTasks.length} open taken</span> : undefined}>Wat je eraan doet</SectionTitle>
+        {contrib.projects.length + contrib.tasks.length === 0 ? (
+          <p className="text-sm text-steen">Nog niets gekoppeld. Kies dit doel bij een project (Projectgegevens) of bij een taak, dan zie je hier wat eraan bijdraagt.</p>
+        ) : (
+          <div className="card divide-y divide-lijn">
+            {contrib.projects.map((r) => {
+              const total = r.openTasks + r.doneTasks;
+              return (
+                <Link key={r.project.id} href={`/projecten/${r.project.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-parel/70">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold text-nacht">{r.project.name}</p>
+                    <p className="text-xs text-steen">
+                      {["Project", PROJECT_STATUS[r.project.status], r.clientName, r.project.dueDate && `deadline ${formatShort(r.project.dueDate)}`].filter(Boolean).join(" · ")}
+                    </p>
+                    {r.nextTask && r.project.status !== "done" && <p className="mt-0.5 truncate text-xs text-grafiet">→ {r.nextTask}</p>}
+                  </div>
+                  <div className="w-24 shrink-0 text-right">
+                    <div className="h-1 overflow-hidden rounded-full bg-lijn"><div className="h-1 bg-nacht" style={{ width: `${projectPct(r)}%` }} /></div>
+                    <p className="mt-1 text-xs tabular-nums text-steen">{total ? `${r.doneTasks}/${total} taken` : "geen taken"}</p>
+                  </div>
+                </Link>
+              );
+            })}
+            {openTasks.map((x) => (
+              <Link key={x.id} href={`/taken/${x.id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-parel/70">
+                <span className="h-[14px] w-[14px] shrink-0 rounded-[3px] border-[1.5px] border-nacht/35" />
+                <span className="min-w-0 flex-1 truncate text-sm text-grafiet">{x.title}</span>
+                <span className="shrink-0 text-xs text-steen">{[x.projectName, (x.planDate ?? x.dueDate) && formatShort(x.planDate ?? x.dueDate)].filter(Boolean).join(" · ")}</span>
+              </Link>
+            ))}
+            {doneTasks > 0 && <p className="px-4 py-2 text-xs text-steen">{doneTasks} gekoppelde {doneTasks === 1 ? "taak" : "taken"} al af</p>}
+          </div>
+        )}
+      </section>
 
       {g.children.length > 0 && (
         <section className="space-y-3">

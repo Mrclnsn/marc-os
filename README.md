@@ -14,7 +14,7 @@ Met een MCP-koppeling, zodat een AI-assistent (Claude) je kan helpen met de dagp
 | **Gezondheid** | Apple Health via de iPhone-app Health Auto Export (POST naar `/api/health/import` met een eigen sleutel): stappen, beweegminuten, actieve energie, slaap, gewicht en voeding per dag, trainingen, weekoverzicht met doelen en trends van 8 weken. Trainingen ook met de hand. Gewoontes kunnen automatisch afgevinkt worden (bijv. bij een training of 8.000 stappen). |
 | **Inbox** | Braindump. Snel iets vastleggen en later omzetten naar een taak of notitie. |
 | **Taken** | Alle taken met filters: klantwerk, bedrijf algemeen, privé, per klant, zonder datum, afgerond. Subtaken (één niveau) als afvinklijst met teller, en een eigen volgorde die je sleept, ook op de telefoon. |
-| **Projecten** | Gegroepeerd in Klanten, Bedrijf algemeen en Privé, met voortgang. |
+| **Projecten** | Als lijst (Klanten, Bedrijf algemeen, Privé) of als bord met kolommen per status waarin je projecten sleept. Voortgang uit de taken, mijlpalen als tijdlijn en een doel waar het project aan bijdraagt. |
 | **Klanten** | Per klant een dossier: basis, registratie (KvK, btw), adressen, facturatie, verwerkersovereenkomst, tags, meerdere contactpersonen (één primair), websites, documentlinks, projecten, taken en notities. Filter op status en tag. |
 | **Websites** | Alle websites van klanten met domein, registrar, verloopdatum, hosting, CMS en of hosting en beheer zijn afgenomen. Signaal 30 dagen voor het verlopen van een domein (ook op Vandaag en in `get_overview`). |
 | **Notities** | Gespreksverslagen, besluiten, info en ideeën, te koppelen aan klant of project. |

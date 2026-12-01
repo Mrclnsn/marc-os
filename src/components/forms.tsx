@@ -28,6 +28,22 @@ export function ClientSelect({ clients, value, name = "clientId" }: { clients: O
   );
 }
 
+/** Doel om aan bij te dragen. Een doel dat niet meer in de lijst staat (afgelopen), blijft gekozen. */
+export function GoalSelect({ goals, value, current, name = "goalId" }: { goals: Option[]; value?: string | null; current?: string | null; name?: string }) {
+  const missing = value && !goals.some((g) => g.id === value);
+  return (
+    <select name={name} defaultValue={value ?? ""} className="input w-full">
+      <option value="">Geen doel</option>
+      {missing && <option value={value}>{current ?? "Huidig doel"}</option>}
+      {goals.map((g) => (
+        <option key={g.id} value={g.id}>
+          {g.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 export function ProjectSelect({ projects, value, name = "projectId" }: { projects: Option[]; value?: string | null; name?: string }) {
   return (
     <select name={name} defaultValue={value ?? ""} className="input">
