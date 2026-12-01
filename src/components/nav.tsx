@@ -17,6 +17,7 @@ const items: Item[] = [
   { href: "/doelen", label: "Doelen" },
   { href: "/verlanglijst", label: "Verlanglijst" },
   { href: "/media", label: "Media" },
+  { href: "/boodschappen", label: "Boodschappen" },
   { href: "/leren", label: "Leren" },
   { href: "/inbox", label: "Inbox" },
   { href: "/taken", label: "Taken" },

@@ -10,6 +10,7 @@ import {
   journalEntries,
   learningTopics,
   mediaItems,
+  recipes,
   notes,
   projects,
   sources,
@@ -41,7 +42,8 @@ export type GlobalKind =
   | "document"
   | "journal"
   | "template"
-  | "media";
+  | "media"
+  | "recipe";
 
 export const KIND_LABEL: Record<GlobalKind, string> = {
   page: "Pagina",
@@ -60,6 +62,7 @@ export const KIND_LABEL: Record<GlobalKind, string> = {
   journal: "Dagboek",
   template: "Sjabloon",
   media: "Media",
+  recipe: "Recept",
 };
 
 export type GlobalHit = { kind: GlobalKind; id: string; title: string; sub: string | null; href: string; score: number };
@@ -75,6 +78,8 @@ const PAGES: { title: string; href: string; words?: string }[] = [
   { title: "Doelen", href: "/doelen", words: "goals" },
   { title: "Verlanglijst", href: "/verlanglijst", words: "wensen kopen prijzen" },
   { title: "Leren", href: "/leren", words: "cursus" },
+  { title: "Boodschappen", href: "/boodschappen", words: "lijst supermarkt ah jumbo lidl prijzen" },
+  { title: "Recepten", href: "/boodschappen/recepten", words: "koken eten" },
   { title: "Media en lezen", href: "/media", words: "boeken films series podcasts leeslijst" },
   { title: "Inbox", href: "/inbox", words: "braindump" },
   { title: "Taken", href: "/taken", words: "todo" },
@@ -122,7 +127,7 @@ export async function searchEverything(query: string, opts: { perKind?: number; 
   const like = `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
   const has = (...cols: Column[]) => or(...cols.map((c) => ilike(c, like)))!;
 
-  const [t, p, c, n, s, g, l, h, w, ct, d, j, tp, md] = await Promise.all([
+  const [t, p, c, n, s, g, l, h, w, ct, d, j, tp, md, rc] = await Promise.all([
     db
       .select({ id: tasks.id, title: tasks.title, notes: tasks.notes, status: tasks.status, client: clients.name })
       .from(tasks)
@@ -153,6 +158,7 @@ export async function searchEverything(query: string, opts: { perKind?: number; 
       .limit(per),
     db.select({ id: taskTemplates.id, title: taskTemplates.name, taskTitle: taskTemplates.title }).from(taskTemplates).where(has(taskTemplates.name, taskTemplates.title)).limit(per),
     db.select({ id: mediaItems.id, title: mediaItems.title, creator: mediaItems.creator, notes: mediaItems.notes }).from(mediaItems).where(has(mediaItems.title, mediaItems.creator, mediaItems.notes)).limit(per),
+    db.select({ id: recipes.id, title: recipes.title, ingredients: recipes.ingredients }).from(recipes).where(has(recipes.title, recipes.ingredients)).limit(per),
   ]);
 
   const hits: GlobalHit[] = [];
@@ -176,6 +182,7 @@ export async function searchEverything(query: string, opts: { perKind?: number; 
   for (const r of ct) push("contract", r.id, r.title, [r.provider, r.status !== "active" ? "gestopt" : null].filter(Boolean).join(" · ") || null, `/vaste-lasten/${r.id}`);
   for (const r of d) push("document", r.id, r.title, r.shop ?? snip(r.notes, q), `/vaste-lasten/documenten/${r.id}`);
   for (const r of j) push("journal", r.date, `Dagboek ${r.date.split("-").reverse().join("-")}`, snip(r.body ?? r.gratitude, q), `/dagboek?dag=${r.date}`, -10);
+  for (const r of rc) push("recipe", r.id, r.title, snip(r.ingredients, q), `/boodschappen/recepten/${r.id}`);
   for (const r of md) push("media", r.id, r.title, r.creator ?? snip(r.notes, q), `/media/${r.id}`);
   for (const r of tp) push("template", r.id, r.title, r.taskTitle, "/taken/sjablonen");
 

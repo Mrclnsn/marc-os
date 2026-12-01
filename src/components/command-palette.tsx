@@ -29,6 +29,7 @@ const LABEL: Record<string, string> = {
   journal: "Dagboek",
   template: "Sjabloon",
   media: "Media",
+  recipe: "Recept",
 };
 
 export const OPEN_SEARCH = "marcos:zoeken";

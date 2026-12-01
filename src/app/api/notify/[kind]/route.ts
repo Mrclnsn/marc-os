@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic";
  *   system       vrije systeemmelding, body {"title","body"} (bijv. als de back-up mislukt)
  *   routines     vaste routines van Hermes die nu aan de beurt zijn starten (elke 5 minuten; gesprek 13)
  *   prices       prijzen van de verlanglijst lezen en melden wat flink goedkoper werd (dagelijks 06:40)
+ *   groceries    prijzen van AH, Jumbo en Lidl ophalen voor de boodschappenlijst (dagelijks 06:50)
  *   whatsapp     testbericht naar WhatsApp via Hermes (scripts/whatsapp-setup.sh)
  */
 export async function POST(req: Request, { params }: { params: Promise<{ kind: string }> }) {
@@ -30,6 +31,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ kind: s
   if (kind === "routines") {
     const { tickRoutines } = await import("@/lib/routines");
     return Response.json({ kind, ...(await tickRoutines()) });
+  }
+  if (kind === "groceries") {
+    const { syncCatalog } = await import("@/lib/groceries");
+    const r = await syncCatalog();
+    return Response.json({ kind, ...r }, { status: r.ok ? 200 : 502 });
   }
   if (kind === "whatsapp") {
     const { sendWhatsApp } = await import("@/lib/whatsapp");

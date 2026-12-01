@@ -1462,3 +1462,64 @@ export const mediaItems = pgTable(
 );
 
 export type MediaItem = typeof mediaItems.$inferSelect;
+
+/* ------------------------------------------------------------------ */
+/* Recepten en boodschappen (1 december)                                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Productcatalogus per supermarkt (AH, Jumbo, Lidl) uit Checkjebon, dagelijks ververst (cron "groceries").
+ * Eén rij per winkel met alle producten als jsonb: [{ n: naam, l: link, p: prijs in euro, s: inhoud }].
+ */
+export const groceryCatalog = pgTable("grocery_catalog", {
+  shop: text("shop").primaryKey(),
+  products: jsonb("products").$type<{ n: string; l: string; p: number; s: string }[]>().notNull(),
+  count: integer("count").notNull().default(0),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Regel op de boodschappenlijst. name = wat Marc typt ("halfvolle melk"), amount = hoeveelheid uit een recept. */
+export const shoppingItems = pgTable("shopping_items", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  amount: text("amount"),
+  /** Aantal verpakkingen */
+  qty: integer("qty").notNull().default(1),
+  checked: boolean("checked").notNull().default(false),
+  recipeId: uuid("recipe_id").references(() => recipes.id, { onDelete: "set null" }),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Gekozen product per zoekterm en winkel: Marc OS onthoudt het als Marc een ander product kiest. */
+export const groceryChoices = pgTable(
+  "grocery_choices",
+  {
+    query: text("query").notNull(),
+    shop: text("shop").notNull(),
+    link: text("link").notNull(),
+    name: text("name").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.query, t.shop] })],
+);
+
+export const recipes = pgTable("recipes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  title: text("title").notNull(),
+  servings: integer("servings").notNull().default(2),
+  /** Eén ingrediënt per regel: "500 g gehakt" */
+  ingredients: text("ingredients").notNull().default(""),
+  method: text("method"),
+  prepMinutes: integer("prep_minutes"),
+  tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+  url: text("url"),
+  notes: text("notes"),
+  favorite: boolean("favorite").notNull().default(false),
+  lastCookedAt: date("last_cooked_at"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type Recipe = typeof recipes.$inferSelect;
+export type ShoppingItem = typeof shoppingItems.$inferSelect;
