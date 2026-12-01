@@ -1,0 +1,14 @@
+import { cancelInfo, nextPayment, addMonths, monthlyCents } from "../../src/lib/contracts-shared";
+const eq = (a: unknown, b: unknown, m: string) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.error("FAIL", m, a, b); process.exitCode = 1; } else console.log("ok", m); };
+eq(addMonths("2026-01-31", 1), "2026-02-28", "31 jan +1");
+eq(nextPayment("2026-10-15", "month", "2026-12-01"), "2026-12-15", "maand rolt");
+eq(nextPayment("2026-12-01", "month", "2026-12-01"), "2026-12-01", "vandaag telt");
+eq(nextPayment("2025-03-01", "year", "2026-12-01"), "2027-03-01", "jaar rolt");
+eq(monthlyCents(12000, "year"), 1000, "jaar per maand");
+const base = { noticeDays: 30, autoRenew: true, renewMonths: 12, status: "active" };
+eq(cancelInfo({ ...base, endDate: "2027-03-01" }, "2026-12-01"), { termEnd: "2027-03-01", cancelBy: "2027-01-30", flexible: false, endsItself: false }, "eerste looptijd");
+eq(cancelInfo({ ...base, endDate: "2026-12-15" }, "2026-12-01").termEnd, "2027-12-15", "in opzegtermijn: volgende jaar");
+eq(cancelInfo({ ...base, renewMonths: 1, endDate: "2026-06-01" }, "2026-12-01").flexible, true, "maandelijks na looptijd");
+eq(cancelInfo({ ...base, renewMonths: 1, endDate: "2027-06-01" }, "2026-12-01").cancelBy, "2027-05-02", "maandelijks in eerste looptijd");
+eq(cancelInfo({ ...base, autoRenew: false, endDate: "2027-06-01" }, "2026-12-01").endsItself, true, "stopt vanzelf");
+eq(cancelInfo({ ...base, endDate: null }, "2026-12-01").flexible, true, "geen einddatum");

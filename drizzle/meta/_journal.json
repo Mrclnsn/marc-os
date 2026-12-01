@@ -169,6 +169,13 @@
       "when": 1796160508231,
       "tag": "0023_journal",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796160870564,
+      "tag": "0024_vaste_lasten_documenten",
+      "breakpoints": true
     }
   ]
 }

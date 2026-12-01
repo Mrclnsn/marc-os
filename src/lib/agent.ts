@@ -33,6 +33,8 @@ export const NEVER_AUTO = new Set([
   "invoice_hours",
   "delete_task",
   "delete_task_template",
+  "delete_fixed_cost",
+  "delete_document",
   "delete_note",
   "delete_source",
   "delete_contact",

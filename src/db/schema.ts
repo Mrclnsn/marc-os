@@ -1234,7 +1234,7 @@ export const agentRoutineRuns = pgTable(
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
-export const attachmentOwnerEnum = pgEnum("attachment_owner", ["note", "task", "project", "source"]);
+export const attachmentOwnerEnum = pgEnum("attachment_owner", ["note", "task", "project", "source", "contract", "document"]);
 
 /**
  * Bijlagen staan in de database zelf (bytea): zo gaan ze vanzelf mee in de versleutelde back-up,
@@ -1354,3 +1354,73 @@ export const wishPrices = pgTable(
 export type WishCategory = typeof wishCategories.$inferSelect;
 export type Wish = typeof wishes.$inferSelect;
 export type WishOffer = typeof wishOffers.$inferSelect;
+
+/* ------------------------------------------------------------------ */
+/* Vaste lasten en documenten (1 december)                              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Een vaste last: abonnement, verzekering, energie, huur, lening of iets anders dat terugkomt.
+ * Bedrag per periode in centen, inclusief btw (zoals op de afschrijving).
+ * Opzeggen vóór: einddatum looptijd min de opzegtermijn. Verlengt het contract stilzwijgend, dan schuift de
+ * einddatum per renewMonths op (en zonder einddatum is het maandelijks opzegbaar).
+ */
+export const contracts = pgTable(
+  "contracts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    provider: text("provider"),
+    /** subscription | insurance | utility | housing | loan | other */
+    kind: text("kind").notNull().default("subscription"),
+    area: areaEnum("area").notNull().default("prive"),
+    amountCents: integer("amount_cents").notNull().default(0),
+    /** week | month | quarter | year */
+    period: text("period").notNull().default("month"),
+    /** Eerstvolgende afschrijving; schuift vanzelf op met de periode */
+    nextDate: date("next_date"),
+    startDate: date("start_date"),
+    /** Einde van de (eerste) looptijd */
+    endDate: date("end_date"),
+    noticeDays: integer("notice_days").notNull().default(30),
+    autoRenew: boolean("auto_renew").notNull().default(true),
+    renewMonths: integer("renew_months").notNull().default(12),
+    /** active | cancelled | ended */
+    status: text("status").notNull().default("active"),
+    cancelledAt: date("cancelled_at"),
+    url: text("url"),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("contracts_status_idx").on(t.status)],
+);
+
+/**
+ * Een document om terug te vinden: aankoopbon met garantie, polis, handleiding, paspoort of rijbewijs, contract.
+ * Het bestand zelf staat in attachments (owner_kind document).
+ */
+export const documents = pgTable(
+  "documents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    title: text("title").notNull(),
+    /** warranty | receipt | policy | manual | identity | contract | other */
+    kind: text("kind").notNull().default("warranty"),
+    area: areaEnum("area").notNull().default("prive"),
+    shop: text("shop"),
+    purchaseDate: date("purchase_date"),
+    priceCents: integer("price_cents"),
+    warrantyUntil: date("warranty_until"),
+    /** Verloopt (paspoort, rijbewijs, polis) */
+    expiresAt: date("expires_at"),
+    contractId: uuid("contract_id").references(() => contracts.id, { onDelete: "set null" }),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("documents_kind_idx").on(t.kind)],
+);
+
+export type Contract = typeof contracts.$inferSelect;
+export type DocumentRow = typeof documents.$inferSelect;

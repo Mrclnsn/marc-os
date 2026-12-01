@@ -1,5 +1,6 @@
 import "server-only";
 import * as journal from "./journal";
+import * as fixed from "./contracts";
 import * as templates from "./templates";
 import { sendPush } from "./push";
 import { timingSafeEqual } from "node:crypto";
@@ -272,6 +273,7 @@ const INSTRUCTION_LINES: { text: string; module?: ModuleKey }[] = [
   { text: "- Dagritme en planning: elke dag heeft een dagritme (werkdag, vrijdag, weekend ...) met vaste blokken (dagstart, diep werk, administratie, sport, pauze, dagafsluiting). Taken plan je met plan_task op een dag en in een blok (timeblocking), eventueel op een tijd. get_day_plan geeft per blok de taken, de beschikbare werktijd en wat ingeschat is; get_week_plan de hele week plus taken zonder plek. Een voorstel voor de dagindeling (ochtendbriefing) zet zware taken in diep werk, klein werk in klantwerk of administratie, en past binnen de tijd van het blok (estimateMin). Verplaats taken alleen als Marc daarom vraagt of het voorstel goedkeurt. Voor Hermes: een dagindeling zijn losse plan_task-voorstellen (met reden); Marc ziet ze samen op Dagplan (telefoon) en keurt ze in één keer goed. Tijdens een focusblok houdt Marc OS pushmeldingen vast tot het einde." },
   { text: "- Gewoontes: list_habits geeft per gewoonte of hij vandaag moet, of hij gedaan is, de reeks en het percentage van week en maand. Vink af met check_habit (op naam mag: \"sport\"). Noem in de briefing en dagafsluiting welke gewoontes nog open staan; in de weekreview de reeksen en percentages." },
   { text: "- Dagboek: één notitie per dag met stemming en energie (1 tot 5), tekst, dankbaar en labels (get_journal, write_journal). Schrijf alleen Marc's eigen woorden; vraag in de dagafsluiting naar zijn stemming als die nog ontbreekt. Noem in de weekreview de gemiddelde stemming en wat opvalt, zonder oordeel of advies." },
+  { text: "- Vaste lasten en documenten: abonnementen, verzekeringen, energie, wonen en leningen met bedrag per periode, volgende afschrijving, looptijd en opzegtermijn (list_fixed_costs, save_fixed_cost). cancelBy is de laatste dag om op te zeggen voordat het verlengt. Documenten (bonnen met garantie, polissen, paspoort, handleidingen) staan in list_documents en save_document; het bestand voegt Marc in de app toe. Noem in de weekreview wat binnen 30 dagen opgezegd moet worden en garanties of documenten die binnenkort aflopen. Zeg nooit zelf iets op; zet een taak of vraag Marc. Sla nooit wachtwoorden op." },
   { text: "- Gezondheid: Apple Health komt dagelijks binnen (stappen, beweegminuten, actieve energie, slaap, gewicht, voeding met eiwit/koolhydraten/vet, en trainingen). get_health geeft per dag de waarden en per week de sportsessies tegenover het doel (training van minstens 10 minuten, geen wandeling), gemiddelden en gewicht; met weeks ook de trend. Noem in de briefing kort de slaap van vannacht en de sportsessies van deze week; in de weekreview sport, stappen, slaap en gewicht tegenover de doelen (\"drie trainingen deze week, doel is vier\"). Een training die niet via Apple Health binnenkomt, leg je vast met log_workout als Marc dat vraagt. Gewoontes kunnen een healthRule hebben: die worden automatisch afgevinkt (bron health). Geef geen medisch advies; benoem alleen wat de cijfers laten zien." },
   { text: "- Verlanglijst: wensen privé en zakelijk in eigen categorieën (list_wishes, get_wish). Zet iets op de lijst met add_wish (een productlink is het best: Marc OS leest titel en prijs). Marc OS leest elke ochtend de prijzen en meldt flinke dalingen. Goedkoper zoeken: dezelfde productversie (EAN of typenummer) bij een andere grote webwinkel, en vastleggen met add_wish_offer. Gekocht of hoeft niet meer: update_wish met status. Koop nooit zelf iets." },
   { text: "- Geld: get_finance geeft omzet, kosten en winst van MLC uit Moneybird per maand, kwartaal of jaar (exclusief btw, winst voor belasting), met vergelijking met de vorige periode en vorig jaar en de grootste kostenposten. Noem in de weekreview de omzet en winst van de lopende maand tegenover dezelfde maand vorig jaar; in een maand- of kwartaalreview ook de grootste kosten. Alleen lezen: Moneybird wordt nooit gewijzigd. Geef geen belastingadvies." },
@@ -2089,6 +2091,179 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
   );
 
   /* ---- Gezondheid (gesprek 9) ---- */
+
+  /* ---- Vaste lasten en documenten (1 december) ---- */
+
+  server.registerTool(
+    "list_fixed_costs",
+    {
+      title: "Vaste lasten",
+      description:
+        "Vaste lasten (abonnementen, verzekeringen, energie, wonen, leningen) met totaal per maand en jaar, per soort, afschrijvingen komende maand, wat binnenkort opgezegd moet worden (cancelBy, cancelInDays) en garanties/documenten die aflopen. all=true geeft ook opgezegde en gestopte.",
+      inputSchema: { all: z.boolean().optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ all }) => {
+      const [o, list] = await Promise.all([fixed.fixedCostsOverview(), fixed.listContracts({ status: all ? "all" : "active" })]);
+      const slim = (c: fixed.ContractView) => ({
+        id: c.id,
+        name: c.name,
+        provider: c.provider,
+        kind: c.kind,
+        area: c.area,
+        amount: c.amountCents / 100,
+        period: c.period,
+        perMonth: c.monthlyCents / 100,
+        nextPayment: c.nextPay,
+        status: c.status,
+        termEnd: c.termEnd,
+        cancelBy: c.cancelBy,
+        cancelInDays: c.cancelInDays,
+        cancelAnytime: c.flexible,
+        endsItself: c.endsItself,
+        noticeDays: c.noticeDays,
+        notes: c.notes,
+      });
+      return json({
+        perMonth: o.monthlyCents / 100,
+        perYear: o.yearlyCents / 100,
+        prive: o.prive / 100,
+        zakelijk: o.zakelijk / 100,
+        byKind: o.byKind.map((k) => ({ kind: k.kind, label: k.label, perMonth: k.monthlyCents / 100, count: k.count })),
+        paymentsNextMonth: o.payments.map((p) => ({ name: p.name, date: p.date, amount: p.amountCents / 100 })),
+        cancelSoon: o.cancelSoon.map((c) => ({ name: c.name, cancelBy: c.cancelBy, days: c.cancelInDays })),
+        warrantySoon: o.warrantySoon.map((d) => ({ title: d.title, until: d.warrantyUntil, days: d.warrantyInDays })),
+        expiringSoon: o.expiringSoon.map((d) => ({ title: d.title, expiresAt: d.expiresAt, days: d.expiresInDays })),
+        items: list.map(slim),
+      });
+    },
+  );
+
+  server.registerTool(
+    "save_fixed_cost",
+    {
+      title: "Vaste last opslaan",
+      description:
+        "Vaste last toevoegen of bijwerken. Met id (of name van een bestaande) wordt hij bijgewerkt, alleen de meegegeven velden. amount in euro's inclusief btw per period. endDate = einde looptijd; renewMonths 1 = daarna maandelijks opzegbaar, 12 = verlengt per jaar; autoRenew=false = stopt vanzelf. status cancelled zet hem op opgezegd (Marc heeft zelf opgezegd).",
+      inputSchema: {
+        id: z.string().optional().describe("id of naam van een bestaande vaste last"),
+        name: z.string().optional(),
+        provider: z.string().nullable().optional(),
+        kind: z.enum(["subscription", "insurance", "utility", "housing", "loan", "other"]).optional(),
+        area: z.enum(["prive", "zakelijk"]).optional(),
+        amount: z.number().min(0).optional(),
+        period: z.enum(["week", "month", "quarter", "year"]).optional(),
+        nextDate: isoDate.nullable().optional(),
+        startDate: isoDate.nullable().optional(),
+        endDate: isoDate.nullable().optional(),
+        noticeDays: z.number().int().min(0).max(730).optional(),
+        autoRenew: z.boolean().optional(),
+        renewMonths: z.number().int().min(1).max(60).optional(),
+        status: z.enum(["active", "cancelled", "ended"]).optional(),
+        url: z.string().nullable().optional(),
+        notes: z.string().nullable().optional(),
+      },
+    },
+    async ({ id, amount, ...rest }) => {
+      const patch = { ...rest, ...(amount != null ? { amountCents: Math.round(amount * 100) } : {}) };
+      if (id) {
+        const cur = await fixed.findContract(id);
+        return json(await fixed.patchContract(cur.id, patch));
+      }
+      if (!rest.name) throw new Error("name is nodig voor een nieuwe vaste last.");
+      if (amount == null) throw new Error("amount is nodig voor een nieuwe vaste last.");
+      return json(await fixed.saveContract({ ...patch, name: rest.name, amountCents: Math.round(amount * 100) }));
+    },
+  );
+
+  server.registerTool(
+    "delete_fixed_cost",
+    {
+      title: "Vaste last weghalen",
+      description: "Vaste last met bestanden weghalen (id of naam). Liever status cancelled of ended via save_fixed_cost, dan blijft de geschiedenis.",
+      inputSchema: { id: z.string() },
+      annotations: { destructiveHint: true },
+    },
+    async ({ id }) => {
+      const cur = await fixed.findContract(id);
+      await fixed.deleteContract(cur.id);
+      return json({ deleted: cur.name });
+    },
+  );
+
+  server.registerTool(
+    "list_documents",
+    {
+      title: "Documenten en garanties",
+      description: "Documenten: aankopen met garantie, bonnen, polissen, handleidingen, paspoort/ID/rijbewijs en contracten, met garantie- en verloopdatum en het aantal bestanden. kind filtert op soort.",
+      inputSchema: { kind: z.enum(["warranty", "receipt", "policy", "manual", "identity", "contract", "other"]).optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ kind }) => {
+      const docs = (await fixed.listDocuments()).filter((d) => !kind || d.kind === kind);
+      return json(
+        docs.map((d) => ({
+          id: d.id,
+          title: d.title,
+          kind: d.kind,
+          area: d.area,
+          shop: d.shop,
+          purchaseDate: d.purchaseDate,
+          price: d.priceCents == null ? null : d.priceCents / 100,
+          warrantyUntil: d.warrantyUntil,
+          warrantyInDays: d.warrantyInDays,
+          expiresAt: d.expiresAt,
+          expiresInDays: d.expiresInDays,
+          files: d.files,
+          notes: d.notes,
+          url: `/vaste-lasten/documenten/${d.id}`,
+        })),
+      );
+    },
+  );
+
+  server.registerTool(
+    "save_document",
+    {
+      title: "Document opslaan",
+      description:
+        "Document toevoegen of bijwerken (met id alleen de meegegeven velden). Bij een aankoop met garantie zonder warrantyUntil: warrantyYears (standaard 2 bij kind warranty) vanaf purchaseDate. Het bestand zelf voegt Marc in de app toe.",
+      inputSchema: {
+        id: z.string().uuid().optional(),
+        title: z.string().optional(),
+        kind: z.enum(["warranty", "receipt", "policy", "manual", "identity", "contract", "other"]).optional(),
+        area: z.enum(["prive", "zakelijk"]).optional(),
+        shop: z.string().nullable().optional(),
+        purchaseDate: isoDate.nullable().optional(),
+        price: z.number().min(0).nullable().optional(),
+        warrantyUntil: isoDate.nullable().optional(),
+        warrantyYears: z.number().min(0).max(30).optional(),
+        expiresAt: isoDate.nullable().optional(),
+        notes: z.string().nullable().optional(),
+      },
+    },
+    async ({ id, price, ...rest }) => {
+      const patch = { ...rest, ...(price !== undefined ? { priceCents: price == null ? null : Math.round(price * 100) } : {}) };
+      if (id) return json(await fixed.patchDocument(id, patch));
+      if (!rest.title) throw new Error("title is nodig voor een nieuw document.");
+      const kind = rest.kind ?? "warranty";
+      return json(await fixed.saveDocument({ ...patch, title: rest.title, kind, warrantyYears: rest.warrantyYears ?? (kind === "warranty" ? 2 : undefined) }));
+    },
+  );
+
+  server.registerTool(
+    "delete_document",
+    {
+      title: "Document weghalen",
+      description: "Document met bestanden weghalen.",
+      inputSchema: { id: z.string().uuid() },
+      annotations: { destructiveHint: true },
+    },
+    async ({ id }) => {
+      await fixed.deleteDocument(id);
+      return json({ deleted: id });
+    },
+  );
 
   /* ---- Dagboek en stemming (1 december) ---- */
 

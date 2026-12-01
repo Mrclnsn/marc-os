@@ -131,7 +131,7 @@ function prompt(key: RoutineKey, ctx: { date: string; modules: Modules }): strin
       break;
     case "weekreview": {
       const ws = routinePeriod("weekreview", date);
-      const tools = ["completed_tasks (deze week)", "get_health", "get_journal (days=7)", "list_goals (running=true)", "list_learning", "list_habits", "list_projects", "list_tasks (view=open)", "get_week_plan voor volgende week"];
+      const tools = ["completed_tasks (deze week)", "get_health", "get_journal (days=7)", "list_fixed_costs (wat binnen 30 dagen opgezegd moet worden, garanties en documenten die aflopen)", "list_goals (running=true)", "list_learning", "list_habits", "list_projects", "list_tasks (view=open)", "get_week_plan voor volgende week"];
       if (modules.uren) tools.push("get_hours (period=month)");
       if (modules.pipeline) tools.push("get_pipeline");
       if (modules.aangiftes) tools.push("list_filings");

@@ -7,7 +7,7 @@ import { ATTACHMENT_MAX_TOTAL, type AttachmentOwner } from "@/lib/attachments-sh
 
 export type ActionResult = { ok: true; message?: string } | { ok: false; error: string };
 
-const OWNERS: AttachmentOwner[] = ["note", "task", "project", "source"];
+const OWNERS: AttachmentOwner[] = ["note", "task", "project", "source", "contract", "document"];
 
 function refresh() {
   revalidatePath("/", "layout");

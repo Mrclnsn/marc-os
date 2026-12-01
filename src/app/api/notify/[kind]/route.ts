@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 /**
  * Vaste pushmeldingen, aangeroepen door de cron op de VPS (scripts/cron.sh) met de MCP-token als Bearer.
  *   morning      ochtendoverzicht (werkdagen 07:30)
- *   deadlines    deadlines vandaag en te laat (09:00)
+ *   deadlines    deadlines vandaag en te laat, opzeggen, garanties en verlopende documenten (09:00)
  *   blocks       herinneringen bij dagritmeblokken (elke 5 minuten; stuurt alleen als er een blok begint)
  *   backupcheck  back-up van vannacht aanwezig en opgehaald door de Mac (na de back-up)
  *   system       vrije systeemmelding, body {"title","body"} (bijv. als de back-up mislukt)
@@ -47,10 +47,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ kind: s
       pushKind = "morning";
       break;
     }
-    case "deadlines":
-      messages = await deadlineMessages();
+    case "deadlines": {
+      // Plus vaste lasten om op te zeggen, garanties die aflopen en documenten die verlopen
+      const { contractReminderMessages } = await import("@/lib/contracts");
+      messages = [...(await deadlineMessages()), ...(await contractReminderMessages())];
       pushKind = "deadlines";
       break;
+    }
     case "blocks":
       // Dagritmeblokken en gewoontes met een vast tijdstip (beide soort "Dagritme")
       messages = [...(await blockReminderMessages()), ...(await habitReminderMessages())];
