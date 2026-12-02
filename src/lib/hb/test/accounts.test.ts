@@ -85,3 +85,25 @@ describe('account removal', () => {
     expect(await h.ctx.db.prepare("SELECT 1 FROM account_kind WHERE account_id = '77'").get()).toBeUndefined();
   });
 });
+
+describe('account deactivation', () => {
+  it('pauses the bank link of the account and resumes it when the account is active again', async () => {
+    const { mkdirSync, writeFileSync, existsSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const dir = join(h.dir, 'importer');
+    mkdirSync(dir, { recursive: true });
+    h.ctx.config.IMPORTER_CONFIG_DIR = dir;
+    writeFileSync(join(dir, 'knab.json'), JSON.stringify({ flow: 'eb', accounts: { 'uid-k': 9 } }));
+    await h.ctx.db.prepare("INSERT INTO bank_connection (bank, account_ids, method, config_file) VALUES ('Knab', '[\"9\"]', 'psd2', 'knab.json')").run();
+
+    const off = (await h.send('PUT', '/api/accounts/9/active', { active: false })).json();
+    expect(off).toMatchObject({ ok: true, active: false, paused: 1 });
+    expect(state.puts.at(-1)).toEqual({ path: '/accounts/9', body: { name: 'Knab privé', active: false } });
+    expect(existsSync(join(dir, 'knab.json'))).toBe(false);
+    expect(existsSync(join(dir, 'knab.json.gepauzeerd'))).toBe(true);
+
+    const on = (await h.send('PUT', '/api/accounts/9/active', { active: true })).json();
+    expect(on).toMatchObject({ ok: true, active: true, resumed: 1 });
+    expect(existsSync(join(dir, 'knab.json'))).toBe(true);
+  });
+});

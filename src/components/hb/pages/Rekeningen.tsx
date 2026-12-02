@@ -276,13 +276,13 @@ export function Rekening() {
           )
         )}
       </section>
-      <RemoveAccount id={id} />
+      {a && <RemoveAccount id={id} active={a.active} />}
     </>
   );
 }
 
 /** Rekening met alle boekingen verwijderen: eerst zien wat er meegaat, dan de naam overtypen. */
-function RemoveAccount({ id }: { id: string }) {
+function RemoveAccount({ id, active }: { id: string; active: boolean }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -306,14 +306,61 @@ function RemoveAccount({ id }: { id: string }) {
       setBusy(false);
     }
   };
+  const [askOff, setAskOff] = useState(false);
+  const setActive = async (on: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/api/hb/accounts/${id}/active`, { method: 'PUT', body: { active: on } });
+      await qc.invalidateQueries();
+      setAskOff(false);
+    } catch (err) {
+      setError(errorText(err));
+    }
+    setBusy(false);
+  };
   if (!open)
     return (
-      <section className="card" style={{ marginTop: 18 }}>
-        <div>
-          <button className="btn ghost" type="button" onClick={() => setOpen(true)} style={{ color: 'var(--bad)' }}>
-            Rekening verwijderen
-          </button>
-        </div>
+      <section className="card" style={{ marginTop: 18, gap: 12 }}>
+        <h2>Rekening stopzetten</h2>
+        {active ? (
+          askOff ? (
+            <>
+              <span>
+                De rekening gaat op niet actief en de dagelijkse import stopt. Alle boekingen blijven staan en tellen mee in je historie en de aangifte. Je kunt hem later weer activeren.
+              </span>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <button className="btn" type="button" disabled={busy} onClick={() => void setActive(false)}>
+                  {busy ? 'Bezig…' : 'Ja, deactiveren'}
+                </button>
+                <button className="btn ghost" type="button" disabled={busy} onClick={() => setAskOff(false)}>
+                  Annuleren
+                </button>
+              </div>
+            </>
+          ) : (
+            <span className="label">Deactiveren: import stopt, boekingen blijven. Verwijderen: rekening en alle boekingen gaan weg.</span>
+          )
+        ) : (
+          <span className="label">Deze rekening is niet actief. De boekingen staan er nog; de import loopt niet.</span>
+        )}
+        {!askOff && (
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            {active ? (
+              <button className="btn ghost" type="button" disabled={busy} onClick={() => setAskOff(true)}>
+                Deactiveren
+              </button>
+            ) : (
+              <button className="btn" type="button" disabled={busy} onClick={() => void setActive(true)}>
+                {busy ? 'Bezig…' : 'Weer activeren'}
+              </button>
+            )}
+            <button className="btn ghost" type="button" disabled={busy} onClick={() => setOpen(true)} style={{ color: 'var(--bad)' }}>
+              Rekening verwijderen
+            </button>
+          </div>
+        )}
+        {error && <span className="bad">{error}</span>}
       </section>
     );
   const d = info.data;
