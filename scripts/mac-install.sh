@@ -57,9 +57,14 @@ setenv MARC_OS_OBSIDIAN_DIR "$o"
 if [[ -z "$(envget FIREFLY_TOKEN)" ]]; then
   echo
   echo "Privéfinanciën (optioneel): maak in Firefly een token via Opties → Profiel → OAuth →"
-  echo "Personal Access Tokens → Nieuw token (naam marc-os). Leeg laten = overslaan, kan later in de .env."
-  read -rsp "Plak de Firefly-token: " FT; echo
-  [[ -n "$FT" ]] && setenv FIREFLY_TOKEN "$FT" && echo "Firefly-token bewaard in de .env"
+  echo "Personal Access Tokens → Nieuw token (naam marc-os). Kan ook later met FIREFLY_TOKEN=... in de .env."
+  # Een Firefly-token is langer dan de 1024 tekens die Terminal bij plakken doorlaat: daarom van het klembord
+  read -rp "Kopieer de token naar het klembord en druk op Enter (s = overslaan): " ans
+  if [[ "$ans" != "s" ]]; then
+    FT=$(pbpaste 2>/dev/null | tr -d '[:space:]')
+    if [[ ${#FT} -ge 40 ]]; then setenv FIREFLY_TOKEN "$FT" && echo "Firefly-token bewaard in de .env (${#FT} tekens)"
+    else echo "Geen token op het klembord gevonden; later toevoegen kan met FIREFLY_TOKEN=... in de .env"; fi
+  fi
 fi
 
 # Alles staat nu in de .env: de oude losse bestanden opruimen
