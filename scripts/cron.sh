@@ -78,7 +78,8 @@ case "$JOB" in
       gout="backups/geld-$day.tar.gz.enc"
       if docker compose exec -T firefly-db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb-dump -u root --single-transaction --quick --routines --triggers --hex-blob --databases firefly' | gzip -9 >"$gwork/firefly.sql.gz" &&
         gunzip -c "$gwork/firefly.sql.gz" | head -c 2000 | grep -q "MariaDB dump" &&
-        docker compose exec -T firefly tar -C /var/www/html/storage -czf - upload >"$gwork/firefly-upload.tar.gz" &&
+        { ! docker compose ps --status running --services | grep -qx firefly ||
+          docker compose exec -T firefly tar -C /var/www/html/storage -czf - upload >"$gwork/firefly-upload.tar.gz"; } &&
         tar -C geld --exclude=./ops -czf "$gwork/geld-map.tar.gz" . &&
         tar -C "$gwork" -cf - . | gzip -9 | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt -pass env:BACKUP_PASSPHRASE >"$gtmp" &&
         openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass env:BACKUP_PASSPHRASE <"$gtmp" | gunzip -t 2>/dev/null; then
@@ -88,8 +89,9 @@ case "$JOB" in
         log "OK $gout ($(du -h "$gout" | cut -f1))"
       else
         rm -f "$gtmp"
-        rm -rf "$gwork"
-        fail "Back-up Geld privé mislukt" "dump van Firefly of versleutelen ging fout, zie logs/cron.log op de VPS"
+        # Niet stoppen: de back-up van Marc OS zelf is gelukt, en een update mag hier niet op vastlopen
+        log "MISLUKT: Back-up Geld privé (dump van Firefly of versleutelen)"
+        notify system '{"title":"Back-up Geld privé mislukt","body":"Dump van Firefly of versleutelen ging fout, zie logs/cron.log op de VPS"}' >/dev/null || true
       fi
       rm -rf "$gwork"
     fi
