@@ -32,7 +32,7 @@ describe('importState', () => {
 });
 
 describe('writeConfig', () => {
-  it('maakt het bestand leesbaar voor de importer, ook als het 0600 was', () => {
+  it('maakt het bestand leesbaar voor de groep van de importer en niet voor anderen', () => {
     const ctx = { config: { IMPORTER_CONFIG_DIR: dir } } as unknown as AppContext;
     writeFileSync(join(dir, 'ing.json'), '{}', { mode: 0o600 });
     const old = process.umask(0o077);
@@ -41,7 +41,7 @@ describe('writeConfig', () => {
     } finally {
       process.umask(old);
     }
-    expect(statSync(join(dir, 'ing.json')).mode & 0o777).toBe(0o644);
+    expect(statSync(join(dir, 'ing.json')).mode & 0o777).toBe(0o640);
   });
 });
 
