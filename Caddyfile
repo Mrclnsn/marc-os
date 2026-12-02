@@ -13,6 +13,8 @@
 
 	# Akkoord uit WhatsApp komt alleen van Hermes over het interne netwerk, nooit van buiten
 	respond /api/whatsapp/* 404
+	# Meldingen van Firefly (geld privé) komen alleen over het interne netwerk
+	respond /api/hb/webhooks/* 404
 
 	# Geen access-log: zo komt de geheime MCP-URL nergens in logbestanden
 

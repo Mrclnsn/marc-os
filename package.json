@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "hash-password": "tsx scripts/hash-password.ts",
@@ -23,14 +24,21 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@fontsource/carlito": "^5.3.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@tanstack/react-query": "^5.104.2",
     "date-fns": "^4.4.0",
+    "docx": "^9.12.0",
     "drizzle-orm": "^0.45.4",
+    "exceljs": "^4.4.0",
+    "fastify": "^5.12.7",
     "jose": "^6.2.17",
     "next": "16.4.6",
     "node-ical": "^0.27.6",
+    "pdfjs-dist": "^4.10.38",
     "postgres": "^4.1.1",
+    "qrcode": "^1.5.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "react-router": "^8.4.0",
     "server-only": "^0.0.1",
     "web-push": "^3.6.7",
     "zod": "^4.6.7"
@@ -41,6 +49,7 @@
     "@electric-sql/pglite-socket": "^0.2.19",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
+    "@types/qrcode": "^1.5.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/web-push": "^3.6.4",
@@ -49,7 +58,8 @@
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.7"
   },
   "engines": {
     "node": ">=22"
