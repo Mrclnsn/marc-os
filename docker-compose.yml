@@ -44,6 +44,9 @@ services:
     environment:
       DATABASE_URL: postgres://marcos:${POSTGRES_PASSWORD}@db:5432/marcos
       BACKUP_DIR: /backups
+      GELD_IMPORTER_GID: "33"
+    # Groep van de importer (www-data): de app deelt nieuwe importbestanden alleen met die groep
+    group_add: ["33"]
     volumes:
       # Versleutelde back-ups, alleen lezen: de Mac haalt ze op via /api/export/backup
       - ./backups:/backups:ro

@@ -44,6 +44,8 @@ const schema = z.object({
 
   /** Data Importer: configuration folder (data/importer, read-write) and internal URL for uploads. */
   IMPORTER_CONFIG_DIR: z.string().default('/importer'),
+  /** Group id of the importer (www-data, 33): new configurations are shared with this group. Unset: the group of the folder. */
+  IMPORTER_GID: z.coerce.number().int().positive().optional(),
   IMPORTER_URL: z.string().url().default('http://importer:8080'),
   AUTO_IMPORT_SECRET: z.string().optional(),
 

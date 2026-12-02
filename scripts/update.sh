@@ -8,11 +8,15 @@ DIR=/opt/marc-os
 cd "$DIR"
 
 bold() { printf "\n\033[1m%s\033[0m\n" "$*"; }
-before=$(git rev-parse --short HEAD)
+before=${MARC_OS_UPDATE_BEFORE:-$(git rev-parse --short HEAD)}
 
 bold "1/5 Code ophalen"
 git pull --ff-only
 after=$(git rev-parse --short HEAD)
+# Bash voert na git pull nog het oude script uit: bij nieuwe code verder met de nieuwe versie van dit script
+if [[ "$before" != "$after" && -z "${MARC_OS_UPDATE_BEFORE:-}" ]]; then
+  MARC_OS_UPDATE_BEFORE=$before exec bash "$DIR/scripts/update.sh"
+fi
 [[ "$before" == "$after" ]] && echo "  Geen nieuwe code ($after); wordt toch opnieuw gestart." || git log --oneline "$before..$after" | sed 's/^/  /'
 
 bold "2/5 Instellingen en vaste taken"
