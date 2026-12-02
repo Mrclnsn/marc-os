@@ -109,9 +109,9 @@ export class FireflyClient {
     return { id: res.data.id, attributes: res.data.attributes };
   }
 
-  /** Aantal boekingen van een rekening (alle datums). */
+  /** Aantal boekingen van een rekening (zonder start en eind geeft Firefly alles; buiten 1970 tot 2038 weigert hij datums). */
   async countAccountTransactions(id: string | number): Promise<number> {
-    const res = await this.request<FfList<unknown>>('GET', `/accounts/${id}/transactions`, { start: '1900-01-01', end: '2999-12-31', limit: 1 });
+    const res = await this.request<FfList<unknown>>('GET', `/accounts/${id}/transactions`, { limit: 1 });
     return res.meta.pagination?.total ?? 0;
   }
 
