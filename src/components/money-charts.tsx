@@ -43,8 +43,8 @@ export function FinBars({ bars, format, names = ["Omzet", "Kosten", "Winst"] }: 
               <rect x={i * slot} y={0} width={slot} height={H} fill="transparent">
                 <title>{b.empty ? `${b.label}: nog geen gegevens` : `${b.label}${b.current ? " (loopt nog)" : ""}\n${names[0]} ${format(b.revenue)}\n${names[1]} ${format(b.expenses)}\n${names[2]} ${format(b.profit)}`}</title>
               </rect>
-              {!b.empty && bar(b.revenue, 0, "fill-nacht")}
-              {!b.empty && bar(b.expenses, bw + 2, "fill-steen/60")}
+              {!b.empty && bar(b.revenue, 0, "fill-diep")}
+              {!b.empty && bar(b.expenses, bw + 2, "fill-lijn")}
               <text x={i * slot + slot / 2} y={H - 5} textAnchor="middle" className="fill-steen text-[10px]">{b.label}</text>
             </g>
           );
@@ -53,8 +53,8 @@ export function FinBars({ bars, format, names = ["Omzet", "Kosten", "Winst"] }: 
         {pts.map((p, i) => (p ? <circle key={i} cx={p.x} cy={p.y} r={3} className="fill-vlak stroke-grafiet" strokeWidth={1.5} pointerEvents="none" /> : null))}
       </svg>
       <figcaption className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-steen">
-        <span className="flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-[1px] bg-nacht" /> {names[0]}</span>
-        <span className="flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-[1px] bg-steen/60" /> {names[1]}</span>
+        <span className="flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-[1px] bg-diep" /> {names[0]}</span>
+        <span className="flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-[1px] bg-lijn" /> {names[1]}</span>
         <span className="flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-full border-[1.5px] border-grafiet" /> {names[2]}</span>
       </figcaption>
     </figure>

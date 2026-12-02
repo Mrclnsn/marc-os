@@ -197,7 +197,7 @@ export function ContactList({ clientId, contacts }: { clientId: string; contacts
       {contacts.length === 0 && <p className="text-sm text-steen">Nog geen contactpersonen.</p>}
       <div className="grid gap-3 md:grid-cols-2">
         {contacts.map((c) => (
-          <div key={c.id} className={`card p-4 ${c.isPrimary ? "border-l-[3px] border-l-nacht" : ""}`}>
+          <div key={c.id} className={`card p-4 ${c.isPrimary ? "border-l-2 border-l-diep" : ""}`}>
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="font-bold text-nacht">{c.name}</p>
@@ -271,7 +271,7 @@ export function WebsiteCard({ site, clientName }: { site: Website; clientName?: 
   const state = domainState(site.domainExpiresAt);
   const meta = [site.cms, site.hostingLocation && `hosting: ${site.hostingLocation}`, site.registrar && `registrar: ${site.registrar}`].filter(Boolean);
   return (
-    <div className={`card p-4 ${state?.warn ? "border-l-[3px] border-l-nacht" : ""}`}>
+    <div className={`card p-4 ${state?.warn ? "border-l-2 border-l-diep" : ""}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <a href={`https://${site.domain}`} target="_blank" rel="noreferrer" className="font-bold text-nacht hover:underline">{site.domain}</a>
@@ -328,7 +328,7 @@ export function DocumentList({ clientId, documents }: { clientId: string; docume
   return (
     <div className="space-y-2">
       <div className="card divide-y divide-lijn">
-        {documents.length === 0 && <p className="px-3 py-3 text-sm text-steen">Nog geen documenten.</p>}
+        {documents.length === 0 && <p className="px-5 py-3 text-sm text-steen">Nog geen documenten.</p>}
         {documents.map((d) => (
           <div key={d.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
             <div className="min-w-0">

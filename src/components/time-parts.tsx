@@ -142,7 +142,7 @@ export function EntryRow({ e, clients, projects, showClient = true }: { e: TimeE
   const meta = entryMeta(e, showClient);
   const range = e.startedAt ? `${clockTime(e.startedAt)}${e.endedAt ? `–${clockTime(e.endedAt)}` : ""}` : null;
   return (
-    <li className={`px-3 py-2 text-sm ${e.running ? "border-l-[3px] border-l-nacht" : ""}`}>
+    <li className={`px-5 py-3 text-sm ${e.running ? "bg-parel" : ""}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-medium text-grafiet">{e.description || <span className="text-steen">Geen omschrijving</span>}</p>
@@ -242,7 +242,7 @@ export function WeekGrid({ week, today }: { week: WeekSummary; today: string }) 
           ))}
         </tbody>
         <tfoot>
-          <tr className="border-t-2 border-nacht">
+          <tr className="border-t border-steen">
             <td className="py-1.5 font-bold text-nacht">Totaal</td>
             {week.dayTotals.map((m, i) => (
               <td key={i} className="hidden py-1.5 text-right tabular-nums md:table-cell">{cell(m)}</td>
@@ -261,7 +261,7 @@ export function WeekGrid({ week, today }: { week: WeekSummary; today: string }) 
 /** Budgetbalk bij maatwerk: besteed (declarabele uren x tarief) tegenover het budget. */
 export function BudgetLine({ b, showClient = false }: { b: BudgetStatus; showClient?: boolean }) {
   return (
-    <div className={`py-2 ${b.warning ? "border-l-[3px] border-nacht pl-3" : ""}`}>
+    <div className={`py-2 ${b.warning ? "border-l-2 border-diep pl-3" : ""}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
         <span className="min-w-0">
           <span className="font-bold text-nacht">{b.label}</span>
@@ -285,11 +285,11 @@ export function BudgetLine({ b, showClient = false }: { b: BudgetStatus; showCli
 
 /** Declarabele uren die nog gefactureerd moeten worden. */
 export function BillingQueue({ groups, showClient = true }: { groups: BillingGroup[]; showClient?: boolean }) {
-  if (groups.length === 0) return <p className="px-3 py-3 text-sm text-steen">Geen declarabele uren open.</p>;
+  if (groups.length === 0) return <p className="px-5 py-3 text-sm text-steen">Geen declarabele uren open.</p>;
   return (
     <ul className="divide-y divide-lijn">
       {groups.map((g) => (
-        <li key={g.agreementId ?? `zonder-${g.clientId}`} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+        <li key={g.agreementId ?? `zonder-${g.clientId}`} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
           <div className="min-w-0">
             <p className="font-medium text-grafiet">
               {showClient && g.clientId ? <Link href={`/klanten/${g.clientId}`} className="hover:text-nacht">{g.clientName}</Link> : showClient ? "Zonder klant" : null}

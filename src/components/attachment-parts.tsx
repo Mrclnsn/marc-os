@@ -95,7 +95,7 @@ export function FilePicker({ files, setFiles, pasteTarget }: { files: File[]; se
         setDrag(false);
         if (e.dataTransfer.files.length) void add(e.dataTransfer.files);
       }}
-      className={`rounded-sm border border-dashed px-3 py-2 transition-colors ${drag ? "border-nacht bg-parel" : "border-lijn"}`}
+      className={`rounded-sm border border-dashed px-3 py-2 transition-colors ${drag ? "border-diep bg-parel" : "border-lijn"}`}
     >
       <input ref={input} type="file" name="files" multiple className="sr-only" tabIndex={-1} aria-hidden onChange={() => {}} />
       <div className="flex flex-wrap items-center gap-2">

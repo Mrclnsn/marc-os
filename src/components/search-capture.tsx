@@ -50,7 +50,7 @@ export function SearchCapture() {
       />
       <span className="absolute inset-y-0 right-1.5 flex items-center gap-1">
         {q.trim() ? (
-          <button type="button" onClick={capture} disabled={pending} className="rounded-sm bg-nacht px-2 py-1 text-xs font-bold text-op-nacht disabled:opacity-50">
+          <button type="button" onClick={capture} disabled={pending} className="rounded-sm bg-diep px-2 py-1 text-xs font-bold text-op-nacht disabled:opacity-50">
             {pending ? "Bezig…" : "Vastleggen"}
           </button>
         ) : (

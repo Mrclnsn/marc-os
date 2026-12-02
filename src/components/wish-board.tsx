@@ -157,7 +157,7 @@ function Column({ id, label, cards, columns, onMove }: { id: string; label: stri
   const total = cards.reduce((s, c) => s + (c.best?.priceCents ?? 0), 0);
   return (
     <section className="w-[78vw] shrink-0 snap-start md:w-auto">
-      <h3 className="mb-2 flex items-baseline gap-2 border-b-[3px] border-nacht pb-1.5 text-xs font-bold uppercase tracking-[0.12em] text-nacht">
+      <h3 className="mb-2 flex items-baseline gap-2 border-b border-lijn pb-1.5 text-xs font-bold uppercase tracking-[0.12em] text-nacht">
         <span className="truncate">{label}</span>
         <span className="font-normal text-steen">{cards.length}</span>
         {total > 0 && <span className="ml-auto font-normal normal-case tracking-normal text-steen">{money(total)}</span>}
@@ -189,7 +189,7 @@ function Card({ card, handle, overlay, columns, onMove }: { card: WishCard; hand
   const change = card.best && card.firstPriceCents && card.best.priceCents !== card.firstPriceCents ? Math.round(((card.best.priceCents - card.firstPriceCents) / card.firstPriceCents) * 100) : null;
   const current = card.categoryId ?? NONE;
   return (
-    <div className={`card relative p-3 ${overlay ? "rotate-1 shadow-xl ring-1 ring-nacht/30" : "hover:border-nacht/40"}`}>
+    <div className={`card relative p-3 ${overlay ? "rotate-1 shadow-xl ring-1 ring-nacht/30" : "hover:border-steen/40"}`}>
       {card.belowTarget && <span className="absolute inset-y-0 left-0 w-[3px] bg-ok" title="Onder je doelprijs" />}
       <div className="flex items-start gap-2">
         {handle && <DragHandle handle={handle} label={`Verslepen: ${card.title}`} />}

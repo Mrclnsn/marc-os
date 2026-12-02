@@ -240,7 +240,7 @@ export function GoalForm({
           )}
           {(def?.agg !== "level" || measure === "manual") && (
             <label className="flex items-end gap-2 pb-2.5 text-sm">
-              <input type="checkbox" name="down" defaultChecked={goal?.direction === "down"} className="h-4 w-4 accent-[var(--nacht)]" />
+              <input type="checkbox" name="down" defaultChecked={goal?.direction === "down"} className="h-4 w-4 accent-[var(--diep)]" />
               Lager is beter (hooguit)
             </label>
           )}
@@ -268,7 +268,7 @@ export function GoalForm({
           </select>
         </label>
         <label className="flex items-end gap-2 pb-2.5 text-sm">
-          <input type="checkbox" name="featured" defaultChecked={goal?.featured} className="h-4 w-4 accent-[var(--nacht)]" />
+          <input type="checkbox" name="featured" defaultChecked={goal?.featured} className="h-4 w-4 accent-[var(--diep)]" />
           Hoofddoel in de cockpit
         </label>
       </div>
@@ -409,7 +409,7 @@ export function MilestoneRow({ m }: { m: { id: string; title: string; dueDate: s
         aria-pressed={m.isDone}
         aria-label={m.isDone ? `${m.title}: weer open zetten` : `${m.title}: afvinken`}
         onClick={() => start(() => toggleMilestoneAction(m.id, !m.isDone))}
-        className={`grid h-[22px] w-[22px] shrink-0 place-items-center rounded-sm border-[1.5px] text-[12px] font-bold ${m.isDone ? "border-nacht bg-nacht text-op-nacht" : "border-nacht/35 hover:border-nacht"} ${viaProject ? "cursor-default" : ""}`}
+        className={`grid h-[22px] w-[22px] shrink-0 place-items-center rounded-sm border-[1.5px] text-[12px] font-bold ${m.isDone ? "border-diep bg-diep text-op-nacht" : "border-steen hover:border-steen"} ${viaProject ? "cursor-default" : ""}`}
         title={viaProject ? "Klaar zodra het project is afgerond" : undefined}
       >
         {m.isDone ? "✓" : ""}

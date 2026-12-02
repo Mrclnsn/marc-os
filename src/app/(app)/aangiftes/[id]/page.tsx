@@ -136,7 +136,7 @@ export default async function FilingPage({ params }: { params: Promise<{ id: str
           <Field label="Afgerond op"><input type="date" name="doneAt" defaultValue={f.doneAt ?? ""} className="input w-full" /></Field>
           <Field label="Kenmerk"><input name="reference" defaultValue={f.reference ?? ""} placeholder="Betalingskenmerk" className="input w-full" /></Field>
           <Field label="Uitkomst (excl. teken)"><input name="amount" inputMode="decimal" defaultValue={f.amountCents != null ? centsToInput(Math.abs(f.amountCents)) : ""} placeholder="Bedrag" className="input w-full" /></Field>
-          <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" name="refund" defaultChecked={(f.amountCents ?? 0) < 0} className="h-4 w-4 accent-[var(--nacht)]" /> Terug te ontvangen</label>
+          <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" name="refund" defaultChecked={(f.amountCents ?? 0) < 0} className="h-4 w-4 accent-[var(--diep)]" /> Terug te ontvangen</label>
           <Field label="Notitie" className="md:col-span-2"><input name="notes" defaultValue={f.notes ?? ""} className="input w-full" /></Field>
           <div className="md:col-span-4"><button className="btn-primary">Opslaan</button></div>
         </form>

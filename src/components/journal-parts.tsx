@@ -26,7 +26,7 @@ export function JournalForm({ date, entry, label }: { date: string; entry: Entry
               type="button"
               aria-pressed={mood === m.value}
               onClick={() => setMood(mood === m.value ? null : m.value)}
-              className={`flex flex-col items-center gap-1 rounded-sm border px-1 py-2.5 text-xs transition-colors ${mood === m.value ? "border-diep bg-diep-zacht font-bold text-diep" : "border-lijn text-steen hover:border-nacht/40"}`}
+              className={`flex flex-col items-center gap-1 rounded-sm border px-1 py-2.5 text-xs transition-colors ${mood === m.value ? "border-diep bg-diep-zacht font-bold text-diep" : "border-lijn text-steen hover:border-steen/40"}`}
             >
               <span className="text-2xl leading-none" aria-hidden>{m.face}</span>
               {m.label}
@@ -44,7 +44,7 @@ export function JournalForm({ date, entry, label }: { date: string; entry: Entry
               aria-pressed={energy === i + 1}
               title={e}
               onClick={() => setEnergy(energy === i + 1 ? null : i + 1)}
-              className={`h-8 flex-1 rounded-sm border text-[11px] transition-colors ${energy != null && i < energy ? "border-nacht bg-nacht text-op-nacht" : "border-lijn text-steen"}`}
+              className={`h-8 flex-1 rounded-sm border text-[11px] transition-colors ${energy != null && i < energy ? "border-diep bg-diep text-op-nacht" : "border-lijn text-steen"}`}
             >
               {e}
             </button>

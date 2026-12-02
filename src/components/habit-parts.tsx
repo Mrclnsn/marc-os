@@ -30,7 +30,7 @@ function Check({ done, onClick, label }: { done: boolean; onClick: () => void; l
       aria-pressed={done}
       onClick={onClick}
       className={`grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full text-[12px] font-bold transition-colors ${
-        done ? "border-[1.5px] border-nacht bg-nacht text-op-nacht" : "border-[1.5px] border-nacht/35 hover:border-nacht"
+        done ? "border-[1.5px] border-diep bg-diep text-op-nacht" : "border-[1.5px] border-steen hover:border-steen"
       }`}
     >
       {done ? "✓" : ""}
@@ -184,7 +184,7 @@ function Seg<T extends string>({ value, options, onChange, label }: { value: T; 
           role="radio"
           aria-checked={value === o.key}
           onClick={() => onChange(o.key)}
-          className={`rounded-sm border px-3 py-1.5 text-sm transition-colors ${value === o.key ? "border-nacht bg-nacht font-bold text-op-nacht" : "border-lijn text-grafiet hover:border-nacht"}`}
+          className={`rounded-sm border px-3 py-1.5 text-sm transition-colors ${value === o.key ? "border-diep bg-diep font-bold text-op-nacht" : "border-lijn text-grafiet hover:border-steen"}`}
         >
           {o.label}
         </button>
@@ -314,7 +314,7 @@ export function HabitForm({ habit, id, blocks, onDone }: { habit?: HabitValues; 
                 type="button"
                 aria-pressed={shownDays.includes(d)}
                 onClick={() => toggleDay(d)}
-                className={`h-9 w-10 rounded-full border text-sm transition-colors ${shownDays.includes(d) ? "border-nacht bg-nacht font-bold text-op-nacht" : "border-lijn text-steen hover:border-nacht"}`}
+                className={`h-9 w-10 rounded-full border text-sm transition-colors ${shownDays.includes(d) ? "border-diep bg-diep font-bold text-op-nacht" : "border-lijn text-steen hover:border-steen"}`}
               >
                 {WEEKDAYS[d]}
               </button>
@@ -341,7 +341,7 @@ export function HabitForm({ habit, id, blocks, onDone }: { habit?: HabitValues; 
           <div className="flex flex-wrap items-center gap-4 pt-1">
             <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="input w-auto py-1.5" aria-label="Tijdstip" required />
             <label className="flex items-center gap-2 text-sm text-grafiet">
-              <input type="checkbox" checked={remind} onChange={(e) => setRemind(e.target.checked)} className="h-4 w-4 accent-[var(--nacht)]" />
+              <input type="checkbox" checked={remind} onChange={(e) => setRemind(e.target.checked)} className="h-4 w-4 accent-[var(--diep)]" />
               Herinnering sturen (pushmelding)
             </label>
           </div>
@@ -454,7 +454,7 @@ export function WeekdayPicker({ value, name = "weekdays" }: { value: number[]; n
         return (
           <label key={d} className="cursor-pointer">
             <input type="checkbox" name={name} value={d} defaultChecked={value.includes(d)} className="peer sr-only" />
-            <span className="inline-grid h-8 w-9 place-items-center rounded-[3px] border border-lijn text-sm text-grafiet transition-colors peer-checked:border-nacht peer-checked:bg-nacht peer-checked:text-op-nacht peer-focus-visible:outline peer-focus-visible:outline-2">
+            <span className="inline-grid h-8 w-9 place-items-center rounded-[3px] border border-lijn text-sm text-grafiet transition-colors peer-checked:border-diep peer-checked:bg-diep peer-checked:text-op-nacht peer-focus-visible:outline peer-focus-visible:outline-2">
               {WEEKDAYS[d]}
             </span>
           </label>

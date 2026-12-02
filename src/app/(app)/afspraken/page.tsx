@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { PageHeader, SectionTitle } from "@/components/brand";
+import { PageHeader } from "@/components/brand";
+import { Empty, Kpi, KpiRow, Panel, Tabs } from "@/components/ui";
 import { AgreementCard, InstallmentRows, NewAgreementForm } from "@/components/agreement-parts";
 import { hourlyBudgets, listAgreements, listInstallments, listWebsites, revenueOverview } from "@/lib/data";
 import { formatDate } from "@/lib/dates";
@@ -8,16 +9,6 @@ import { formatEuro, formatEuroRound } from "@/lib/money";
 import { getOptions } from "@/lib/options";
 
 const monthName = new Intl.DateTimeFormat("nl-NL", { month: "short", year: "2-digit" });
-
-function Kpi({ value, label, sub }: { value: string; label: string; sub?: string }) {
-  return (
-    <div className="border-l border-lijn pl-4">
-      <span className="block text-3xl font-bold leading-none text-nacht tabular-nums">{value}</span>
-      <span className="mt-2 block text-xs uppercase tracking-wider text-steen">{label}</span>
-      {sub && <span className="block text-xs text-steen">{sub}</span>}
-    </div>
-  );
-}
 
 const TABS = [
   { key: undefined, label: "Lopend" },
@@ -46,42 +37,37 @@ export default async function AgreementsPage({ searchParams }: { searchParams: P
   const maxMonth = Math.max(1, ...overview.forecast.map((m) => m.totalCents));
 
   return (
-    <div className="space-y-10">
-      <PageHeader eyebrow="Zakelijk · bedragen excl. btw" title="Afspraken" />
+    <div className="space-y-6">
+      <PageHeader eyebrow="Werk · bedragen excl. btw" title="Afspraken en termijnen" sub="Diensten per klant, termijnen, MRR en verwachte omzet.">
+        <a href="#nieuw" className="btn-primary">Nieuwe afspraak</a>
+      </PageHeader>
 
-      <div className="grid grid-cols-2 gap-6 md:grid-cols-4">
-        <Kpi value={formatEuroRound(overview.mrrCents)} label="MRR" sub={`${overview.activeRecurring} vaste afspraken`} />
-        <Kpi value={formatEuroRound(overview.arrCents)} label="Jaaromzet vast" sub="MRR x 12" />
-        <Kpi value={formatEuroRound(overview.ready.cents)} label="Klaar om te factureren" sub={`${overview.ready.count} termijnen`} />
-        <Kpi value={formatEuroRound(overview.invoicedOpen.cents)} label="Gefactureerd, open" sub={`${overview.invoicedOpen.count} termijnen`} />
-      </div>
+      <KpiRow>
+        <Kpi label="MRR" value={formatEuroRound(overview.mrrCents)} sub={`${overview.activeRecurring} vaste afspraken · ${formatEuroRound(overview.arrCents)} per jaar`} />
+        <Kpi label="Te factureren" value={formatEuroRound(overview.ready.cents)} sub={`${overview.ready.count} ${overview.ready.count === 1 ? "termijn" : "termijnen"} klaar`} tone={overview.ready.count ? "diep" : undefined} />
+        <Kpi label="Openstaand" value={formatEuroRound(overview.invoicedOpen.cents)} sub={`${overview.invoicedOpen.count} gefactureerd, niet betaald`} />
+        <Kpi label="Eindigt binnenkort" value={overview.ending.length} sub={`binnen ${AGREEMENT_WARNING_DAYS} dagen`} tone={overview.ending.length ? "rood" : undefined} />
+      </KpiRow>
 
       {ready.length > 0 && (
-        <section>
-          <SectionTitle>Klaar om te factureren</SectionTitle>
-          <div className="card"><InstallmentRows rows={ready} showClient /></div>
-        </section>
+        <Panel accent label="Klaar om te factureren" aside={ready.length} bodyClassName="p-0">
+          <InstallmentRows rows={ready} showClient />
+        </Panel>
       )}
 
       {overview.ending.length > 0 && (
-        <section>
-          <SectionTitle>Eindigt binnen {AGREEMENT_WARNING_DAYS} dagen</SectionTitle>
-          <ul className="space-y-2">
-            {overview.ending.map((a) => (
-              <li key={a.id}>
-                <Link href={`/klanten/${a.clientId}`} className="block border-l-[3px] border-nacht pl-3 hover:bg-parel">
-                  <span className="block text-[15px] font-bold text-nacht">{a.label}</span>
-                  <span className="block text-xs text-steen">{a.clientName} · tot {formatDate(a.endDate)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Panel label={`Eindigt binnen ${AGREEMENT_WARNING_DAYS} dagen`} aside={overview.ending.length} bodyClassName="py-1">
+          {overview.ending.map((a) => (
+            <Link key={a.id} href={`/klanten/${a.clientId}`} className="block border-b border-lijn py-3 last:border-b-0 hover:[&_span:first-child]:underline">
+              <span className="block text-[15px] font-bold text-nacht">{a.label}</span>
+              <span className="block text-xs text-rood">{a.clientName} · tot {formatDate(a.endDate)}</span>
+            </Link>
+          ))}
+        </Panel>
       )}
 
-      <div className="grid gap-10 lg:grid-cols-2">
-        <section>
-          <SectionTitle aside={<span className="text-xs text-steen">wat er per maand gefactureerd wordt</span>}>Verwachte omzet</SectionTitle>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Panel label="Verwachte omzet" aside="per maand gefactureerd">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wider text-steen">
@@ -100,7 +86,7 @@ export default async function AgreementsPage({ searchParams }: { searchParams: P
                   <td className="py-1.5 text-right tabular-nums text-steen">{m.installmentsCents ? formatEuroRound(m.installmentsCents) : "–"}</td>
                   <td className="py-1.5 text-right font-bold tabular-nums text-nacht">{formatEuroRound(m.totalCents)}</td>
                   <td className="py-1.5 pl-3" aria-hidden>
-                    <div className="h-2 rounded-r-[4px] bg-diep" style={{ width: `${(m.totalCents / maxMonth) * 100}%` }} />
+                    <div className="h-1.5 rounded-full bg-diep" style={{ width: `${(m.totalCents / maxMonth) * 100}%` }} />
                   </td>
                 </tr>
               ))}
@@ -111,13 +97,12 @@ export default async function AgreementsPage({ searchParams }: { searchParams: P
             {overview.undatedInstallmentsCents > 0 && ` Plus ${formatEuroRound(overview.undatedInstallmentsCents)} aan termijnen zonder datum (bij akkoord of oplevering).`}
             {overview.hourly.length > 0 && ` Uurtarief-afspraken tellen hier niet mee (${overview.hourly.length}); die volgen uit de uren (zie Uren).`}
           </p>
-        </section>
+        </Panel>
 
-        <section className="space-y-8">
-          <div>
-            <SectionTitle>MRR per dienst</SectionTitle>
+        <div className="space-y-6">
+          <Panel label="MRR per dienst">
             <dl className="divide-y divide-lijn text-sm">
-              {overview.byKind.length === 0 && <p className="text-steen">Nog geen lopende vaste afspraken.</p>}
+              {overview.byKind.length === 0 && <Empty>Nog geen lopende vaste afspraken.</Empty>}
               {overview.byKind.map((k) => (
                 <div key={k.kind} className="flex justify-between py-1.5">
                   <dt>{SERVICE_KIND[k.kind]} <span className="text-steen">({k.count})</span></dt>
@@ -125,9 +110,8 @@ export default async function AgreementsPage({ searchParams }: { searchParams: P
                 </div>
               ))}
             </dl>
-          </div>
-          <div>
-            <SectionTitle>Per klant</SectionTitle>
+          </Panel>
+          <Panel label="Per klant" aside="MRR">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs uppercase tracking-wider text-steen">
@@ -148,23 +132,17 @@ export default async function AgreementsPage({ searchParams }: { searchParams: P
                 ))}
               </tbody>
             </table>
-          </div>
-        </section>
+          </Panel>
+        </div>
       </div>
 
-      <section className="space-y-3">
-        <SectionTitle
-          aside={
-            <div className="flex gap-4">
-              {TABS.map((t) => (
-                <Link key={t.label} href={t.key ? `/afspraken?toon=${t.key}` : "/afspraken"} className={toon === t.key ? "tab-active" : "tab"}>{t.label}</Link>
-              ))}
-            </div>
-          }
-        >
-          Alle afspraken
-        </SectionTitle>
-        {rows.length === 0 && <p className="text-sm text-steen">Geen afspraken in deze weergave.</p>}
+      <section className="space-y-4">
+        <Tabs
+          variant="line"
+          active={toon ? `/afspraken?toon=${toon}` : "/afspraken"}
+          items={TABS.map((t) => ({ href: t.key ? `/afspraken?toon=${t.key}` : "/afspraken", label: t.key ? t.label : "Lopende afspraken" }))}
+        />
+        {rows.length === 0 && <Empty>Geen afspraken in deze weergave.</Empty>}
         <div className="grid gap-3 md:grid-cols-2">
           {rows.map((a) => (
             <AgreementCard
@@ -178,20 +156,16 @@ export default async function AgreementsPage({ searchParams }: { searchParams: P
             />
           ))}
         </div>
-        <NewAgreementForm clients={options.clients} websites={websiteOpts} projects={options.projects} />
+        <div id="nieuw" className="scroll-mt-8">
+          <NewAgreementForm clients={options.clients} websites={websiteOpts} projects={options.projects} />
+        </div>
       </section>
 
       {(invoiced.length > 0 || planned.length > 0) && (
-        <section className="grid gap-10 lg:grid-cols-2">
-          <div>
-            <SectionTitle>Gefactureerd, nog niet betaald</SectionTitle>
-            <div className="card"><InstallmentRows rows={invoiced} showClient empty="Niets openstaand." /></div>
-          </div>
-          <div>
-            <SectionTitle>Gepland</SectionTitle>
-            <div className="card"><InstallmentRows rows={planned} showClient empty="Niets gepland." /></div>
-          </div>
-        </section>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Panel label="Gefactureerd, nog niet betaald" aside={invoiced.length} bodyClassName="p-0"><InstallmentRows rows={invoiced} showClient empty="Niets openstaand." /></Panel>
+          <Panel label="Gepland" aside={planned.length} bodyClassName="p-0"><InstallmentRows rows={planned} showClient empty="Niets gepland." /></Panel>
+        </div>
       )}
     </div>
   );

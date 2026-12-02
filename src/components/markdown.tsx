@@ -65,7 +65,7 @@ function blocks(text: string, links: ResolvedLinks): ReactNode[] {
       const body: string[] = [];
       while (i < lines.length && /^\s*>/.test(lines[i])) body.push(lines[i++].replace(/^\s*>\s?/, ""));
       out.push(
-        <blockquote key={key++} className="space-y-2 border-l-[3px] border-nacht pl-4 text-grafiet">
+        <blockquote key={key++} className="space-y-2 border-l-2 border-diep pl-4 text-grafiet">
           {blocks(body.join("\n"), links)}
         </blockquote>,
       );
@@ -82,7 +82,7 @@ function blocks(text: string, links: ResolvedLinks): ReactNode[] {
         <div key={key++} className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
             <thead>
-              <tr className="border-b-2 border-nacht text-left">
+              <tr className="border-b border-steen text-left">
                 {head.map((c, j) => <th key={j} className="px-2 py-1.5 font-bold text-nacht">{inline(c, links)}</th>)}
               </tr>
             </thead>
@@ -144,7 +144,7 @@ function list(lines: string[], links: ResolvedLinks): ReactNode {
           <li key={j} className={task ? "-ml-6 list-none" : ""}>
             {task ? (
               <span className="flex items-start gap-2">
-                <span aria-hidden className={`mt-1 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border border-nacht text-[10px] ${task[1] !== " " ? "bg-nacht text-op-nacht" : ""}`}>
+                <span aria-hidden className={`mt-1 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border border-diep text-[10px] ${task[1] !== " " ? "bg-diep text-op-nacht" : ""}`}>
                   {task[1] !== " " ? "✓" : ""}
                 </span>
                 <span className={task[1] !== " " ? "text-steen line-through" : ""}>{inline(task[2], links)}</span>

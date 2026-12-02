@@ -16,16 +16,16 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const accepted = lead.quotes.some((q) => q.status === "accepted");
 
   return (
-    <div className="space-y-10">
-      <Link href="/pipeline" className="mb-6 inline-block text-sm text-steen hover:text-nacht">← Pipeline</Link>
+    <div className="space-y-6">
+      <Link href="/pipeline" className="inline-block text-sm text-steen hover:text-nacht">← Pipeline</Link>
       <PageHeader
         eyebrow={[lead.clientName ? "Bestaande klant" : "Nieuwe klant", lead.contactName, lead.source].filter(Boolean).join(" · ")}
         title={lead.clientName ?? lead.companyName}
       >
-        <span className="chip">{LEAD_STATUS[lead.status]}</span>
+        <span className={`badge ${lead.status === "won" ? "border-ok text-ok" : lead.status === "lost" ? "border-rood text-rood" : "border-diep text-diep"}`}>{LEAD_STATUS[lead.status]}</span>
       </PageHeader>
 
-      <section className="space-y-3">
+      <section className="space-y-3 rounded-md border border-lijn bg-vlak p-5">
         <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
           <p className="text-lg font-bold text-nacht">{lead.title}</p>
           <p><span className="text-steen">Waarde </span><span className="font-bold tabular-nums text-nacht">{lead.valueCents ? formatEuroRound(lead.valueCents) : "–"}</span></p>
@@ -34,10 +34,10 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           {lead.closedAt && <p className="text-steen">{LEAD_STATUS[lead.status]} op {formatDate(lead.closedAt)}</p>}
         </div>
         {lead.interests.length > 0 && (
-          <div className="flex flex-wrap gap-1">{lead.interests.map((k) => <span key={k} className="chip">{SERVICE_KIND[k as keyof typeof SERVICE_KIND] ?? k}</span>)}</div>
+          <div className="flex flex-wrap gap-1">{lead.interests.map((k) => <span key={k} className="badge border-lijn text-steen">{SERVICE_KIND[k as keyof typeof SERVICE_KIND] ?? k}</span>)}</div>
         )}
         {(lead.nextStep || lead.nextStepDate) && lead.open && (
-          <p className={`border-l-[3px] pl-3 text-sm ${lead.nextStepDue ? "border-nacht font-bold text-nacht" : "border-lijn text-grafiet"}`}>
+          <p className={`rounded-md border px-3 py-2 text-sm ${lead.nextStepDue ? "border-diep/70 bg-parel font-bold text-nacht" : "border-lijn text-grafiet"}`}>
             Volgende stap{lead.nextStepDate ? ` (${formatShort(lead.nextStepDate)})` : ""}: {lead.nextStep ?? "–"}
           </p>
         )}
@@ -53,16 +53,16 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
         {lead.clientId && <Link href={`/klanten/${lead.clientId}`} className="inline-block text-sm text-steen hover:text-nacht">Klantdossier →</Link>}
 
         <div className="flex flex-wrap gap-2 pt-1">
-          {lead.status === "new" && <form action={setLeadStatusAction.bind(null, id, "contact", undefined)}><button className="btn text-xs">In gesprek</button></form>}
+          {lead.status === "new" && <form action={setLeadStatusAction.bind(null, id, "contact", undefined)}><button className="btn btn-sm">In gesprek</button></form>}
           {(lead.status === "won" || lead.status === "lost") && !accepted && (
-            <form action={setLeadStatusAction.bind(null, id, "contact", undefined)}><button className="btn text-xs">Heropenen</button></form>
+            <form action={setLeadStatusAction.bind(null, id, "contact", undefined)}><button className="btn btn-sm">Heropenen</button></form>
           )}
           {lead.open && (
             <details className="inline-block">
-              <summary className="btn-ghost cursor-pointer text-xs">Verloren…</summary>
+              <summary className="btn btn-sm cursor-pointer list-none">Verloren…</summary>
               <form action={setLeadStatusAction.bind(null, id, "lost")} className="mt-2 flex flex-wrap gap-2">
                 <input name="lostReason" placeholder="Reden (optioneel), bijv. te duur, geen tijd" className="input min-w-64" />
-                <button className="btn text-xs">Markeer als verloren</button>
+                <button className="btn btn-sm">Markeer als verloren</button>
               </form>
             </details>
           )}
@@ -73,18 +73,18 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
         <SectionTitle
           aside={
             !accepted && lead.status !== "lost" ? (
-              <form action={createQuoteAction.bind(null, id)}><button className="btn-primary text-xs">Nieuwe offerte</button></form>
+              <form action={createQuoteAction.bind(null, id)}><button className="btn-primary btn-sm">Nieuwe offerte</button></form>
             ) : undefined
           }
         >
           Offertes
         </SectionTitle>
-        <div className="card"><QuoteRows rows={lead.quotes} empty="Nog geen offerte. Maak er een met de knop hierboven." /></div>
+        <div className="rounded-md border border-lijn bg-vlak"><QuoteRows rows={lead.quotes} empty="Nog geen offerte. Maak er een met de knop hierboven." /></div>
       </section>
 
       <section>
-        <details className="card p-4">
-          <summary className="cursor-pointer text-sm font-medium">Lead bewerken</summary>
+        <details className="rounded-md border border-lijn bg-vlak p-5">
+          <summary className="cursor-pointer text-xs uppercase tracking-[0.18em] text-steen hover:text-nacht">Lead bewerken</summary>
           <form action={updateLeadAction.bind(null, id)} className="mt-3 space-y-3">
             <LeadFields value={lead} clients={options.clients} />
             <button className="btn">Opslaan</button>

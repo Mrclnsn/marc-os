@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Kpi } from "@/components/ui";
 import { PageHeader, SectionTitle } from "@/components/brand";
 import { BillingQueue, BudgetLine, EntriesByDay, ManualTimeForm, StartTimerForm, WeekGrid } from "@/components/time-parts";
 import { billableQueue, effectiveRates, hourlyBudgets, recentDescriptions, weekSummary, type RatePeriod } from "@/lib/data";
@@ -6,16 +7,6 @@ import { addDaysIso, formatDate, today, weekStart } from "@/lib/dates";
 import { formatDuration, formatHours } from "@/lib/duration";
 import { formatEuro, formatEuroRound } from "@/lib/money";
 import { getOptions } from "@/lib/options";
-
-function Kpi({ value, label, sub }: { value: string; label: string; sub?: string }) {
-  return (
-    <div className="border-l border-lijn pl-4">
-      <span className="block text-3xl font-bold leading-none text-nacht tabular-nums">{value}</span>
-      <span className="mt-2 block text-xs uppercase tracking-wider text-steen">{label}</span>
-      {sub && <span className="block text-xs text-steen">{sub}</span>}
-    </div>
-  );
-}
 
 const PERIODS: { key: RatePeriod; label: string }[] = [
   { key: "month", label: "Maand" },
@@ -53,7 +44,7 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
   };
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-8">
       <PageHeader eyebrow={`Week ${formatDate(week)} t/m ${formatDate(addDaysIso(week, 6))}${clientName ? ` · ${clientName}` : ""}`} title="Uren">
         <div className="flex items-center gap-2">
           <Link href={link({ week: addDaysIso(week, -7) })} className="btn px-3" aria-label="Vorige week">‹</Link>
@@ -64,7 +55,7 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
 
       <StartTimerForm clients={options.clients} projects={options.projects} descriptions={descriptions} clientId={clientId} />
 
-      <div className="grid grid-cols-2 gap-6 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
         <Kpi value={formatDuration(summary.total)} label={isThisWeek ? "Deze week" : "Die week"} sub={`${formatHours(summary.total)} totaal`} />
         <Kpi value={formatDuration(summary.billable)} label="Declarabel" sub={`${pct}% van alle uren`} />
         <Kpi value={formatEuroRound(queueValue)} label="Uren te factureren" sub={`${formatHours(queueMinutes)} open`} />
@@ -164,7 +155,7 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
                 ))}
               </tbody>
               <tfoot>
-                <tr className="border-t-2 border-nacht">
+                <tr className="border-t border-steen">
                   <td className="py-1.5 font-bold text-nacht">Totaal</td>
                   <td className="py-1.5 text-right font-bold tabular-nums">{formatEuroRound(rates.totals.revenueCents)}</td>
                   <td className="hidden md:table-cell" colSpan={3} />

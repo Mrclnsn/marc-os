@@ -131,7 +131,7 @@ function KpiTile({ k }: { k: Tile }) {
 export function Orb({ hud, size = 128 }: { hud: boolean; size?: number }) {
   if (!hud) {
     return (
-      <div className="relative grid shrink-0 place-items-center rounded-full border-[3px] border-nacht text-nacht" style={{ width: size, height: size }}>
+      <div className="relative grid shrink-0 place-items-center rounded-full border-[3px] border-diep text-nacht" style={{ width: size, height: size }}>
         <div className="absolute inset-2 rounded-full border border-lijn" />
         <Beeldmerk className="w-1/2" color="currentColor" strokeWidth={22} />
       </div>
@@ -210,7 +210,7 @@ export function AgentsPanel({ data }: { data: AgentsData }) {
     { name: "Claude (MCP)", role: data.claudeLast ? data.claudeLast.summary : "Grotere klussen", status: "klaar", detail: data.claudeLast ? ago(data.claudeLast.at) : "gekoppeld" },
   ];
   const dot = (s: (typeof rows)[number]["status"]) =>
-    s === "actief" ? "accent bg-nacht" : s === "klaar" ? "border border-nacht bg-transparent" : s === "offline" ? "border-2 border-nacht bg-transparent" : "border border-steen bg-transparent";
+    s === "actief" ? "accent bg-diep" : s === "klaar" ? "border border-diep bg-transparent" : s === "offline" ? "border-2 border-diep bg-transparent" : "border border-steen bg-transparent";
   return (
     <Panel title="Chief of staff · agents" aside={<Link href="/hermes?tab=akkoord" className="hover:text-nacht">akkoord nodig: {data.pendingTotal}</Link>}>
       <ul className="divide-y divide-lijn">
@@ -357,7 +357,7 @@ export function HourTimeline({ window: w, timeline }: { window: HourWindow; time
               <Link
                 key={`${b.id}-${b.from}`}
                 href="/planning"
-                className={`absolute ${blockLane} overflow-hidden rounded-[2px] border border-dashed px-2 py-0.5 transition-colors hover:border-nacht ${b.current ? "border-nacht bg-vlak" : "border-steen/60 bg-vlak/60"} ${b.past ? "opacity-45" : ""}`}
+                className={`absolute ${blockLane} overflow-hidden rounded-[2px] border border-dashed px-2 py-0.5 transition-colors hover:border-steen ${b.current ? "border-diep bg-vlak" : "border-steen/60 bg-vlak/60"} ${b.past ? "opacity-45" : ""}`}
                 style={{ top: top + 1, height }}
                 title={`${b.title} · ${b.label}${b.tasks.length ? ` · ${b.tasks.join(", ")}` : ""}`}
               >
@@ -376,7 +376,7 @@ export function HourTimeline({ window: w, timeline }: { window: HourWindow; time
             return (
               <div
                 key={i}
-                className={`absolute ${eventLane} overflow-hidden rounded-[2px] border-l-[3px] bg-vlak px-2.5 py-1 shadow-sm ${e.current ? "border-nacht" : "border-steen"} ${e.past ? "opacity-45" : ""}`}
+                className={`absolute ${eventLane} overflow-hidden rounded-[2px] border-l-2 bg-vlak px-2.5 py-1 shadow-sm ${e.current ? "border-diep" : "border-steen"} ${e.past ? "opacity-45" : ""}`}
                 style={{ top: top + 1, height }}
                 title={`${e.title} · ${e.label}`}
               >
@@ -388,8 +388,8 @@ export function HourTimeline({ window: w, timeline }: { window: HourWindow; time
           {/* nu */}
           <div className="absolute left-0 right-0 z-10 flex -translate-y-1/2 items-center" style={{ top: y(w.now) }}>
             <span className="hud-mono w-10 text-right text-[11px] font-bold tabular-nums text-nacht">{hhmm(w.now)}</span>
-            <span aria-hidden className="accent ml-1.5 h-2.5 w-2.5 rounded-full bg-nacht" />
-            <span aria-hidden className="accent h-[2px] flex-1 bg-nacht" />
+            <span aria-hidden className="accent ml-1.5 h-2.5 w-2.5 rounded-full bg-diep" />
+            <span aria-hidden className="accent h-[2px] flex-1 bg-diep" />
           </div>
         </div>
         {timeline.calendar === "none" && (

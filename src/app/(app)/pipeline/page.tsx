@@ -1,20 +1,12 @@
 import Link from "next/link";
-import { PageHeader, SectionTitle } from "@/components/brand";
+import { PageHeader } from "@/components/brand";
+import { Empty, Kpi, KpiRow, Panel, Tabs } from "@/components/ui";
 import { LeadCard, LeadLine, NewLeadForm, QuoteRows } from "@/components/pipeline-parts";
+import { formatShort } from "@/lib/dates";
 import { listLeads, listQuotes, pipelineOverview } from "@/lib/data";
 import { LEAD_STATUS, OPEN_LEAD_STATUSES } from "@/lib/labels";
 import { formatEuroRound } from "@/lib/money";
 import { getOptions } from "@/lib/options";
-
-function Kpi({ value, label, sub }: { value: string; label: string; sub?: string }) {
-  return (
-    <div className="border-l border-lijn pl-4">
-      <span className="block text-3xl font-bold leading-none text-nacht tabular-nums">{value}</span>
-      <span className="mt-2 block text-xs uppercase tracking-wider text-steen">{label}</span>
-      {sub && <span className="block text-xs text-steen">{sub}</span>}
-    </div>
-  );
-}
 
 const TABS = [
   { key: undefined, label: "Open" },
@@ -34,80 +26,85 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
   const open = leads.filter((l) => l.open);
   const due = open.filter((l) => l.nextStepDue);
 
+  const closed = (st: "won" | "lost") => leads.filter((l) => l.status === st).slice(0, 4);
+  const columns = [
+    ...OPEN_LEAD_STATUSES.map((st) => ({ key: st, label: st === "quoted" ? "Offerte" : LEAD_STATUS[st], rows: open.filter((l) => l.status === st) })),
+    { key: "won", label: LEAD_STATUS.won, rows: closed("won") },
+    { key: "lost", label: LEAD_STATUS.lost, rows: closed("lost") },
+  ];
+
   return (
-    <div className="space-y-10">
-      <PageHeader eyebrow="Zakelijk · leads en offertes · bedragen excl. btw" title="Pipeline" />
+    <div className="space-y-6">
+      <PageHeader eyebrow="Leads en offertes · bedragen excl. btw" title="Pipeline" sub={`Open waarde ${formatEuroRound(overview.pipelineCents)} · ${overview.openLeads} ${overview.openLeads === 1 ? "lead" : "leads"}`}>
+        <Link href="/pipeline?nieuw=1#nieuw" className="btn-primary">Nieuwe lead</Link>
+      </PageHeader>
 
-      <div className="grid grid-cols-2 gap-6 md:grid-cols-4">
-        <Kpi value={String(overview.openLeads)} label="Open leads" sub={`${formatEuroRound(overview.pipelineCents)} totaal`} />
-        <Kpi value={formatEuroRound(overview.weightedCents)} label="Gewogen pipeline" sub="waarde x kans" />
-        <Kpi
-          value={String(overview.openQuotes.count)}
-          label="Openstaande offertes"
-          sub={`${formatEuroRound(overview.openQuotes.cents)}${overview.openQuotes.monthlyCents ? ` · ${formatEuroRound(overview.openQuotes.monthlyCents)} MRR` : ""}`}
-        />
-        <Kpi
-          value={String(overview.wonThisYear.count)}
-          label="Gewonnen dit jaar"
-          sub={`${formatEuroRound(overview.wonThisYear.cents)}${overview.winRatePct != null ? ` · ${overview.winRatePct}% gewonnen` : ""}`}
-        />
-      </div>
-
-      <NewLeadForm clients={options.clients} open={nieuw === "1"} />
+      <KpiRow>
+        <Kpi label="Open leads" value={overview.openLeads} sub={`${formatEuroRound(overview.pipelineCents)} totaal`} />
+        <Kpi label="Gewogen pipeline" value={formatEuroRound(overview.weightedCents)} sub="waarde x kans" />
+        <Kpi label="Openstaande offertes" value={overview.openQuotes.count} sub={`${formatEuroRound(overview.openQuotes.cents)}${overview.openQuotes.monthlyCents ? ` · ${formatEuroRound(overview.openQuotes.monthlyCents)} p/m` : ""}`} />
+        <Kpi label="Gewonnen dit jaar" value={overview.wonThisYear.count} tone="ok" sub={`${formatEuroRound(overview.wonThisYear.cents)}${overview.winRatePct != null ? ` · ${overview.winRatePct}% gewonnen` : ""}`} />
+      </KpiRow>
 
       {due.length > 0 && (
-        <section>
-          <SectionTitle>Volgende stap nu aan de beurt</SectionTitle>
-          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {due.map((l) => <LeadCard key={l.id} l={l} />)}
-          </div>
-        </section>
+        <Panel accent label="Volgende stap nu aan de beurt" aside={due.length} bodyClassName="py-1">
+          {due.map((l) => (
+            <div key={l.id} className="flex items-center justify-between gap-3 border-b border-lijn py-3 last:border-b-0">
+              <div className="min-w-0">
+                <p className="truncate text-[15px] font-bold text-nacht">{l.clientName ?? l.companyName}</p>
+                <p className="truncate text-xs text-steen">{[l.nextStep, l.nextStepDate && formatShort(l.nextStepDate)].filter(Boolean).join(" · ")}</p>
+              </div>
+              <Link href={`/pipeline/${l.id}`} className="btn btn-sm">Open</Link>
+            </div>
+          ))}
+        </Panel>
       )}
 
-      <section className="space-y-4">
-        <div className="flex flex-wrap gap-x-5 gap-y-2">
-          {TABS.map((t) => (
-            <Link key={t.label} href={t.key ? `/pipeline?toon=${t.key}` : "/pipeline"} className={toon === t.key ? "tab-active" : "tab"}>{t.label}</Link>
-          ))}
-        </div>
+      <Tabs
+        variant="line"
+        active={toon ? `/pipeline?toon=${toon}` : "/pipeline"}
+        items={TABS.map((t) => ({ href: t.key ? `/pipeline?toon=${t.key}` : "/pipeline", label: t.key ? t.label : "Bord" }))}
+      />
 
-        {!toon && (
-          <div className="grid gap-6 md:grid-cols-3">
-            {OPEN_LEAD_STATUSES.map((st) => {
-              const col = open.filter((l) => l.status === st);
-              const total = overview.byStatus.find((b) => b.status === st);
+      {!toon && (
+        <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
+          <div className="grid min-w-[880px] grid-cols-5 items-start gap-3">
+            {columns.map((c) => {
               return (
-                <div key={st} className="space-y-2">
-                  <div className="flex items-baseline justify-between border-b-[3px] border-nacht pb-1">
-                    <h3 className="font-bold text-nacht">{LEAD_STATUS[st]} <span className="font-normal text-steen">({col.length})</span></h3>
-                    <span className="text-xs tabular-nums text-steen">{total?.cents ? formatEuroRound(total.cents) : ""}</span>
-                  </div>
-                  {col.length === 0 && <p className="text-sm text-steen">Leeg.</p>}
-                  {col.map((l) => <LeadCard key={l.id} l={l} />)}
-                </div>
+                <section key={c.key} className="rounded-md border border-lijn bg-vlak p-3">
+                  <header className="mb-3 flex items-baseline justify-between gap-2 px-1">
+                    <h3 className="text-xs uppercase tracking-[0.18em] text-steen">{c.label}</h3>
+                    <span className="text-xs tabular-nums text-steen">{c.rows.length}</span>
+                  </header>
+                  {c.rows.length === 0 && <p className="px-1 text-sm text-steen">Niets hier</p>}
+                  <div className="space-y-2">{c.rows.map((l) => <LeadCard key={l.id} l={l} />)}</div>
+                </section>
               );
             })}
           </div>
-        )}
+        </div>
+      )}
 
-        {(toon === "gewonnen" || toon === "verloren") && (
-          <div className="card">
-            {(() => {
-              const rows = leads.filter((l) => l.status === (toon === "gewonnen" ? "won" : "lost"));
-              return rows.length ? <ul className="divide-y divide-lijn">{rows.map((l) => <LeadLine key={l.id} l={l} />)}</ul> : <p className="px-3 py-3 text-sm text-steen">Nog niets.</p>;
-            })()}
-          </div>
-        )}
+      {(toon === "gewonnen" || toon === "verloren") && (
+        <Panel bodyClassName="p-0">
+          {(() => {
+            const rows = leads.filter((l) => l.status === (toon === "gewonnen" ? "won" : "lost"));
+            return rows.length ? <ul className="divide-y divide-lijn">{rows.map((l) => <LeadLine key={l.id} l={l} />)}</ul> : <div className="px-5 py-3"><Empty>Nog niets.</Empty></div>;
+          })()}
+        </Panel>
+      )}
 
-        {toon === "offertes" && <div className="card"><QuoteRows rows={sentQuotes} showCompany /></div>}
-      </section>
+      {toon === "offertes" && <Panel label="Alle offertes" bodyClassName="p-0"><QuoteRows rows={sentQuotes} showCompany /></Panel>}
 
       {toon !== "offertes" && (
-        <section>
-          <SectionTitle>Lopende offertes</SectionTitle>
-          <div className="card"><QuoteRows rows={sentQuotes} showCompany empty="Geen verstuurde of concept-offertes." /></div>
-        </section>
+        <Panel label="Lopende offertes" aside={sentQuotes.length} bodyClassName="p-0">
+          <QuoteRows rows={sentQuotes} showCompany empty="Geen verstuurde of concept-offertes." />
+        </Panel>
       )}
+
+      <div id="nieuw" className="scroll-mt-8">
+        <NewLeadForm clients={options.clients} open={nieuw === "1"} />
+      </div>
     </div>
   );
 }

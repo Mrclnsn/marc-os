@@ -192,7 +192,7 @@ function Lines({ rows, total, empty }: { rows: { name: string; sub?: string; cen
             </span>
           </div>
           <div className="mt-1 h-1 overflow-hidden rounded-[1px] bg-parel">
-            <div className="h-full bg-nacht/70" style={{ width: `${Math.round((Math.abs(r.cents) / max) * 100)}%` }} />
+            <div className="h-full bg-diep/70" style={{ width: `${Math.round((Math.abs(r.cents) / max) * 100)}%` }} />
           </div>
         </li>
       ))}

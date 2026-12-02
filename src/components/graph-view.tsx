@@ -372,7 +372,7 @@ function Shape({ kind, r, focus }: { kind: GraphNode["kind"]; r: number; focus?:
 function Toggle({ on, set, children }: { on: boolean; set: (v: boolean) => void; children: React.ReactNode }) {
   return (
     <label className="flex cursor-pointer items-center gap-1.5">
-      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="accent-[var(--nacht)]" />
+      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="accent-[var(--diep)]" />
       {children}
     </label>
   );

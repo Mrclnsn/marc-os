@@ -19,8 +19,8 @@ export function totalsText(t: QuoteTotals) {
 }
 
 export function QuoteStatusChip({ status }: { status: QuoteStatus }) {
-  const strong = status === "sent" || status === "accepted";
-  return <span className={`chip ${strong ? "bg-nacht text-op-nacht" : ""}`}>{QUOTE_STATUS[status]}</span>;
+  const cls = status === "accepted" ? "border-ok text-ok" : status === "sent" ? "border-diep text-diep" : status === "rejected" || status === "expired" ? "border-rood text-rood" : "border-lijn text-steen";
+  return <span className={`badge ${cls}`}>{QUOTE_STATUS[status]}</span>;
 }
 
 /* ---------------- Leads ---------------- */
@@ -35,14 +35,12 @@ export function LeadCard({ l }: { l: LeadRow }) {
   const step = nextStepText(l);
   const overdue = l.nextStepDate && l.nextStepDate < today();
   return (
-    <Link href={`/pipeline/${l.id}`} className={`card block p-3 transition-colors hover:border-nacht ${l.nextStepDue ? "border-l-[3px] border-l-nacht" : ""}`}>
-      <p className="font-bold leading-snug text-nacht">{l.clientName ?? l.companyName}</p>
-      <p className="text-sm text-grafiet">{l.title}</p>
-      <p className="mt-1 text-xs text-steen tabular-nums">
-        {l.valueCents ? `${formatEuroRound(l.valueCents)} · ` : ""}{l.probabilityPct}% kans
-        {l.quotes.length > 0 && ` · ${l.quotes.length} offerte${l.quotes.length > 1 ? "s" : ""}`}
+    <Link href={`/pipeline/${l.id}`} className={`block rounded-md border bg-parel p-3 transition-colors hover:border-steen ${l.nextStepDue ? "border-diep/70" : "border-lijn"}`}>
+      <p className="text-[15px] font-bold leading-snug text-nacht">{l.clientName ?? l.companyName}</p>
+      <p className="mt-0.5 text-xs tabular-nums text-steen">
+        {[l.title, l.valueCents ? formatEuroRound(l.valueCents) : null, l.open ? `${l.probabilityPct}% kans` : null, l.quotes.length > 0 ? `${l.quotes.length} offerte${l.quotes.length > 1 ? "s" : ""}` : null].filter(Boolean).join(" · ")}
       </p>
-      {step && <p className={`mt-1 text-xs ${overdue ? "font-bold text-nacht" : "text-steen"}`}>{step}</p>}
+      {step && <p className={`mt-1 text-xs ${overdue ? "font-bold text-rood" : "text-diep"}`}>{step}</p>}
     </Link>
   );
 }
@@ -51,14 +49,14 @@ export function LeadCard({ l }: { l: LeadRow }) {
 export function LeadLine({ l }: { l: LeadRow }) {
   return (
     <li>
-      <Link href={`/pipeline/${l.id}`} className="flex flex-wrap items-baseline justify-between gap-2 px-3 py-2 text-sm hover:bg-parel">
+      <Link href={`/pipeline/${l.id}`} className="flex flex-wrap items-baseline justify-between gap-2 px-5 py-3 text-sm hover:bg-parel">
         <span className="min-w-0">
           <span className="font-medium text-grafiet">{l.clientName ?? l.companyName}</span>
           <span className="text-steen"> · {l.title}</span>
           {l.status === "lost" && l.lostReason && <span className="block text-xs text-steen">{l.lostReason}</span>}
         </span>
         <span className="flex items-center gap-3 text-xs text-steen">
-          <span className="chip">{LEAD_STATUS[l.status]}</span>
+          <span className={`badge ${l.status === "won" ? "border-ok text-ok" : l.status === "lost" ? "border-rood text-rood" : "border-lijn text-steen"}`}>{LEAD_STATUS[l.status]}</span>
           {l.closedAt && formatDate(l.closedAt)}
           {l.valueCents ? <span className="tabular-nums font-bold text-nacht">{formatEuroRound(l.valueCents)}</span> : null}
         </span>
@@ -106,7 +104,7 @@ export function LeadFields({ value, clients }: { value?: Partial<Lead>; clients:
         <div className="flex flex-wrap gap-x-5 gap-y-1">
           {(Object.keys(SERVICE_KIND) as ServiceKind[]).map((k) => (
             <label key={k} className="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="interests" value={k} defaultChecked={interests.has(k)} className="h-4 w-4 accent-[var(--nacht)]" />
+              <input type="checkbox" name="interests" value={k} defaultChecked={interests.has(k)} className="h-4 w-4 accent-[var(--diep)]" />
               {SERVICE_KIND[k]}
             </label>
           ))}
@@ -133,8 +131,8 @@ export function LeadFields({ value, clients }: { value?: Partial<Lead>; clients:
 
 export function NewLeadForm({ clients, clientId, open = false }: { clients: Option[]; clientId?: string; open?: boolean }) {
   return (
-    <details className="card p-4" open={open}>
-      <summary className="cursor-pointer text-sm font-medium">Nieuwe lead</summary>
+    <details className="rounded-md border border-lijn bg-vlak p-5" open={open}>
+      <summary className="cursor-pointer text-xs uppercase tracking-[0.18em] text-steen hover:text-nacht">Nieuwe lead</summary>
       <form action={createLeadAction} className="mt-3 space-y-3">
         <LeadFields clients={clients} value={clientId ? { clientId } : undefined} />
         <button className="btn-primary">Lead toevoegen</button>
@@ -146,13 +144,13 @@ export function NewLeadForm({ clients, clientId, open = false }: { clients: Opti
 /* ---------------- Offertes ---------------- */
 
 export function QuoteRows({ rows, showCompany = false, empty = "Geen offertes." }: { rows: (QuoteWithLines | QuoteRow)[]; showCompany?: boolean; empty?: string }) {
-  if (rows.length === 0) return <p className="px-3 py-3 text-sm text-steen">{empty}</p>;
+  if (rows.length === 0) return <p className="px-5 py-3 text-sm text-steen">{empty}</p>;
   const t = today();
   return (
     <ul className="divide-y divide-lijn">
       {rows.map((q) => (
         <li key={q.id}>
-          <Link href={`/pipeline/offertes/${q.id}`} className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm hover:bg-parel ${q.status === "sent" ? "border-l-[3px] border-l-nacht" : ""}`}>
+          <Link href={`/pipeline/offertes/${q.id}`} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm hover:bg-parel">
             <span className="min-w-0">
               <span className="font-medium text-grafiet">{q.number}</span>
               {showCompany && "companyName" in q && <span className="text-grafiet"> · {q.companyName}</span>}

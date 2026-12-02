@@ -117,7 +117,7 @@ export function SuggestInput({ name, value, options, placeholder, listId }: { na
 export function Checkbox({ name, label, checked }: { name: string; label: string; checked?: boolean }) {
   return (
     <label className="flex items-center gap-2 text-sm">
-      <input type="checkbox" name={name} defaultChecked={checked} className="h-4 w-4 accent-[var(--nacht)]" />
+      <input type="checkbox" name={name} defaultChecked={checked} className="h-4 w-4 accent-[var(--diep)]" />
       {label}
     </label>
   );

@@ -113,7 +113,7 @@ export function LinkEditor({ name = "body", defaultValue, suggestions, rows = 18
         onBlur={() => setTimeout(() => setQuery(null), 150)}
       />
       {query !== null && options.length > 0 && (
-        <ul className="absolute inset-x-0 bottom-full z-20 mb-1 max-h-72 overflow-y-auto rounded-sm border border-nacht bg-vlak shadow-lg md:inset-x-auto md:left-0 md:w-96" role="listbox">
+        <ul className="absolute inset-x-0 bottom-full z-20 mb-1 max-h-72 overflow-y-auto rounded-sm border border-diep bg-vlak shadow-lg md:inset-x-auto md:left-0 md:w-96" role="listbox">
           {options.map((o, i) => (
             <li key={`${o.kind}:${o.title}:${o.isNew}`} role="option" aria-selected={i === sel}>
               <button
