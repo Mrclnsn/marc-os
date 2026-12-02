@@ -351,21 +351,21 @@ export function GraphView({
 }
 
 function Shape({ kind, r, focus }: { kind: GraphNode["kind"]; r: number; focus?: boolean }) {
-  const ring = focus ? <circle r={r + 4} className="fill-none stroke-nacht" strokeWidth={1.5} /> : null;
+  const ring = focus ? <circle r={r + 4} className="fill-none stroke-diep" strokeWidth={1.5} /> : null;
   switch (kind) {
     case "client":
-      return <>{ring}<rect x={-r} y={-r} width={r * 2} height={r * 2} rx={1} className="fill-nacht" /></>;
+      return <>{ring}<rect x={-r} y={-r} width={r * 2} height={r * 2} rx={1} className="fill-diep" /></>;
     case "project":
-      return <>{ring}<rect x={-r * 0.8} y={-r * 0.8} width={r * 1.6} height={r * 1.6} transform="rotate(45)" className="fill-vlak stroke-nacht" strokeWidth={1.8} /></>;
+      return <>{ring}<rect x={-r * 0.8} y={-r * 0.8} width={r * 1.6} height={r * 1.6} transform="rotate(45)" className="fill-vlak stroke-diep" strokeWidth={1.8} /></>;
     case "source":
-      return <>{ring}<circle r={r} className="fill-vlak stroke-nacht" strokeWidth={1.8} /></>;
+      return <>{ring}<circle r={r} className="fill-vlak stroke-diep" strokeWidth={1.8} /></>;
     case "learning":
       // driehoek: leeronderwerp
-      return <>{ring}<polygon points={`0,${-r * 1.15} ${r},${r * 0.75} ${-r},${r * 0.75}`} className="fill-vlak stroke-nacht" strokeWidth={1.8} /></>;
+      return <>{ring}<polygon points={`0,${-r * 1.15} ${r},${r * 0.75} ${-r},${r * 0.75}`} className="fill-vlak stroke-diep" strokeWidth={1.8} /></>;
     case "missing":
       return <>{ring}<circle r={r} className="fill-none stroke-steen" strokeWidth={1.2} strokeDasharray="2 2" /></>;
     default:
-      return <>{ring}<circle r={r} className="fill-nacht" /></>;
+      return <>{ring}<circle r={r} className="fill-diep" /></>;
   }
 }
 
