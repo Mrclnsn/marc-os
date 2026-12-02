@@ -36,6 +36,7 @@ export function hbConfig(env: NodeJS.ProcessEnv = process.env) {
     LLM_MODEL: env.GELD_LLM_MODEL ?? 'claude-haiku-5-5',
     LLM_DAILY_LIMIT: env.GELD_LLM_DAILY_LIMIT ?? '50',
     IMPORTER_CONFIG_DIR: env.GELD_IMPORTER_DIR ?? `${dataDir}/importer`,
+    IMPORTER_GID: env.GELD_IMPORTER_GID || undefined,
     IMPORTER_URL: env.GELD_IMPORTER_URL ?? 'http://importer:8080',
     AUTO_IMPORT_SECRET: env.GELD_AUTO_IMPORT_SECRET || undefined,
     ENABLE_BANKING_APP_ID: env.ENABLE_BANKING_APP_ID || undefined,

@@ -45,6 +45,19 @@ describe('writeConfig', () => {
   });
 });
 
+describe('writeConfig met IMPORTER_GID', () => {
+  // Een andere groep waar deze gebruiker in zit; zonder zo'n groep valt er niets te testen
+  const gid = process.getgroups!().find((g) => g !== process.getgid!() && g > 0);
+  it.skipIf(gid === undefined)('zet de groep van de importer, ook in een map met een andere groep', () => {
+    const map = join(dir, 'zonder-setgid');
+    mkdirSync(map);
+    const ctx = { config: { IMPORTER_CONFIG_DIR: map, IMPORTER_GID: gid } } as unknown as AppContext;
+    writeConfig(ctx, 'rabobank.json', { version: 3 } as never);
+    expect(statSync(join(map, 'rabobank.json')).gid).toBe(gid);
+    expect(statSync(join(map, 'rabobank.json')).mode & 0o777).toBe(0o640);
+  });
+});
+
 describe('import_reason', () => {
   const reason = (log: string) => execFileSync('bash', ['-c', 'set -euo pipefail; source "$1"; import_reason 500 "$2"', '_', join(root, 'geld-ops/jobs/import-reason.sh'), log], { encoding: 'utf8' }).trim();
   it('geeft een leesbare reden zonder stacktrace', () => {
