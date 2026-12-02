@@ -45,8 +45,7 @@ export function TaskRow({ task, today, tomorrow, showClient = true, showProject 
   const meta = [showClient && task.clientName, showProject && task.projectName].filter(Boolean) as string[];
 
   return (
-    <Tag className={`group relative flex items-start gap-4 px-4 py-3 transition-colors hover:bg-parel/70 ${pending ? "opacity-50" : ""}`}>
-      {overdue && <span className="absolute inset-y-0 left-0 w-[3px] bg-nacht" title="Achterstallig" />}
+    <Tag className={`group relative flex items-start gap-4 px-5 py-3.5 transition-colors hover:bg-parel/50 ${pending ? "opacity-50" : ""}`}>
       {handle && <DragHandle handle={handle} label={`Verslepen: ${task.title}`} />}
       <button
         aria-label={done ? "Heropenen" : "Afronden"}
@@ -57,7 +56,7 @@ export function TaskRow({ task, today, tomorrow, showClient = true, showProject 
           })
         }
         className={`mt-[3px] grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[3px] text-[11px] font-bold transition-colors ${
-          done ? "border-[1.5px] border-nacht bg-nacht text-op-nacht" : high ? "border-2 border-nacht" : "border-[1.5px] border-nacht/35 hover:border-nacht"
+          done ? "border-[1.5px] border-diep bg-diep text-op-nacht" : overdue ? "border-[1.5px] border-rood hover:border-nacht" : high ? "border-2 border-nacht" : "border-[1.5px] border-steen hover:border-nacht"
         }`}
       >
         {done ? "✓" : ""}
@@ -66,7 +65,7 @@ export function TaskRow({ task, today, tomorrow, showClient = true, showProject 
       <div className="min-w-0 flex-1">
         <Link
           href={`/taken/${task.id}`}
-          className={`block text-[15px] leading-snug ${done ? "text-steen line-through" : high ? "font-bold text-nacht" : "text-grafiet hover:text-nacht"}`}
+          className={`block text-[15px] leading-snug ${done ? "text-steen line-through" : high ? "font-bold text-nacht" : "text-nacht hover:underline"}`}
         >
           {task.title}
         </Link>
@@ -77,15 +76,15 @@ export function TaskRow({ task, today, tomorrow, showClient = true, showProject 
             </Link>
           )}
           <span
-            className={`inline-block h-2 w-2 rounded-full border border-nacht ${task.area === "prive" ? "bg-transparent" : "bg-nacht"}`}
+            className={`inline-block h-1.5 w-1.5 rounded-full border border-steen ${task.area === "prive" ? "bg-transparent" : "bg-steen"}`}
             title={task.area === "prive" ? "Privé" : "Zakelijk"}
           />
           {meta.map((m) => (
-            <span key={m} className="text-grafiet">{m}</span>
+            <span key={m}>{m}</span>
           ))}
-          {when && <span className={overdue ? "font-bold text-nacht" : ""}>{label(when, today, tomorrow)}</span>}
+          {when && <span className={overdue ? "text-rood" : ""}>{overdue ? `te laat sinds ${label(when, today, tomorrow)}` : label(when, today, tomorrow)}</span>}
           {task.dueDate && task.planDate && task.dueDate !== task.planDate && (
-            <span className={deadlineSoon ? "font-bold text-nacht" : ""}>deadline {label(task.dueDate, today, tomorrow)}</span>
+            <span className={deadlineSoon ? "text-rood" : ""}>deadline {label(task.dueDate, today, tomorrow)}</span>
           )}
           {task.recurrence !== "none" && <span title="Terugkerend">↻</span>}
           {task.status === "waiting" && (
@@ -116,15 +115,15 @@ export function TaskRow({ task, today, tomorrow, showClient = true, showProject 
       </div>
 
       {!done && (
-        <div className="flex shrink-0 gap-1 md:opacity-0 md:transition-opacity md:group-hover:opacity-100">
+        <div className="flex shrink-0 items-center gap-1.5">
           {modules.uren && <StartTimerButton taskId={task.id} />}
           {when !== today && (
-            <button className="btn-ghost text-xs" onClick={() => start(() => planTaskAction(task.id, today))}>
+            <button className="btn btn-sm" onClick={() => start(() => planTaskAction(task.id, today))}>
               Vandaag
             </button>
           )}
           {when !== tomorrow && (
-            <button className="btn-ghost text-xs" onClick={() => start(() => planTaskAction(task.id, tomorrow))}>
+            <button className="btn btn-sm" onClick={() => start(() => planTaskAction(task.id, tomorrow))}>
               Morgen
             </button>
           )}
@@ -153,7 +152,7 @@ export function TaskList({
   sortable?: boolean;
 }) {
   const [, start] = useTransition();
-  if (!tasks.length) return <p className="px-4 py-4 text-sm text-steen">{empty ?? "Niets hier."}</p>;
+  if (!tasks.length) return <p className="px-5 py-4 text-sm text-steen">{empty ?? "Niets hier."}</p>;
   if (sortable)
     return (
       <SortableList

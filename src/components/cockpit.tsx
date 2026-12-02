@@ -15,12 +15,25 @@ import type { ProposalView } from "@/app/hermes-actions";
 
 /* ---------------- Paneel ---------------- */
 
-export function Panel({ title, aside, id, children, className = "" }: { title: React.ReactNode; aside?: React.ReactNode; id?: string; children: React.ReactNode; className?: string }) {
+export function Panel({
+  title,
+  aside,
+  id,
+  children,
+  className = "",
+  accent = false,
+}: {
+  title: React.ReactNode;
+  aside?: React.ReactNode;
+  id?: string;
+  children: React.ReactNode;
+  className?: string;
+  accent?: boolean;
+}) {
   return (
-    <section id={id} className={`card hoeken relative scroll-mt-20 ${className}`}>
-      <span aria-hidden className="accent absolute left-0 top-0 h-[3px] w-10 bg-nacht" />
-      <header className="flex items-center justify-between gap-3 border-b border-lijn px-4 pb-2.5 pt-3.5">
-        <h2 className="hud-mono text-xs font-bold uppercase tracking-[0.16em] text-nacht">{title}</h2>
+    <section id={id} className={`hoeken relative scroll-mt-20 rounded-md border ${accent ? "border-diep/70 bg-parel" : "border-lijn bg-vlak"} ${className}`}>
+      <header className="flex items-center justify-between gap-3 border-b border-lijn px-5 py-3.5">
+        <h2 className={`hud-mono text-xs uppercase tracking-[0.18em] ${accent ? "text-diep" : "text-steen"}`}>{title}</h2>
         {aside && <div className="text-xs text-steen">{aside}</div>}
       </header>
       {children}
@@ -100,15 +113,14 @@ export type Tile = Omit<Kpi, "key"> & { key: string };
 function KpiTile({ k }: { k: Tile }) {
   const inner = (
     <>
-      <span aria-hidden className={`accent absolute inset-x-0 top-0 h-[3px] ${k.alert ? "bg-rood" : "bg-nacht"}`} />
-      <span className="hud-mono block text-[11px] uppercase tracking-[0.14em] text-steen">{k.label}</span>
-      <span className="glow hud-mono mt-2 block text-3xl font-bold leading-none tabular-nums text-nacht">{k.value}</span>
-      {k.sub && <span className="mt-1.5 block truncate text-xs text-steen">{k.sub}</span>}
+      <span className="hud-mono block text-xs uppercase tracking-[0.18em] text-steen">{k.label}</span>
+      <span className="glow hud-mono mt-2.5 block text-[28px] font-bold leading-none tabular-nums text-nacht">{k.value}</span>
+      {k.sub && <span className={`mt-2.5 block truncate text-xs ${k.alert ? "text-rood" : "text-steen"}`}>{k.sub}</span>}
     </>
   );
-  const cls = "card hoeken relative block min-w-0 overflow-hidden px-4 pb-3.5 pt-4";
+  const cls = "hoeken relative block min-w-0 overflow-hidden rounded-md border border-lijn bg-vlak px-5 py-4";
   return k.href ? (
-    <Link href={k.href} className={`${cls} transition-colors hover:border-nacht`}>{inner}</Link>
+    <Link href={k.href} className={`${cls} transition-colors hover:border-steen`}>{inner}</Link>
   ) : (
     <div className={cls}>{inner}</div>
   );
@@ -259,17 +271,16 @@ export function SignalPanel({ signals }: { signals: Signal[] }) {
   return (
     <Panel title="Signalen" aside={signals.length ? `${signals.length}${alerts ? ` · ${alerts} met voorrang` : ""}` : undefined}>
       {signals.length === 0 ? (
-        <p className="px-4 py-4 text-sm text-steen">Geen signalen. Alles onder controle.</p>
+        <p className="px-5 py-4 text-sm text-steen">Geen signalen. Alles onder controle.</p>
       ) : (
-        <ul className="divide-y divide-lijn">
+        <ul className="px-5">
           {signals.map((s, i) => (
-            <li key={`${s.href}-${i}`}>
-              <Link href={s.href} className="relative flex gap-3 px-4 py-2.5 transition-colors hover:bg-parel">
-                {s.level === "alert" && <span aria-hidden className="accent absolute inset-y-0 left-0 w-[3px] bg-nacht" />}
-                <span className="hud-mono w-[74px] shrink-0 pt-0.5 text-[10px] uppercase tracking-[0.12em] text-steen">{s.group}</span>
+            <li key={`${s.href}-${i}`} className="border-b border-lijn last:border-b-0">
+              <Link href={s.href} className="group flex items-start gap-3 py-3">
+                <span aria-hidden className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${s.level === "alert" ? "bg-rood" : "bg-steen"}`} />
                 <span className="min-w-0 flex-1">
-                  <span className={`block truncate text-[14px] leading-snug ${s.level === "alert" ? "font-bold text-nacht" : "text-grafiet"}`}>{s.title}</span>
-                  {s.detail && <span className="block truncate text-xs text-steen">{s.detail}</span>}
+                  <span className="block truncate text-[15px] leading-snug text-nacht group-hover:underline">{s.title}</span>
+                  <span className="block truncate text-xs text-steen">{[s.group, s.detail].filter(Boolean).join(" · ")}</span>
                 </span>
               </Link>
             </li>
@@ -411,7 +422,7 @@ export function HabitsPanel({ habits, date }: { habits: HabitToday[]; date: stri
       {habits.length ? (
         <HabitCheckList habits={habits} date={date} />
       ) : (
-        <p className="px-4 py-4 text-sm text-steen">
+        <p className="px-5 py-4 text-sm text-steen">
           Nog geen gewoontes voor vandaag. <Link href="/planning/gewoontes" className="underline decoration-lijn underline-offset-2 hover:decoration-nacht">Gewoonte toevoegen</Link>
         </p>
       )}

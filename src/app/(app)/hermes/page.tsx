@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { PageHeader, SectionTitle } from "@/components/brand";
+import { Panel } from "@/components/cockpit";
+import { Badge, Tabs } from "@/components/ui";
 import { ApproveAllButton, HermesChat, ProposalCard } from "@/components/hermes-parts";
 import { loadThreadAction, toView } from "@/app/hermes-actions";
 import { hermesStatus } from "@/lib/hermes";
@@ -10,8 +12,8 @@ import { whatsappStatus } from "@/lib/whatsapp";
 import { RoutineControls } from "@/components/routine-parts";
 
 const TABS = [
-  { key: "chat", label: "Chat" },
-  { key: "akkoord", label: "Akkoord" },
+  { key: "chat", label: "Gesprek" },
+  { key: "akkoord", label: "Wacht op akkoord" },
   { key: "routines", label: "Routines" },
   { key: "logboek", label: "Logboek" },
 ] as const;
@@ -41,21 +43,19 @@ export default async function HermesPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="AI-assistent" title="Chief of staff">
-        <span className="flex items-center gap-2 text-sm text-steen">
-          <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${status.online ? "bg-nacht" : "border border-steen"}`} />
-          {status.online ? "online" : status.configured ? "offline" : "nog niet geïnstalleerd"}
-        </span>
+      <PageHeader eyebrow="Je rechterhand" title="Chief of staff" sub="Briefing, voorstellen en vragen. Alles wat verandert, komt eerst hier langs voor je akkoord.">
+        <Badge tone={status.online ? "ok" : "steen"}>{status.online ? "online" : status.configured ? "offline" : "niet geïnstalleerd"}</Badge>
+        <Link href="/hermes?tab=chat&thread=nieuw" className="btn">
+          Nieuw gesprek
+        </Link>
       </PageHeader>
 
-      <nav className="flex gap-5 border-b border-lijn">
-        {TABS.map((t) => (
-          <Link key={t.key} href={`/hermes?tab=${t.key}`} className={tab === t.key ? "tab-active" : "tab"}>
-            {t.label}
-            {t.key === "akkoord" && pending > 0 ? ` (${pending})` : ""}
-          </Link>
-        ))}
-      </nav>
+      <Tabs
+        variant="line"
+        className="-mt-2"
+        active={`/hermes?tab=${tab}`}
+        items={TABS.map((t) => ({ href: `/hermes?tab=${t.key}`, label: t.key === "akkoord" && pending > 0 ? `${t.label} · ${pending}` : t.label }))}
+      />
 
       {tab === "chat" && <ChatTab threadId={sp.thread} status={status} />}
       {tab === "akkoord" && <QueueTab />}
@@ -72,31 +72,86 @@ export default async function HermesPage({ searchParams }: { searchParams: Promi
 }
 
 async function ChatTab({ threadId, status }: { threadId?: string; status: { configured: boolean; online: boolean } }) {
-  const [initial, threads] = await Promise.all([loadThreadAction(threadId), agent.listThreads(20)]);
+  const [initial, threads, pending, routines, log] = await Promise.all([
+    loadThreadAction(threadId),
+    agent.listThreads(6),
+    agent.listProposals({ status: "pending", limit: 5 }),
+    routineStatuses(),
+    agent.listLog({ limit: 4, actor: "hermes", kinds: ["direct", "executed", "routine", "proposed", "failed"] }),
+  ]);
+  const views = await Promise.all(pending.map(toView));
+  const time = (d: Date) => new Intl.DateTimeFormat("nl-NL", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Amsterdam" }).format(d);
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_260px]">
-      <div className="card min-w-0 p-4">
-        <HermesChat initial={initial} status={status} />
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="min-w-0 space-y-6">
+        {views.length > 0 && (
+          <Panel title="Wacht op je akkoord" accent aside={<Link href="/hermes?tab=akkoord" className="hover:text-nacht">{views.length} {views.length === 1 ? "voorstel" : "voorstellen"}</Link>}>
+            <div className="space-y-2 p-4">
+              {views.map((p) => (
+                <ProposalCard key={p.id} proposal={p} compact />
+              ))}
+            </div>
+          </Panel>
+        )}
+        <Panel title={`Gesprek · ${initial.threadId ? (threads.find((t) => t.id === initial.threadId)?.title ?? "lopend") : "nieuw"}`}>
+          <div className="p-5">
+            <HermesChat initial={initial} status={status} />
+          </div>
+        </Panel>
       </div>
-      <aside className="space-y-2">
-        <SectionTitle>Gesprekken</SectionTitle>
-        <Link href="/hermes?tab=chat&thread=nieuw" className="btn-ghost -ml-2 text-sm">
-          + Nieuw gesprek
-        </Link>
-        <ul className="space-y-0.5">
-          {threads.map((t) => (
-            <li key={t.id}>
-              <Link
-                href={`/hermes?thread=${t.id}`}
-                className={`block truncate rounded-sm px-2 py-1.5 text-sm hover:bg-parel ${t.id === initial.threadId ? "font-bold text-nacht" : "text-grafiet"}`}
-              >
-                {t.title}
-                <span className="block text-[11px] font-normal text-steen">{fmt(t.updatedAt)}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </aside>
+      <div className="min-w-0 space-y-6">
+        <Panel title="Routines" aside={<Link href="/hermes?tab=routines" className="hover:text-nacht">instellen</Link>}>
+          <ul className="px-5">
+            {routines.map((r) => (
+              <li key={r.key} className="flex items-center gap-3 border-b border-lijn py-3 last:border-b-0">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] text-nacht">{r.label}</span>
+                  <span className="block truncate text-xs text-steen">
+                    {r.blocked ?? r.schedule}
+                    {r.current ? ` · laatst ${time(new Date(r.current.at))}` : ""}
+                  </span>
+                </span>
+                <Badge tone={!r.setting.enabled || r.blocked ? "steen" : r.current?.status === "failed" ? "rood" : "ok"}>{!r.setting.enabled ? "uit" : r.blocked ? "wacht" : r.current?.status === "failed" ? "fout" : "aan"}</Badge>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+        <Panel title="Gesprekken" aside={<Link href="/hermes?tab=chat&thread=nieuw" className="hover:text-nacht">+ nieuw</Link>}>
+          {threads.length === 0 ? (
+            <p className="px-5 py-4 text-sm text-steen">Nog geen gesprekken.</p>
+          ) : (
+            <ul className="px-5">
+              {threads.map((t) => (
+                <li key={t.id} className="border-b border-lijn last:border-b-0">
+                  <Link href={`/hermes?thread=${t.id}`} className="group block py-3">
+                    <span className={`block truncate text-[15px] group-hover:underline ${t.id === initial.threadId ? "font-bold text-nacht" : "text-nacht"}`}>{t.title}</span>
+                    <span className="block text-xs text-steen">{fmt(t.updatedAt)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+        <Panel title="Laatste acties" aside={<Link href="/hermes?tab=logboek" className="hover:text-nacht">logboek</Link>}>
+          {log.length === 0 ? (
+            <p className="px-5 py-4 text-sm text-steen">Nog niets gedaan.</p>
+          ) : (
+            <ul className="px-5">
+              {log.map((r) => (
+                <li key={r.id} className="flex items-start gap-3 border-b border-lijn py-3 last:border-b-0">
+                  <span aria-hidden className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${r.kind === "failed" ? "bg-rood" : "bg-steen"}`} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] text-nacht">{r.summary}</span>
+                    <span className="block text-xs text-steen">
+                      {KIND_LABEL[r.kind] ?? r.kind} · {fmt(r.at)}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
     </div>
   );
 }

@@ -13,20 +13,32 @@ export default async function InboxPage() {
   const files = await attachmentsFor("note", items.map((i) => i.note.id));
   const t = today();
 
+  const ago = (d: Date) => {
+    const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Amsterdam" }).format(d);
+    if (day === t) return new Intl.DateTimeFormat("nl-NL", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Amsterdam" }).format(d);
+    return new Intl.DateTimeFormat("nl-NL", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/Amsterdam" }).format(d);
+  };
+
   return (
-    <div className="space-y-8">
-      <PageHeader eyebrow="Braindump" title="Inbox" />
-      <p className="-mt-4 text-[15px] text-grafiet">Alles wat je snel hebt vastgelegd. Werk het uit, maak er een taak of notitie van, of gooi het weg. Bijlagen gaan mee.</p>
-      <CaptureForm startOpen />
+    <div className="space-y-6">
+      <PageHeader eyebrow="Braindump" title="Inbox" sub="Alles wat je snel vastlegt. Maak er een taak, notitie of bron van, of gooi het weg. Bijlagen gaan mee.">
+        <span className="text-xs text-steen">{items.length ? `${items.length} te verwerken` : "leeg"}</span>
+      </PageHeader>
+      <div className="-mt-2 rounded-md border border-lijn bg-vlak p-5">
+        <CaptureForm startOpen />
+      </div>
 
-      {items.length === 0 && <p className="text-sm text-steen">Je inbox is leeg.</p>}
+      {items.length === 0 && <p className="text-sm text-steen">Je inbox is leeg. Lekker.</p>}
 
-      <ul className="space-y-3">
+      <ul className="space-y-4">
         {items.map(({ note }) => (
-          <li key={note.id} className="card p-3 space-y-3">
-            <div className="space-y-2">
-              <p className="font-medium">{note.title}</p>
-              {note.body && <Markdown text={note.body} className="text-sm text-grafiet" />}
+          <li key={note.id} className="space-y-4 rounded-md border border-lijn bg-vlak p-5">
+            <div className="space-y-1.5">
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="text-[17px] font-bold text-nacht">{note.title}</p>
+                <span className="shrink-0 text-xs text-steen">{ago(note.createdAt)}</span>
+              </div>
+              {note.body && <Markdown text={note.body} className="text-sm text-sub" />}
               <AttachmentList items={files.get(note.id) ?? []} />
               <details>
                 <summary className="cursor-pointer select-none text-xs text-steen hover:text-nacht">Uitwerken of bijlage toevoegen</summary>
@@ -36,28 +48,31 @@ export default async function InboxPage() {
               </details>
             </div>
 
-            <form action={inboxToTaskAction.bind(null, note.id)} className="grid grid-cols-2 gap-2 md:grid-cols-5">
+            <form action={inboxToTaskAction.bind(null, note.id)} className="grid grid-cols-2 items-center gap-2 md:flex md:flex-wrap">
+              <span className="col-span-2 text-xs uppercase tracking-[0.18em] text-steen md:mr-1">Maak taak</span>
               <AreaSelect />
               <ClientSelect clients={options.clients} />
               <ProjectSelect projects={options.projects} />
               <input type="date" name="planDate" defaultValue={t} className="input" />
-              <button className="btn-primary">Maak taak</button>
+              <button className="btn-primary col-span-2 md:col-span-1">Maak taak</button>
             </form>
 
-            <form action={inboxToNoteAction.bind(null, note.id)} className="grid grid-cols-2 gap-2 md:grid-cols-5">
-              <NoteTypeSelect withoutInbox />
-              <AreaSelect allowEmpty />
-              <ClientSelect clients={options.clients} />
-              <ProjectSelect projects={options.projects} />
-              <button className="btn">Bewaar als notitie</button>
-            </form>
-
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-start gap-2">
+              <details className="group">
+                <summary className="btn cursor-pointer list-none">Bewaar als notitie</summary>
+                <form action={inboxToNoteAction.bind(null, note.id)} className="mt-2 grid grid-cols-2 gap-2 md:flex md:flex-wrap">
+                  <NoteTypeSelect withoutInbox />
+                  <AreaSelect allowEmpty />
+                  <ClientSelect clients={options.clients} />
+                  <ProjectSelect projects={options.projects} />
+                  <button className="btn-primary">Bewaren</button>
+                </form>
+              </details>
               <form action={inboxToSourceAction.bind(null, note.id)}>
-                <button className="btn-ghost text-xs text-nacht">{firstUrl(`${note.title}\n${note.body ?? ""}`) ? "Bewaar als bron (link)" : "Bewaar als bron (idee)"}</button>
+                <button className="btn">{firstUrl(`${note.title}\n${note.body ?? ""}`) ? "Bewaar als bron" : "Bewaar als idee"}</button>
               </form>
               <form action={deleteNoteAction.bind(null, note.id, "/inbox")}>
-                <button className="btn-ghost text-xs text-nacht">Weggooien</button>
+                <button className="px-2 py-2 text-sm font-bold text-diep hover:underline">Weggooien</button>
               </form>
             </div>
           </li>
