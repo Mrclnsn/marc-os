@@ -133,7 +133,7 @@ export async function startMockFirefly(state: MockState): Promise<{ app: Fastify
     const id = (req.params as { id: string }).id;
     const q = req.query as { start: string; end: string; page?: string; limit?: string };
     const items = state.groups
-      .filter((g) => g.transactions.some((t) => (t.source_id === id || t.destination_id === id) && t.date.slice(0, 10) >= q.start && t.date.slice(0, 10) <= q.end))
+      .filter((g) => g.transactions.some((t) => (t.source_id === id || t.destination_id === id) && t.date.slice(0, 10) >= (q.start ?? '0000') && t.date.slice(0, 10) <= (q.end ?? '9999')))
       .map((g) => ({ type: 'transactions', id: g.id, attributes: { group_title: null, transactions: g.transactions } }));
     return page(items, q);
   });

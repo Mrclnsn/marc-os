@@ -42,7 +42,7 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean } = {})
     if (err instanceof FireflyError) {
       req.log.error({ status: err.status, body: err.body }, err.message);
       if (err.status === 503 && !err.body) return reply.code(503).send({ error: err.message });
-      return reply.code(502).send({ error: 'Firefly gaf een fout.', status: err.status });
+      return reply.code(502).send({ error: `Firefly gaf een fout (${err.status})${fireflyReason(err.body)}`, status: err.status });
     }
     req.log.error(err);
     const e = err as { statusCode?: number };
@@ -72,4 +72,16 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean } = {})
   await geldRoutes(app, ctx);
 
   return app;
+}
+
+/** De reden uit het antwoord van Firefly ({"message": ..., "errors": {veld: [...]}}), kort. */
+function fireflyReason(body: string): string {
+  try {
+    const j = JSON.parse(body) as { message?: string; errors?: Record<string, string[]> };
+    const first = j.errors ? Object.values(j.errors).flat()[0] : undefined;
+    const why = [j.message, first].filter((x, i, a) => x && a.indexOf(x) === i).join(' ');
+    return why ? `: ${why.slice(0, 200)}` : '.';
+  } catch {
+    return '.';
+  }
 }
