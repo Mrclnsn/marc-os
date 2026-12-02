@@ -127,6 +127,37 @@ Aansluitpunten uit gesprek 13 (voor later):
 
 Voorstel: beide samen in één gesprek, vóór gesprek 14. Startprompt staat hieronder.
 
+### Huishoudboekje overnemen (module Geld, privé)
+
+*Toegevoegd op 2 december 2026, op verzoek van Marc.* Besluit van 1 december: het Huishoudboekje (`~/Bookkeeping/huishoudboekje` op de Mac: Firefly III met een eigen backend en app) gaat helemaal op in Marc OS. Het Huishoudboekje blijft draaien tot Marc OS alles kan. Elk deel volgt de werkwijze hierboven: eerst ontwerp in Figma, dan een kleine PR, lokaal testen, mergen, deployen.
+
+**Stand op 2 december.** In Marc OS zit alleen een leesvenster: `/geld/prive` met rekeningen, boekingen, inkomsten, uitgaven, nettovermogen en uitgaven per categorie, elke ochtend bijgewerkt door `scripts/firefly-mac.sh` (tabellen `fin_accounts` en `fin_transactions`, migratie 0027). Indelen, regels, budgetten en de aangifte gebeuren nog in het Huishoudboekje.
+
+**Aangifte alleen voor Marc.** De aangifte inkomstenbelasting uit het Huishoudboekje komt mee, maar alleen voor Marc zelf, niet voor klanten. Ze staat los van de module Aangiftes (de aangiftecyclus voor boekhoudklanten, gesprek 5), die uit blijft. Marc's eigen aangiftes krijgen wel een jaaroverzicht met termijn en status, zoals het Huishoudboekje nu heeft (klaar om te doen, loopt nog, ingediend).
+
+| # | Deel | Wat komt over | Klaar als |
+|---|---|---|---|
+| G0 | Fundament op de server | Firefly III, Data Importer en MariaDB naar de VPS (alleen intern bereikbaar), historie terugzetten uit de restic-back-up, Enable Banking naar de nieuwe redirect-URL, tweede stap bij inloggen (TOTP) in Marc OS, Firefly mee in de nachtelijke back-up | Marc OS leest en schrijft rechtstreeks in Firefly op de VPS; `firefly-mac.sh` is niet meer nodig; dagelijkse bankimport draait op de VPS |
+| G1 | Beoordelen en indelen | Wachtrij zonder categorie, voorstel uit historie, startlijst en taalmodel, "altijd zo" (naam, IBAN, woord) als Firefly-regel, categorieën beheren, regels (bewerken, testen, aan/uit, toepassen op periode) | Een week aan boekingen is in Marc OS in te delen, ook op de telefoon |
+| G2 | Boekingen bewerken | Omboeken, splitsen, notitie, aangiftelabel, wijzigingslog, CSV-export, rekeningen met lopend saldo en beginsaldo | Alles wat Transacties en Rekeningen in het Huishoudboekje kunnen |
+| G3 | Budgetten en vaste lasten | Maand- en jaarbudgetten, budget tegenover werkelijk, prognose; vaste lasten herkend uit de bank samenvoegen met `/vaste-lasten` | Eén lijst vaste lasten; budgetten met prognose op Privégeld |
+| G4 | Sparen en bezit | Spaardoelen, tegoeden en cadeaukaarten, kas, terug te vragen bedragen, vermogen (bezittingen, schulden, waarderingen, stand per maand), soort en open/sluitdatum per rekening | Vermogenspagina gelijk aan het Huishoudboekje |
+| G5 | Meldingen en bank | Meldingen (budget, tegoed, vaste last, back-up) als pushmelding, bankkoppelingen vernieuwen, bankbestanden uploaden (CAMT, Rabo, ING, Knab, ABN), nu importeren | Geen reden meer om de app van het Huishoudboekje te openen voor dagelijks gebruik |
+| G6 | Aangifte IB, alleen voor Marc | Jarenoverzicht, voorinvullen, invoer, wat vul je zelf in, documenten met uitlezen, benodigde stukken, historie en bankbestand, zorgkosten, giften met ANBI-register, onderneming (Moneybird-balans, uren, privé, fiscale correcties), rapport, proef, export naar Word en Excel (skill mlc-belasting-aangifte) | De proef van één jaar geeft in Marc OS dezelfde uitkomst als in het Huishoudboekje |
+| G7 | Afbouw | Laatste vergelijking, Huishoudboekje op de Mac uit, B2-offsite opzeggen of omzetten, scripts opruimen | Het Huishoudboekje staat uit en niets mist |
+
+**Architectuur (al besloten op 1 december).** Firefly III blijft het grootboek en gaat naar de VPS. De logica van de backend en de SQLite-tabellen van het Huishoudboekje gaan naar Marc OS en Postgres, per deel met de bestaande tests mee. De schermen komen in de stijl van Marc OS. De Moneybird-code wordt hergebruikt.
+
+**Architectuurkeuzes (besloten door Marc op 2 december, alle vijf voorstellen akkoord).**
+
+| Keuze | Besluit |
+|---|---|
+| Wanneer Firefly naar de VPS | Meteen, als G0. Zolang Firefly op de Mac draait kan Marc OS alleen lezen, niet indelen. De app van het Huishoudboekje op de Mac praat tot de afbouw met Firefly op de VPS (via Tailscale) |
+| Inloggen | Tweede stap (TOTP, zoals het Huishoudboekje) in Marc OS vóórdat bankgegevens en aangiftestukken online staan. Firefly en de importer krijgen geen openbaar adres |
+| Back-up | Firefly (MariaDB-dump) en de geldtabellen mee in de bestaande versleutelde nachtelijke back-up die de Mac ophaalt. Backblaze B2 van het Huishoudboekje vervalt na de afbouw (één leverancier minder) |
+| Taalmodel bij indelen | Direct via de Claude API zoals nu (Haiku, alleen geminimaliseerde gegevens, personen overgeslagen, max. 50 vragen per dag), niet via Hermes. Hermes leest mee via MCP |
+| Aangiftestukken | In de database zoals de bijlagen (max. 20 MB per bestand), uitlezen blijft lokaal op de server, nooit via het taalmodel |
+
 ### Na de MVP
 
 | # | Gesprek | Klaar als |
@@ -188,6 +219,7 @@ Kopieer de prompt naar een nieuw gesprek in het project. **Volgende: de open voo
 - [x] Tussendoor: braindump en bijlagen (1 december 2026, commit `cb34adc`, migratie 0016)
 - [x] Overdracht naar een nieuw project (1 december 2026, `OVERDRACHT.md`)
 - [ ] Open voorstellen: Hermes weer, web en lagere kosten
+- [ ] Huishoudboekje overnemen: G0 tot en met G7 (toegevoegd 2 december 2026)
 - [ ] Gesprek 14: e-mail
 - [ ] Gesprek 15: dienstencatalogus en urennormen
 - [ ] Gesprek 16: meedenkpakket, klantvragen, acquisitie
