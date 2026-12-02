@@ -50,7 +50,6 @@ export function GoalBar({ goal }: { goal: Goal }) {
   );
   return (
     <section className="card hoeken relative overflow-hidden px-5 py-4 md:px-6 md:py-5">
-      <span aria-hidden className="accent absolute left-0 top-0 h-[3px] w-16 bg-nacht" />
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div className="min-w-0">
           <p className="hud-mono flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-steen">
@@ -69,8 +68,8 @@ export function GoalBar({ goal }: { goal: Goal }) {
           <span className="ml-3 align-middle text-sm font-normal text-steen md:text-base">{pct}%</span>
         </p>
       </div>
-      <div className="relative mt-4 h-2.5 rounded-[2px] bg-parel">
-        <div className="accent h-full rounded-[2px] bg-nacht transition-[width] duration-700" style={{ width: `${Math.min(100, pct)}%` }} />
+      <div className="relative mt-4 h-2.5 rounded-[2px] bg-lijn">
+        <div className="h-full rounded-[2px] bg-diep transition-[width] duration-700" style={{ width: `${Math.min(100, pct)}%` }} />
         {/* maatstreepjes per 10% */}
         <div aria-hidden className="pointer-events-none absolute inset-0 grid grid-cols-10">
           {Array.from({ length: 10 }, (_, i) => <span key={i} className="border-r border-lijn last:border-r-0" />)}
@@ -158,7 +157,6 @@ export function Orb({ hud, size = 128 }: { hud: boolean; size?: number }) {
 export function BriefingPanel({ hud, briefing, auto, at, nowLabel }: { hud: boolean; briefing: { body: string; heading?: string | null } | null; auto: string; at: string | null; nowLabel: string }) {
   return (
     <section className="card hoeken relative overflow-hidden">
-      <span aria-hidden className="accent absolute left-0 top-0 h-[3px] w-10 bg-nacht" />
       {hud && <span aria-hidden className="scanlijn pointer-events-none absolute inset-0" />}
       <div className="flex flex-col items-center gap-5 p-5 sm:flex-row sm:items-start md:p-6">
         <Orb hud={hud} />

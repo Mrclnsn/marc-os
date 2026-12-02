@@ -1,4 +1,6 @@
-import { PageHeader, SectionTitle } from "@/components/brand";
+import { PageHeader } from "@/components/brand";
+import { KpiTiles, Panel } from "@/components/cockpit";
+import { Badge } from "@/components/ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AttachmentSection } from "@/components/attachment-parts";
@@ -43,98 +45,130 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const daysLeft = project.dueDate ? Math.round((Date.parse(project.dueDate) - Date.parse(t)) / 86_400_000) : null;
   const msDone = milestones.filter((m) => m.done).length;
 
+  const nextMs = milestones.find((m) => !m.done);
+  const budget = hours.budgets[0];
+  const deadlineSub = project.dueDate
+    ? closed
+      ? "afgesloten"
+      : daysLeft! < 0
+        ? `${-daysLeft!} dagen over de deadline`
+        : daysLeft === 0
+          ? "vandaag"
+          : `over ${daysLeft} dagen`
+    : "geen deadline";
+
   return (
-    <div className="space-y-10">
-      <Link href="/projecten" className="mb-6 inline-block text-sm text-steen hover:text-nacht">← Projecten</Link>
+    <div className="space-y-6">
       <PageHeader
-        eyebrow={clientName && project.clientId ? <Link href={`/klanten/${project.clientId}`} className="hover:text-nacht">{clientName}</Link> : project.area === "prive" ? "Privé" : "Bedrijf algemeen"}
+        eyebrow={
+          <>
+            <Link href="/projecten" className="hover:text-nacht">
+              Projecten
+            </Link>
+            {" · "}
+            {clientName && project.clientId ? (
+              <Link href={`/klanten/${project.clientId}`} className="hover:text-nacht">
+                {clientName}
+              </Link>
+            ) : project.area === "prive" ? (
+              "Privé"
+            ) : (
+              "Eigen bedrijf"
+            )}
+          </>
+        }
         title={project.name}
+        sub={project.description?.split("\n")[0] || undefined}
       >
-        {modules.uren && <StartTimerButton projectId={id} label="▶ Start timer" className="btn" />}
+        <Badge tone={project.status === "active" ? "ok" : "steen"}>{PROJECT_STATUS[project.status]}</Badge>
+        {modules.uren && <StartTimerButton projectId={id} label="▶ Timer" className="btn" />}
+        <a href="#gegevens" className="btn">
+          Bewerken
+        </a>
       </PageHeader>
 
-      {/* Voortgang: taken, deadline, mijlpalen en doel in één regel */}
-      <section className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <div>
-          <p className="label">Voortgang</p>
-          <p className="text-2xl font-bold tabular-nums text-nacht">{total ? `${pct}%` : "–"}</p>
-          <div className="mt-1 h-1 overflow-hidden rounded-full bg-lijn"><div className="h-1 bg-nacht" style={{ width: `${pct}%` }} /></div>
-          <p className="mt-1 text-xs text-steen">{total ? `${row.doneTasks} van ${total} taken af` : "Nog geen taken"}</p>
-        </div>
-        <div>
-          <p className="label">Status</p>
-          <p className="text-2xl font-bold text-nacht">{PROJECT_STATUS[project.status]}</p>
-          <p className="mt-1 text-xs text-steen">
-            {project.dueDate
-              ? closed
-                ? `Deadline was ${formatShort(project.dueDate)}`
-                : daysLeft! < 0
-                  ? `${-daysLeft!} dagen over de deadline (${formatShort(project.dueDate)})`
-                  : daysLeft === 0
-                    ? "Deadline vandaag"
-                    : `Nog ${daysLeft} dagen, deadline ${formatShort(project.dueDate)}`
-              : "Geen deadline"}
-          </p>
-        </div>
-        <div>
-          <p className="label">Mijlpalen</p>
-          <p className="text-2xl font-bold tabular-nums text-nacht">{milestones.length ? `${msDone}/${milestones.length}` : "–"}</p>
-          <p className="mt-1 truncate text-xs text-steen">{milestones.find((m) => !m.done)?.title ?? (milestones.length ? "Alles gehaald" : "Nog geen mijlpalen")}</p>
-        </div>
-        <div>
-          <p className="label">Doel</p>
-          {project.goalId && goalTitle ? (
-            <Link href={`/doelen/${project.goalId}`} className="block text-sm font-bold leading-snug text-nacht hover:underline">{goalTitle}</Link>
-          ) : (
-            <p className="text-sm text-steen">Niet gekoppeld. Kies een doel bij Projectgegevens.</p>
+      <KpiTiles
+        kpis={[
+          { key: "voortgang", label: "Voortgang", value: total ? `${pct}%` : "–", sub: total ? `${row.doneTasks} van ${total} taken` : "nog geen taken" },
+          { key: "mijlpalen", label: "Mijlpalen", value: milestones.length ? `${msDone} van ${milestones.length}` : "–", sub: nextMs ? `volgende ${nextMs.dueDate ? formatShort(nextMs.dueDate) : nextMs.title}` : milestones.length ? "alles gehaald" : "nog geen mijlpalen" },
+          ...(modules.uren ? [{ key: "uren", label: "Uren", value: formatHours(hours.minutes), sub: budget && budget.pct != null ? `${budget.pct}% van het budget` : `${formatHours(hours.billableMinutes)} declarabel` }] : []),
+          { key: "deadline", label: "Deadline", value: project.dueDate ? formatShort(project.dueDate) : "–", sub: deadlineSub, alert: !closed && daysLeft != null && daysLeft < 0 },
+        ]}
+      />
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0 space-y-6">
+          <Panel title="Open taken" aside={`${open.length}`}>
+            <TaskList tasks={open} today={t} tomorrow={addDaysIso(t, 1)} showProject={false} empty="Geen open taken." sortable />
+            <div className="border-t border-lijn p-3">
+              <QuickAddTask clients={options.clients} projects={options.projects} defaults={{ projectId: id, clientId: project.clientId, area: project.area }} placeholder="Taak voor dit project..." />
+            </div>
+          </Panel>
+
+          <Panel title="Notities" aside={`${notesRows.length}`}>
+            <NoteList rows={notesRows} showClient={false} />
+            <form action={createNoteAction} className="flex gap-2 border-t border-lijn p-3">
+              <input type="hidden" name="projectId" value={id} />
+              <input type="hidden" name="clientId" value={project.clientId ?? ""} />
+              <input type="hidden" name="area" value={project.area} />
+              <input type="hidden" name="type" value="note" />
+              <input type="hidden" name="open" value="1" />
+              <input name="title" required placeholder="Nieuwe notitie..." className="input flex-1" />
+              <button className="btn">Toevoegen</button>
+            </form>
+          </Panel>
+
+          {modules.uren && (
+            <Panel title="Uren" aside={`${formatHours(hours.minutes)} totaal · ${formatHours(hours.billableMinutes)} declarabel`}>
+              <div className="space-y-3 px-5 py-4">
+                {modules.afspraken && hours.budgets.map((b) => <BudgetLine key={b.agreementId} b={b} />)}
+                <RecentEntries entries={hours.recent} />
+                <ManualTimeForm clients={options.clients} projects={options.projects} descriptions={descriptions} today={t} clientId={project.clientId ?? undefined} projectId={id} />
+              </div>
+            </Panel>
+          )}
+
+          <AttachmentSection kind="project" ownerId={id} items={files} />
+
+          {done.length > 0 && (
+            <details>
+              <summary className="cursor-pointer text-sm text-steen">Afgeronde taken ({done.length})</summary>
+              <div className="card mt-2">
+                <TaskList tasks={done} today={t} tomorrow={addDaysIso(t, 1)} showProject={false} />
+              </div>
+            </details>
           )}
         </div>
-      </section>
 
-      <section className="space-y-2">
-        <SectionTitle>Open taken</SectionTitle>
-        <div className="card"><TaskList tasks={open} today={t} tomorrow={addDaysIso(t, 1)} showProject={false} empty="Geen open taken." sortable /></div>
-        <QuickAddTask clients={options.clients} projects={options.projects} defaults={{ projectId: id, clientId: project.clientId, area: project.area }} />
-      </section>
+        <div className="min-w-0 space-y-6">
+          <Panel title="Mijlpalen" aside={milestones.length ? `${msDone} van ${milestones.length}` : undefined}>
+            <div className="px-3 py-2">
+              <ProjectMilestones projectId={id} items={milestones} today={t} />
+            </div>
+          </Panel>
 
-      <section>
-        <SectionTitle aside={milestones.length ? <span className="text-xs text-steen">{msDone} van {milestones.length}</span> : undefined}>Mijlpalen</SectionTitle>
-        <ProjectMilestones projectId={id} items={milestones} today={t} />
-      </section>
+          <Panel title="Gegevens">
+            <dl className="px-5 py-1 text-sm">
+              {[
+                ["Klant", clientName ?? (project.area === "prive" ? "privé" : "eigen bedrijf")],
+                ["Doel", project.goalId && goalTitle ? <Link key="d" href={`/doelen/${project.goalId}`} className="hover:underline">{goalTitle}</Link> : "niet gekoppeld"],
+                ["Start", project.startDate ? formatShort(project.startDate) : "–"],
+                ["Deadline", project.dueDate ? formatShort(project.dueDate) : "–"],
+              ].map(([k, v]) => (
+                <div key={k as string} className="flex justify-between gap-4 border-b border-lijn py-2.5 last:border-b-0">
+                  <dt className="text-steen">{k}</dt>
+                  <dd className="text-right text-nacht">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </Panel>
 
-      {modules.uren && (
-      <section className="space-y-3">
-        <SectionTitle>Uren</SectionTitle>
-        <div className="flex flex-wrap gap-6 text-sm">
-          <p><span className="text-steen">Totaal </span><span className="font-bold tabular-nums text-nacht">{formatHours(hours.minutes)}</span></p>
-          <p><span className="text-steen">Declarabel </span><span className="font-bold tabular-nums text-nacht">{formatHours(hours.billableMinutes)}</span></p>
+          {backlinks.length > 0 && <BacklinksPanel backlinks={backlinks} title="Genoemd in" />}
         </div>
-        {modules.afspraken && hours.budgets.map((b) => <BudgetLine key={b.agreementId} b={b} />)}
-        <RecentEntries entries={hours.recent} />
-        <ManualTimeForm clients={options.clients} projects={options.projects} descriptions={descriptions} today={t} clientId={project.clientId ?? undefined} projectId={id} />
-      </section>
-      )}
+      </div>
 
-      <AttachmentSection kind="project" ownerId={id} items={files} />
-
-      <section className="space-y-2">
-        <SectionTitle>Notities</SectionTitle>
-        <div className="card"><NoteList rows={notesRows} showClient={false} /></div>
-        <form action={createNoteAction} className="flex gap-2">
-          <input type="hidden" name="projectId" value={id} />
-          <input type="hidden" name="clientId" value={project.clientId ?? ""} />
-          <input type="hidden" name="area" value={project.area} />
-          <input type="hidden" name="type" value="note" />
-          <input type="hidden" name="open" value="1" />
-          <input name="title" required placeholder="Nieuwe notitie..." className="input flex-1" />
-          <button className="btn">Toevoegen</button>
-        </form>
-      </section>
-
-      {backlinks.length > 0 && <BacklinksPanel backlinks={backlinks} title="Genoemd in" />}
-
-      <details className="card p-4">
-        <summary className="cursor-pointer text-sm font-medium">Projectgegevens</summary>
+      <details id="gegevens" className="card scroll-mt-8 p-5">
+        <summary className="cursor-pointer text-sm font-bold text-nacht">Project bewerken</summary>
         <form action={updateProjectAction.bind(null, id)} className="mt-4 space-y-3">
           <Field label="Naam"><input name="name" defaultValue={project.name} required className="input w-full" /></Field>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
@@ -149,16 +183,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           <button className="btn-primary">Opslaan</button>
         </form>
         <form action={deleteProjectAction.bind(null, id)} className="mt-3">
-          <button className="btn-ghost text-xs text-nacht">Project verwijderen (taken blijven bestaan)</button>
+          <button className="btn-ghost text-xs text-rood">Project verwijderen (taken blijven bestaan)</button>
         </form>
       </details>
-
-      {done.length > 0 && (
-        <details>
-          <summary className="cursor-pointer text-sm text-steen">Afgeronde taken ({done.length})</summary>
-          <div className="card mt-2"><TaskList tasks={done} today={t} tomorrow={addDaysIso(t, 1)} showProject={false} /></div>
-        </details>
-      )}
     </div>
   );
 }

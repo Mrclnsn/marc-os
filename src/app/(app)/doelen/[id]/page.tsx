@@ -40,16 +40,15 @@ export default async function GoalPage({ params }: { params: Promise<{ id: strin
         <StatusChip status={e.status} className="text-xs" />
       </PageHeader>
 
-      <section className="card hoeken relative space-y-4 p-5">
-        <span aria-hidden className="accent absolute left-0 top-0 h-[3px] w-16 bg-nacht" />
+      <section className="space-y-4 rounded-md border border-diep/70 bg-parel p-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="hud-mono text-[11px] uppercase tracking-[0.14em] text-steen">Nu</p>
-            <p className="glow hud-mono text-4xl font-bold tabular-nums leading-none text-nacht">{e.valueLabel}</p>
+            <p className="text-xs uppercase tracking-[0.18em] text-steen">Nu</p>
+            <p className="mt-2 text-4xl font-bold tabular-nums leading-none text-nacht">{e.valueLabel}</p>
           </div>
           <div className="text-right">
-            <p className="hud-mono text-[11px] uppercase tracking-[0.14em] text-steen">Doel</p>
-            <p className="hud-mono text-xl font-bold tabular-nums text-nacht">{e.targetLabel}</p>
+            <p className="text-xs uppercase tracking-[0.18em] text-steen">Doel</p>
+            <p className="mt-2 text-xl font-bold tabular-nums text-nacht">{e.targetLabel}</p>
           </div>
         </div>
         <GoalProgress pct={e.pct} expectedPct={e.expectedPct} />
@@ -112,7 +111,7 @@ export default async function GoalPage({ params }: { params: Promise<{ id: strin
                     {r.nextTask && r.project.status !== "done" && <p className="mt-0.5 truncate text-xs text-grafiet">→ {r.nextTask}</p>}
                   </div>
                   <div className="w-24 shrink-0 text-right">
-                    <div className="h-1 overflow-hidden rounded-full bg-lijn"><div className="h-1 bg-nacht" style={{ width: `${projectPct(r)}%` }} /></div>
+                    <div className="h-1 overflow-hidden rounded-full bg-lijn"><div className="h-1 bg-diep" style={{ width: `${projectPct(r)}%` }} /></div>
                     <p className="mt-1 text-xs tabular-nums text-steen">{total ? `${r.doneTasks}/${total} taken` : "geen taken"}</p>
                   </div>
                 </Link>

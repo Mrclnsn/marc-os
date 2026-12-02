@@ -86,7 +86,7 @@ export function ProposalCard({ proposal, via = "app", compact = false }: { propo
 
   return (
     <div className={`relative rounded-sm border ${open ? "border-nacht" : "border-lijn"} bg-vlak ${pending ? "opacity-70" : ""}`}>
-      {open && <span aria-hidden className="accent absolute inset-y-0 left-0 w-[3px] bg-nacht" />}
+      {open && <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-diep" />}
       <div className={compact ? "px-3 py-2.5" : "px-4 py-3"}>
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <p className="min-w-0 font-bold leading-snug text-nacht">

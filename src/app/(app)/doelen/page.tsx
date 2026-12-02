@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { SectionTitle } from "@/components/brand";
+import { PageHeader, SectionTitle } from "@/components/brand";
+import { Tabs } from "@/components/ui";
 import { GoalForm, GoalTemplates } from "@/components/goal-parts";
 import { GoalCardV3, GoalLine } from "@/components/goal-view";
 import { listGoals, listHabits, listLearning } from "@/lib/data";
@@ -46,32 +47,25 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="space-y-8">
-      {/* Kopband */}
-      <section className="relative -mx-5 -mt-8 overflow-hidden px-5 py-6 text-white md:mx-0 md:mt-0 md:rounded-sm md:px-7" style={{ background: "linear-gradient(115deg, #16112b 0%, #16112b 50%, #2b2170 100%)" }}>
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-[11px] uppercase tracking-[0.18em] text-white/55">{quarter} · {month}</p>
-            <h1 className="mt-1 text-4xl font-bold leading-none tracking-tight">Doelen</h1>
-            <p className="mt-2 text-[15px] text-white/80">
-              {running.length === 0
-                ? "Nog geen lopende doelen."
-                : `${running.length} lopend: ${count("good")} op schema, ${count("warn")} achter, ${count("bad")} met risico.`}
-            </p>
-          </div>
-          <div className="flex gap-2">
-            <Link href="/leren" className="inline-flex items-center rounded-sm border border-white/30 px-3.5 py-2 text-sm font-bold text-white hover:bg-white/10">Leren</Link>
-            <a href="#nieuw" className="inline-flex items-center rounded-sm bg-white px-3.5 py-2 text-sm font-bold text-[#16112b] hover:opacity-90">+ Nieuw doel</a>
-          </div>
-        </div>
-      </section>
+      <PageHeader
+        eyebrow={`${quarter} · ${month}`}
+        title="Doelen"
+        sub={running.length === 0 ? "Nog geen lopende doelen." : `${running.length} lopend: ${count("good")} op schema, ${count("warn")} achter, ${count("bad")} met risico.`}
+      >
+        <Link href="/leren" className="btn">
+          Leren
+        </Link>
+        <a href="#nieuw" className="btn-primary">
+          Nieuw doel
+        </a>
+      </PageHeader>
 
-      <nav className="-mt-2 flex gap-5 overflow-x-auto border-b border-lijn">
-        {TABS.map((x) => (
-          <Link key={x.label} href={x.key ? `/doelen?gebied=${x.key}` : "/doelen"} className={`whitespace-nowrap ${area === x.key ? "tab-active" : "tab"}`}>
-            {x.label} <span className="text-xs font-normal text-steen">{perArea(x.key)}</span>
-          </Link>
-        ))}
-      </nav>
+      <Tabs
+        variant="line"
+        className="-mt-4"
+        active={area ? `/doelen?gebied=${area}` : "/doelen"}
+        items={TABS.map((x) => ({ href: x.key ? `/doelen?gebied=${x.key}` : "/doelen", label: `${x.label} · ${perArea(x.key)}` }))}
+      />
 
       <section className="space-y-3">
         {shown.length ? (
@@ -98,10 +92,9 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
             {shownMs.map((m) => {
               const late = !m.done && m.dueDate < t;
               return (
-                <Link key={m.id} href={`/doelen/${m.goalId}`} className={`card relative w-60 shrink-0 snap-start overflow-hidden px-4 py-3 hover:border-nacht/50 ${m.done ? "opacity-60" : ""}`}>
-                  <span aria-hidden className={`absolute inset-x-0 top-0 h-[3px] ${m.done ? "bg-ok" : late ? "bg-rood" : "bg-nacht"}`} />
-                  <p className={`text-[11px] uppercase tracking-[0.14em] ${late ? "font-bold text-rood" : m.done ? "text-ok" : "text-steen"}`}>
-                    {m.done ? "✓ klaar" : late ? `te laat · ${formatShort(m.dueDate)}` : formatShort(m.dueDate)}
+                <Link key={m.id} href={`/doelen/${m.goalId}`} className={`relative w-64 shrink-0 snap-start rounded-md border bg-vlak px-4 py-3 ${m.done ? "border-ok/70" : late ? "border-rood/80" : "border-steen/60"} hover:border-nacht`}>
+                  <p className={`text-xs uppercase tracking-[0.18em] ${late ? "text-rood" : m.done ? "text-ok" : "text-steen"}`}>
+                    {m.done ? "klaar" : late ? `te laat · ${formatShort(m.dueDate)}` : formatShort(m.dueDate)}
                   </p>
                   <p className={`mt-1 line-clamp-2 text-sm font-bold text-nacht ${m.done ? "line-through" : ""}`}>{m.title}</p>
                   <p className="mt-0.5 truncate text-xs text-steen">{m.goalTitle}</p>

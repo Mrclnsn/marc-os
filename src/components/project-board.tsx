@@ -198,7 +198,7 @@ function Card({ card, today, handle, overlay, onMove }: { card: BoardCard; today
   const total = card.openTasks + card.doneTasks;
   return (
     <div className={`card relative p-3 ${overlay ? "rotate-1 shadow-xl ring-1 ring-nacht/30" : "hover:border-nacht/40"}`}>
-      {late && <span className="absolute inset-y-0 left-0 w-[3px] bg-nacht" title="Deadline voorbij" />}
+      {late && <span className="absolute inset-y-0 left-0 w-[3px] bg-rood" title="Deadline voorbij" />}
       <div className="flex items-start gap-2">
         {handle && <DragHandle handle={handle} label={`Verslepen: ${card.name}`} />}
         <div className="min-w-0 flex-1">
@@ -213,7 +213,7 @@ function Card({ card, today, handle, overlay, onMove }: { card: BoardCard; today
       {total > 0 && (
         <div className="mt-2.5 flex items-center gap-2 text-xs text-steen">
           <div className="h-1 flex-1 overflow-hidden rounded-full bg-lijn">
-            <div className="h-1 bg-nacht" style={{ width: `${card.pct}%` }} />
+            <div className="h-1 bg-diep" style={{ width: `${card.pct}%` }} />
           </div>
           <span className="tabular-nums">{card.doneTasks}/{total}</span>
         </div>

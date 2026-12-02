@@ -72,7 +72,6 @@ function TopicCard({ x, today }: { x: LearningRow; today: string }) {
   const hours = x.hoursTarget ? Math.round((x.minutesTotal / 60 / x.hoursTarget) * 100) : null;
   return (
     <article className="card hoeken relative flex flex-col gap-3 p-4">
-      <span aria-hidden className="accent absolute left-0 top-0 h-[3px] w-10 bg-nacht" />
       <div className="min-w-0">
         <p className="hud-mono text-[11px] uppercase tracking-[0.14em] text-steen">{x.kindLabel} · {x.area === "prive" ? "privé" : "zakelijk"}{x.targetDate ? ` · af ${formatDate(x.targetDate)}` : ""}</p>
         <Link href={`/leren/${x.id}`} className="mt-0.5 block text-[17px] font-bold leading-snug text-nacht hover:underline">{x.title}</Link>

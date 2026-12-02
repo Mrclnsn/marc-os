@@ -69,7 +69,6 @@ export default async function MediaPage({ searchParams }: { searchParams: Promis
               const unit = MEDIA_KINDS[m.kind as keyof typeof MEDIA_KINDS]?.unit;
               return (
                 <div key={m.id} className="card relative overflow-hidden p-4">
-                  <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-diep" />
                   <p className="text-[11px] uppercase tracking-[0.14em] text-diep">{statusLabel(m.status, m.kind)}{m.startedAt ? ` · sinds ${formatNear(m.startedAt)}` : ""}</p>
                   <Link href={`/media/${m.id}`} className="mt-1 block text-lg font-bold leading-snug text-nacht hover:underline">{m.title}</Link>
                   <p className="truncate text-xs text-steen">{meta(m)}</p>

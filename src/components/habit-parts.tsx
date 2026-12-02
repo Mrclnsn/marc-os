@@ -123,7 +123,7 @@ export function HabitHistory({ id, history, title }: { id: string; history: { da
               await toggleHabitAction(id, d.date, !d.done);
             })
           }
-          className={`h-4 w-4 rounded-[2px] border ${d.done ? "border-nacht bg-nacht" : d.due ? "border-steen/70 bg-transparent" : "border-lijn bg-parel"}`}
+          className={`h-4 w-4 rounded-[2px] border ${d.done ? "border-diep bg-diep" : d.due ? "border-steen/70 bg-transparent" : "border-lijn bg-parel"}`}
         />
       ))}
     </div>

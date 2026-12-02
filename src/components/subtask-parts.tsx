@@ -13,7 +13,7 @@ export function SubtaskCount({ items }: { items: SubtaskItem[] }) {
   return (
     <span className="inline-flex items-center gap-1.5" title={`${done} van ${items.length} subtaken af`}>
       <span className="relative h-[3px] w-8 overflow-hidden rounded-full bg-lijn">
-        <span className="absolute inset-y-0 left-0 bg-nacht" style={{ width: `${pct}%` }} />
+        <span className="absolute inset-y-0 left-0 bg-diep" style={{ width: `${pct}%` }} />
       </span>
       <span className={done === items.length ? "text-nacht" : ""}>
         {done}/{items.length}

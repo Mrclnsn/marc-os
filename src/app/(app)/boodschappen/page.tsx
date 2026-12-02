@@ -60,7 +60,6 @@ export default async function GroceriesPage({ searchParams }: { searchParams: Pr
             const best = cheapestTotal?.shop === t.shop;
             return (
               <div key={t.shop} className={`card relative overflow-hidden px-4 pb-3 pt-4 ${best ? "border-ok" : ""}`}>
-                <span aria-hidden className={`absolute inset-x-0 top-0 h-[3px] ${best ? "bg-ok" : "bg-nacht"}`} />
                 <p className="text-[11px] uppercase tracking-[0.14em] text-steen">{t.label}{best ? " · goedkoopst" : ""}</p>
                 <p className={`mt-2 text-3xl font-bold leading-none tabular-nums ${best ? "text-ok" : "text-nacht"}`}>{formatEuro(t.cents)}</p>
                 <p className="mt-1.5 truncate text-xs text-steen">{t.missing ? `${t.missing} niet gevonden` : "alles gevonden"}</p>
@@ -68,7 +67,6 @@ export default async function GroceriesPage({ searchParams }: { searchParams: Pr
             );
           })}
           <div className="card relative overflow-hidden px-4 pb-3 pt-4">
-            <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-diep" />
             <p className="text-[11px] uppercase tracking-[0.14em] text-steen">Slim gesplitst</p>
             <p className="mt-2 text-3xl font-bold leading-none tabular-nums text-diep">{formatEuro(cmp.split)}</p>
             <p className="mt-1.5 truncate text-xs text-steen">

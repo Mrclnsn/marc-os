@@ -190,7 +190,7 @@ function Card({ card, handle, overlay, columns, onMove }: { card: WishCard; hand
   const current = card.categoryId ?? NONE;
   return (
     <div className={`card relative p-3 ${overlay ? "rotate-1 shadow-xl ring-1 ring-nacht/30" : "hover:border-nacht/40"}`}>
-      {card.belowTarget && <span className="absolute inset-y-0 left-0 w-[3px] bg-nacht" title="Onder je doelprijs" />}
+      {card.belowTarget && <span className="absolute inset-y-0 left-0 w-[3px] bg-ok" title="Onder je doelprijs" />}
       <div className="flex items-start gap-2">
         {handle && <DragHandle handle={handle} label={`Verslepen: ${card.title}`} />}
         {card.imageUrl && (
