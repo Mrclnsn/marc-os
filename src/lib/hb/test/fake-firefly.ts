@@ -102,6 +102,14 @@ export async function startMockFirefly(state: MockState): Promise<{ app: Fastify
     return { data: { type: 'accounts', id: a.id, attributes: a.attributes } };
   });
 
+  app.delete('/api/v1/accounts/:id', async (req, reply) => {
+    const id = (req.params as { id: string }).id;
+    if (!state.accounts.some((x) => x.id === id)) return reply.code(404).send({ message: 'Resource not found' });
+    state.accounts = state.accounts.filter((x) => x.id !== id);
+    state.groups = state.groups.filter((g) => !g.transactions.some((t) => t.source_id === id || t.destination_id === id));
+    return reply.code(204).send();
+  });
+
   app.get('/api/v1/categories', async (req) =>
     page(state.categories.map((name, i) => ({ type: 'categories', id: String(i + 1), attributes: { name } })), req.query as object),
   );

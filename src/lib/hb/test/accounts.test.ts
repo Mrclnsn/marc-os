@@ -63,3 +63,25 @@ describe('accounts', () => {
     expect(after.balanceCents).toBe(441234);
   });
 });
+
+describe('account removal', () => {
+  it('shows what goes along, asks for the exact name and removes the account with its bookings', async () => {
+    state.accounts.push({
+      id: '77',
+      attributes: { name: 'Oude spaar', type: 'asset', account_role: 'savingAsset', liability_type: null, iban: null, active: true, current_balance: '50.00', current_balance_date: null, currency_code: 'EUR', opening_balance: null, opening_balance_date: null },
+      balanceAt: {},
+    } as MockState['accounts'][number]);
+    state.groups.push({ id: '90', transactions: [split({ transaction_journal_id: '91', date: '2026-10-04T00:00:00+02:00', amount: '50', type: 'deposit', source_name: 'Rente', destination_name: 'Oude spaar', destination_id: '77' })] });
+    await h.ctx.db.prepare("INSERT INTO account_kind (account_id, kind) VALUES ('77', 'spaar')").run();
+
+    expect((await h.get('/api/accounts/77/remove')).json()).toEqual({ name: 'Oude spaar', transactions: 1, bankLinks: [] });
+    expect((await h.send('DELETE', '/api/accounts/77', { name: 'oude' })).statusCode).toBe(400);
+    expect(state.accounts.some((a) => a.id === '77')).toBe(true);
+    const ok = await h.send('DELETE', '/api/accounts/77', { name: 'Oude spaar' });
+    expect(ok.json()).toEqual({ ok: true, transactions: 1 });
+    expect(state.accounts.some((a) => a.id === '77')).toBe(false);
+    expect(state.groups.some((g) => g.id === '90')).toBe(false);
+    expect((await h.get('/api/accounts/77/remove')).statusCode).toBe(404);
+    expect(await h.ctx.db.prepare("SELECT 1 FROM account_kind WHERE account_id = '77'").get()).toBeUndefined();
+  });
+});

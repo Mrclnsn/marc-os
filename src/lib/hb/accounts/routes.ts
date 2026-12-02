@@ -1,4 +1,7 @@
+import { existsSync, renameSync } from 'node:fs';
+import { join } from 'node:path';
 import { ledgerStart } from '../import/coverage';
+import { invalidateLedger } from '../ledger/cache';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../context';
@@ -44,6 +47,60 @@ export async function accountRoutes(app: FastifyInstance, ctx: AppContext): Prom
     } catch (err) {
       return fail(reply, err);
     }
+  });
+
+  /** Wat er meegaat als je deze rekening verwijdert (voor de bevestiging). */
+  const removalInfo = async (id: string) => {
+    const a = await ctx.ff.getAccount(id);
+    const links = (await ctx.db.prepare('SELECT id, bank, config_file, account_ids FROM bank_connection').all() as { id: number; bank: string; config_file: string; account_ids: string }[])
+      .filter((c) => (JSON.parse(c.account_ids) as string[]).map(String).includes(id));
+    return { id, name: a.attributes.name, type: a.attributes.type, transactions: await ctx.ff.countAccountTransactions(id), links };
+  };
+
+  app.get('/api/accounts/:id/remove', async (req, reply) => {
+    const { id } = accountId.parse(req.params);
+    try {
+      const r = await removalInfo(id);
+      return { name: r.name, transactions: r.transactions, bankLinks: r.links.map((l) => l.bank) };
+    } catch (err) {
+      if ((err as { status?: number }).status === 404) return reply.code(404).send({ error: 'Onbekende rekening.' });
+      throw err;
+    }
+  });
+
+  /**
+   * Rekening verwijderen, met alle boekingen (Firefly verwijdert ze mee, ook overboekingen naar andere
+   * rekeningen). Alleen eigen rekeningen en schulden, en alleen als de naam ter bevestiging klopt.
+   * Een bankkoppeling die alleen deze rekening importeert gaat opzij; de gegevens van de app over deze
+   * rekening (soort, periode, waarderingen, dekking, tegoed, spaardoelen) verdwijnen ook.
+   */
+  app.delete('/api/accounts/:id', async (req, reply) => {
+    const { id } = accountId.parse(req.params);
+    const b = z.object({ name: z.string() }).safeParse(req.body);
+    let r: Awaited<ReturnType<typeof removalInfo>>;
+    try {
+      r = await removalInfo(id);
+    } catch (err) {
+      if ((err as { status?: number }).status === 404) return reply.code(404).send({ error: 'Onbekende rekening.' });
+      throw err;
+    }
+    if (!['asset', 'liabilities', 'liability'].includes(r.type)) return reply.code(400).send({ error: 'Alleen eigen rekeningen en schulden kun je hier verwijderen.' });
+    if (!b.success || b.data.name.trim() !== r.name.trim()) return reply.code(400).send({ error: 'Typ de naam van de rekening precies over om te bevestigen.' });
+
+    await ctx.ff.deleteAccount(id);
+    const dir = ctx.config.IMPORTER_CONFIG_DIR;
+    const day = ctx.now().toISOString().slice(0, 10);
+    for (const l of r.links) {
+      const others = (JSON.parse(l.account_ids) as string[]).map(String).filter((x) => x !== id);
+      if (others.length) continue; // de koppeling importeert ook andere rekeningen: laten staan
+      const full = join(dir, l.config_file);
+      if (full.startsWith(join(dir) + '/') && existsSync(full)) renameSync(full, `${full}.verwijderd-${day}`);
+      await ctx.db.prepare('DELETE FROM bank_connection WHERE id = ?').run(l.id);
+    }
+    for (const t of ['account_kind', 'account_period', 'valuation', 'account_coverage', 'credit_meta', 'savings_goal'])
+      await ctx.db.prepare(`DELETE FROM ${t} WHERE account_id = ?`).run(id);
+    invalidateLedger();
+    return { ok: true, transactions: r.transactions };
   });
 
   const body = z.union([

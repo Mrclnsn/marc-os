@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { Notice, PageHead } from '../components/Shell';
 import { api, del, errorText, get, post, put } from '../lib/api';
 import { shortDate, useIsPhone, useMeta } from '../lib/hooks';
@@ -276,7 +276,80 @@ export function Rekening() {
           )
         )}
       </section>
+      <RemoveAccount id={id} />
     </>
+  );
+}
+
+/** Rekening met alle boekingen verwijderen: eerst zien wat er meegaat, dan de naam overtypen. */
+function RemoveAccount({ id }: { id: string }) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const info = useQuery({
+    queryKey: ['account-remove', id],
+    queryFn: () => get<{ name: string; transactions: number; bankLinks: string[] }>(`/api/hb/accounts/${id}/remove`),
+    enabled: open,
+  });
+  const remove = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/api/hb/accounts/${id}`, { method: 'DELETE', body: { name: typed } });
+      await qc.invalidateQueries();
+      navigate('/rekeningen', { replace: true });
+    } catch (err) {
+      setError(errorText(err));
+      setBusy(false);
+    }
+  };
+  if (!open)
+    return (
+      <section className="card" style={{ marginTop: 18 }}>
+        <div>
+          <button className="btn ghost" type="button" onClick={() => setOpen(true)} style={{ color: 'var(--bad)' }}>
+            Rekening verwijderen
+          </button>
+        </div>
+      </section>
+    );
+  const d = info.data;
+  return (
+    <section className="card" style={{ marginTop: 18, gap: 12, border: '1.5px solid var(--bad)' }}>
+      <h2>Rekening verwijderen</h2>
+      {info.isLoading && <span className="label">Even tellen wat er meegaat…</span>}
+      {info.error && <span className="bad">{errorText(info.error)}</span>}
+      {d && (
+        <>
+          <span>
+            <b>{d.name}</b> en <b>{d.transactions === 1 ? '1 boeking' : `${d.transactions} boekingen`}</b> worden definitief verwijderd. Overboekingen van en naar je andere rekeningen gaan mee, dus die rekeningen veranderen ook.
+            {d.bankLinks.length > 0 && ` De bankkoppeling (${d.bankLinks.join(', ')}) stopt met importeren.`} Dit kun je niet ongedaan maken, behalve met een back-up.
+          </span>
+          <label className="label" htmlFor="remove-name">
+            Typ ter bevestiging de naam van de rekening: <b>{d.name}</b>
+          </label>
+          <input id="remove-name" className="ctl" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button
+              className="btn"
+              type="button"
+              disabled={busy || typed.trim() !== d.name.trim()}
+              onClick={() => void remove()}
+              style={{ background: 'var(--bad)', borderColor: 'var(--bad)' }}
+            >
+              {busy ? 'Verwijderen…' : 'Rekening en boekingen verwijderen'}
+            </button>
+            <button className="btn ghost" type="button" disabled={busy} onClick={() => { setOpen(false); setTyped(''); }}>
+              Annuleren
+            </button>
+          </div>
+        </>
+      )}
+      {error && <span className="bad">{error}</span>}
+    </section>
   );
 }
 
