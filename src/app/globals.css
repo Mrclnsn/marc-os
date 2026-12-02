@@ -295,3 +295,15 @@ body {
   background: var(--achtergrond);
   color: var(--grafiet);
 }
+
+/* Telefoon (2 dec): iOS zoomt in op tekstvakken met tekst kleiner dan 16px; daarna past de app niet meer.
+   Op smalle schermen daarom altijd minstens 16px in invoervelden. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+/* Terwijl het toetsenbord open is, verbergt de onderbalk zich (anders schuift hij op iOS mee omhoog) */
+html.toetsenbord .onderbalk { display: none; }

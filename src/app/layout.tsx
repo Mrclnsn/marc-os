@@ -12,6 +12,12 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  // maximumScale 1: iOS zoomt niet meer in bij tikken in een tekstvak (knijpen om te zoomen blijft werken).
+  // viewportFit cover: de onderbalk kan de safe area onderin zelf opvullen.
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  viewportFit: "cover",
   themeColor: "#16112b",
   colorScheme: "light dark",
 };
