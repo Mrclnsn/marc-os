@@ -145,7 +145,19 @@ Voorstel: beide samen in één gesprek, vóór gesprek 14. Startprompt staat hie
 
 *Toegevoegd op 2 december 2026, op verzoek van Marc.* Besluit van 1 december: het Huishoudboekje (`~/Bookkeeping/huishoudboekje` op de Mac: Firefly III met een eigen backend en app) gaat helemaal op in Marc OS. Het Huishoudboekje blijft draaien tot Marc OS alles kan. Elk deel volgt de werkwijze hierboven: eerst ontwerp in Figma, dan een kleine PR, lokaal testen, mergen, deployen.
 
-**Stand op 2 december.** In Marc OS zit alleen een leesvenster: `/geld/prive` met rekeningen, boekingen, inkomsten, uitgaven, nettovermogen en uitgaven per categorie, elke ochtend bijgewerkt door `scripts/firefly-mac.sh` (tabellen `fin_accounts` en `fin_transactions`, migratie 0027). Indelen, regels, budgetten en de aangifte gebeuren nog in het Huishoudboekje.
+**Gebouwd op 2 december (G0 tot en met G6, en het scherm voor G7).** De hele geldmodule zit in Marc OS onder `/geld/prive` (schema `hb`, API onder `/api/hb`), in het donkere ontwerp. Firefly, de importer en de planner draaien als compose-profiel `geld` op de VPS, alleen intern. Firefly gaat mee in de versleutelde nachtelijke back-up (`geld-<datum>.tar.gz.enc`, de Mac haalt hem op). Inloggen heeft een tweede stap (Instellingen, Beveiliging). Het scherm Overstap vergelijkt per onderdeel met het Huishoudboekje en houdt de afbouwstappen bij. De stappen die Marc zelf doet staan hieronder bij "Overzetten".
+
+**Overzetten (Marc zelf, in deze volgorde).**
+1. In `/opt/marc-os/.env`: `geld` toevoegen aan `COMPOSE_PROFILES`, dan `scripts/update.sh`. Dat maakt de wachtwoorden en de map `geld/`.
+2. `FIREFLY_APP_KEY` invullen met dezelfde waarde als op de Mac. Firefly-database (MariaDB-dump) en de uploads van de Mac terugzetten in de Firefly op de VPS.
+3. In Firefly (Profiel, OAuth) twee personal access tokens maken: `FIREFLY_TOKEN` (Marc OS) en `FIREFLY_IMPORTER_TOKEN`. De map `data/importer` van de Mac naar `/opt/marc-os/geld/importer`.
+4. De map `data/app` van het Huishoudboekje naar `/opt/marc-os/geld/overzetten`, dan `docker compose run --rm migrate npx tsx scripts/hb-migrate.ts /data/geld/overzetten`.
+5. Enable Banking: nieuwe applicatie met redirect `https://os.marclonsain.nl/api/hb/banks/callback` (de oude is niet aan te passen), sleutel naar `/opt/marc-os/geld/secrets/enablebanking.pem`, `ENABLE_BANKING_APP_ID` invullen, banken opnieuw koppelen.
+6. `ANTHROPIC_API_KEY` en `MONEYBIRD_TOKEN` (met `MONEYBIRD_ADMINISTRATION_ID`) in de `.env`, `scripts/update.sh` opnieuw.
+7. Tweede stap aanzetten onder Instellingen, Beveiliging. Herstelcodes in de wachtwoordmanager.
+8. Een week de Overstap bekijken, dan het Huishoudboekje en Firefly op de Mac stoppen, B2 opzeggen en `firefly-mac.sh` opruimen.
+
+**Stand vóór 2 december.** In Marc OS zat alleen een leesvenster: `/geld/prive` met rekeningen, boekingen, inkomsten, uitgaven, nettovermogen en uitgaven per categorie, elke ochtend bijgewerkt door `scripts/firefly-mac.sh` (tabellen `fin_accounts` en `fin_transactions`, migratie 0027). Indelen, regels, budgetten en de aangifte gebeuren nog in het Huishoudboekje.
 
 **Aangifte alleen voor Marc.** De aangifte inkomstenbelasting uit het Huishoudboekje komt mee, maar alleen voor Marc zelf, niet voor klanten. Ze staat los van de module Aangiftes (de aangiftecyclus voor boekhoudklanten, gesprek 5), die uit blijft. Marc's eigen aangiftes krijgen wel een jaaroverzicht met termijn en status, zoals het Huishoudboekje nu heeft (klaar om te doen, loopt nog, ingediend).
 
@@ -233,7 +245,8 @@ Kopieer de prompt naar een nieuw gesprek in het project. **Volgende: de open voo
 - [x] Tussendoor: braindump en bijlagen (1 december 2026, commit `cb34adc`, migratie 0016)
 - [x] Overdracht naar een nieuw project (1 december 2026, `OVERDRACHT.md`)
 - [ ] Open voorstellen: Hermes weer, web en lagere kosten
-- [ ] Huishoudboekje overnemen: G0 tot en met G7 (toegevoegd 2 december 2026)
+- [x] Huishoudboekje overnemen: G0 tot en met G6 gebouwd (2 december 2026)
+- [ ] Huishoudboekje overzetten en afbouwen (G7): stappen onder "Overzetten", Marc zelf
 - [ ] Gesprek 14: e-mail
 - [ ] Gesprek 15: dienstencatalogus en urennormen
 - [ ] Gesprek 16: meedenkpakket, klantvragen, acquisitie
