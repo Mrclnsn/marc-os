@@ -2556,7 +2556,7 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
   );
 
   server.registerTool(
-    "delete_document",
+    "delete_household_document",
     {
       title: "Document weghalen",
       description: "Document met bestanden weghalen.",
