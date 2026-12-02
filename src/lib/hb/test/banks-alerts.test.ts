@@ -306,3 +306,13 @@ describe('alerts', () => {
     expect(titles.some((t: string) => /Rabobank/.test(t))).toBe(false);
   });
 });
+
+describe('link start date', () => {
+  it('never starts later than 30 days ago, because the daily import adds those days anyway', async () => {
+    const { linkFrom } = await import('../bank/backfill');
+    expect(linkFrom(null, '2026-12-02')).toBe('2026-11-02');
+    expect(linkFrom('2026-12-02', '2026-12-02')).toBe('2026-11-02');
+    expect(linkFrom('2026-11-20', '2026-12-02')).toBe('2026-11-02');
+    expect(linkFrom('2026-01-01', '2026-12-02')).toBe('2026-01-01');
+  });
+});

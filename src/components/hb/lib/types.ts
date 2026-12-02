@@ -495,6 +495,7 @@ export interface AccountView {
   bank: string | null;
   method: 'psd2' | 'handmatig' | null;
   lastTransaction: string | null;
+  firstTransaction: string | null;
   includeNetWorth: boolean;
 }
 

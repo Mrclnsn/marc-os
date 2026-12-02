@@ -7,7 +7,7 @@ import { z } from 'zod';
 import type { AppContext } from '../context';
 import { isoDate } from '../ledger/cache';
 import { accountKinds } from './valuations';
-import { AccountError, accountTransactions, getAccountView, listAccounts, setOpeningBalance } from './service';
+import { AccountError, accountTransactions, getAccountView, listAccounts, repairOpeningBalance, setOpeningBalance } from './service';
 
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const accountId = z.object({ id: z.string().regex(/^\d{1,12}$/) });
@@ -176,6 +176,16 @@ export async function accountRoutes(app: FastifyInstance, ctx: AppContext): Prom
     if (!b.success) return reply.code(400).send({ error: 'Ongeldige invoer.' });
     try {
       return await setOpeningBalance(ctx, id, b.data);
+    } catch (err) {
+      return fail(reply, err);
+    }
+  });
+
+  /** Opening balance dated on or after transactions: move it before the first one. */
+  app.post('/api/accounts/:id/opening-balance/repair', async (req, reply) => {
+    const { id } = accountId.parse(req.params);
+    try {
+      return await repairOpeningBalance(ctx, id);
     } catch (err) {
       return fail(reply, err);
     }
