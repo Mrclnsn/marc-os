@@ -69,10 +69,16 @@ docker compose stop firefly importer geld-ops >/dev/null
 docker compose exec -T firefly-db sh -c 'mariadb -u root -p"$MARIADB_ROOT_PASSWORD" -e "DROP DATABASE IF EXISTS firefly; CREATE DATABASE firefly CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL ON firefly.* TO '"'"'firefly'"'"'@'"'"'%'"'"'; FLUSH PRIVILEGES;"'
 gunzip -c "$STAGE/firefly.sql.gz" | docker compose exec -T firefly-db sh -c 'mariadb -u root -p"$MARIADB_ROOT_PASSWORD" firefly'
 echo "  Database teruggezet"
+vps_count=$(docker compose exec -T firefly-db sh -c 'mariadb -N -u root -p"$MARIADB_ROOT_PASSWORD" firefly -e "SELECT COUNT(*) FROM transaction_journals WHERE deleted_at IS NULL"' | tr -d '\r')
+mac_count=$(cat "$STAGE/boekingen-mac.txt" 2>/dev/null || true)
+echo "  Boekingen: Mac ${mac_count:-?}, VPS $vps_count"
+[[ -z "$mac_count" || "$mac_count" == "$vps_count" ]] || fail "Het aantal boekingen klopt niet (Mac $mac_count, VPS $vps_count)"
 if [[ -f "$STAGE/upload.tar" ]]; then
   docker cp - "$(docker compose ps -aq firefly)":/var/www/html/storage/upload <"$STAGE/upload.tar"
   echo "  Bijlagen teruggezet"
 fi
+# De planner mag meteen opnieuw importeren (niet pas een uur na een mislukte poging)
+rm -f geld/ops/import.try geld/ops/import.err geld/ops/firefly-cron.try geld/ops/firefly-cron.err
 # Nieuwe container: Firefly haalt zijn sleutels dan uit de teruggezette database, zodat de tokens van de Mac werken
 docker compose up -d --force-recreate firefly importer geld-ops >/dev/null
 docker compose exec -T -u root firefly chown -R www-data:www-data /var/www/html/storage/upload
@@ -106,4 +112,5 @@ for _ in $(seq 1 40); do
   sleep 3
 done
 echo "  Tijdelijke bestanden opgeruimd"
+echo "  De bankimport draait nu op de achtergrond; nieuwe boekingen verschijnen binnen een paar minuten"
 say "Klaar. Open Geld privé, Overstap op https://$(val DOMAIN)/geld/prive/overstap"

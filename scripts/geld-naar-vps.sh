@@ -56,9 +56,11 @@ say "3/5 Firefly: database en bijlagen"
 docker compose exec -T db sh -c 'MYSQL_PWD="$MARIADB_PASSWORD" mariadb-dump -u "$MARIADB_USER" --single-transaction --quick --routines --triggers --hex-blob "$MARIADB_DATABASE"' |
   gzip -9 >"$tmp/firefly.sql.gz"
 gzip -t "$tmp/firefly.sql.gz"
+docker compose exec -T db sh -c 'MYSQL_PWD="$MARIADB_PASSWORD" mariadb -N -u "$MARIADB_USER" "$MARIADB_DATABASE" -e "SELECT COUNT(*) FROM transaction_journals WHERE deleted_at IS NULL"' |
+  tr -d '\r' >"$tmp/boekingen-mac.txt" || true
 docker compose exec -T app tar -C /var/www/html/storage/upload -cf - . >"$tmp/upload.tar"
-files+=("$tmp/firefly.sql.gz" "$tmp/upload.tar")
-echo "  Database $(du -h "$tmp/firefly.sql.gz" | cut -f1), bijlagen $(du -h "$tmp/upload.tar" | cut -f1)"
+files+=("$tmp/firefly.sql.gz" "$tmp/upload.tar" "$tmp/boekingen-mac.txt")
+echo "  $(cat "$tmp/boekingen-mac.txt") boekingen, database $(du -h "$tmp/firefly.sql.gz" | cut -f1), bijlagen $(du -h "$tmp/upload.tar" | cut -f1)"
 
 say "4/5 Huishoudboekje: gegevens, documenten en importinstellingen"
 docker compose exec -T backend node dist/cli.js snapshot >/dev/null 2>&1 ||
