@@ -147,15 +147,10 @@ Voorstel: beide samen in één gesprek, vóór gesprek 14. Startprompt staat hie
 
 **Gebouwd op 2 december (G0 tot en met G6, en het scherm voor G7).** De hele geldmodule zit in Marc OS onder `/geld/prive` (schema `hb`, API onder `/api/hb`), in het donkere ontwerp. Firefly, de importer en de planner draaien als compose-profiel `geld` op de VPS, alleen intern. Firefly gaat mee in de versleutelde nachtelijke back-up (`geld-<datum>.tar.gz.enc`, de Mac haalt hem op). Inloggen heeft een tweede stap (Instellingen, Beveiliging). Het scherm Overstap vergelijkt per onderdeel met het Huishoudboekje en houdt de afbouwstappen bij. De stappen die Marc zelf doet staan hieronder bij "Overzetten".
 
-**Overzetten (Marc zelf, in deze volgorde).**
-1. In `/opt/marc-os/.env`: `geld` toevoegen aan `COMPOSE_PROFILES`, dan `scripts/update.sh`. Dat maakt de wachtwoorden en de map `geld/`.
-2. `FIREFLY_APP_KEY` invullen met dezelfde waarde als op de Mac. Firefly-database (MariaDB-dump) en de uploads van de Mac terugzetten in de Firefly op de VPS.
-3. In Firefly (Profiel, OAuth) twee personal access tokens maken: `FIREFLY_TOKEN` (Marc OS) en `FIREFLY_IMPORTER_TOKEN`. De map `data/importer` van de Mac naar `/opt/marc-os/geld/importer`.
-4. De map `data/app` van het Huishoudboekje naar `/opt/marc-os/geld/overzetten`, dan `docker compose run --rm migrate npx tsx scripts/hb-migrate.ts /data/geld/overzetten`.
-5. Enable Banking: nieuwe applicatie met redirect `https://os.marclonsain.nl/api/hb/banks/callback` (de oude is niet aan te passen), sleutel naar `/opt/marc-os/geld/secrets/enablebanking.pem`, `ENABLE_BANKING_APP_ID` invullen, banken opnieuw koppelen.
-6. `ANTHROPIC_API_KEY` en `MONEYBIRD_TOKEN` (met `MONEYBIRD_ADMINISTRATION_ID`) in de `.env`, `scripts/update.sh` opnieuw.
-7. Tweede stap aanzetten onder Instellingen, Beveiliging. Herstelcodes in de wachtwoordmanager.
-8. Een week de Overstap bekijken, dan het Huishoudboekje en Firefly op de Mac stoppen, B2 opzeggen en `firefly-mac.sh` opruimen.
+**Overzetten (Marc zelf).** Eén commando op de Mac, in de map marc-os: `git pull && bash scripts/geld-naar-vps.sh`. Dat zet Firefly (database en bijlagen, met dezelfde `APP_KEY` en tokens als op de Mac), de sleutels (Enable Banking, Moneybird, Claude), de importinstellingen en de gegevens van het Huishoudboekje over, zet het profiel `geld` aan en werkt Marc OS bij (`scripts/geld-ontvangen.sh` op de VPS). Het Huishoudboekje op de Mac blijft draaien. Een tweede keer met `--opnieuw` vervangt alles in Geld privé. Daarna nog:
+1. Tweede stap aanzetten onder Instellingen, Beveiliging. Herstelcodes in de wachtwoordmanager.
+2. Enable Banking: de bestaande koppelingen lopen door tot hun toestemming verloopt. Voor een nieuwe koppeling een nieuwe applicatie met redirect `https://os.marclonsain.nl/api/hb/banks/callback` (de oude is niet aan te passen), sleutel naar `/opt/marc-os/geld/secrets/enablebanking.pem` en `ENABLE_BANKING_APP_ID` in `.env`.
+3. Een week de Overstap bekijken, dan het Huishoudboekje en Firefly op de Mac stoppen, B2 opzeggen en `firefly-mac.sh` opruimen.
 
 **Stand vóór 2 december.** In Marc OS zat alleen een leesvenster: `/geld/prive` met rekeningen, boekingen, inkomsten, uitgaven, nettovermogen en uitgaven per categorie, elke ochtend bijgewerkt door `scripts/firefly-mac.sh` (tabellen `fin_accounts` en `fin_transactions`, migratie 0027). Indelen, regels, budgetten en de aangifte gebeuren nog in het Huishoudboekje.
 
