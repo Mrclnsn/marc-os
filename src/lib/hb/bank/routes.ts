@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, renameSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { type BackfillStatus, startBackfill } from './backfill';
+import { type BackfillStatus, linkFrom, startBackfill } from './backfill';
 import { addDays } from '../import/coverage';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
@@ -219,7 +219,7 @@ function lastLines(text: string): string[] {
 /** Writes the importer configuration (with the chosen new accounts), then fetches the history and imports. */
 async function finishLink(ctx: AppContext, eb: EnableBanking, p: { connectionId: number | null; aspsp: { name: string; country: string }; vanaf: string | null; session: EbSession; add: Set<string> }) {
   const today = ctx.now().toISOString().slice(0, 10);
-  const from = p.vanaf ?? addDays(today, -30);
+  const from = linkFrom(p.vanaf, today);
   const r = await applySession(ctx, p.connectionId, p.aspsp, p.session, { add: p.add, openingDate: addDays(from, -1) });
   if (p.vanaf || r.linked.some((l) => l.created)) await startBackfill(ctx, eb, { file: r.file, bank: p.aspsp.name, vanaf: p.vanaf, linked: r.linked });
   else requestImport(ctx);

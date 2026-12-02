@@ -112,7 +112,10 @@ export function Rekeningen() {
                     </td>
                     <td>{bankLine(a)}</td>
                     <td>{a.lastTransaction ? shortDate(a.lastTransaction, true) : '—'}</td>
-                    <td className="num">{a.openingDate ? `${formatCents(a.openingCents ?? 0)} op ${shortDate(a.openingDate)}` : <span className="warn">Niet ingesteld</span>}</td>
+                    <td className="num">
+                      {a.openingDate ? `${formatCents(a.openingCents ?? 0)} op ${shortDate(a.openingDate)}` : <span className="warn">Niet ingesteld</span>}
+                      {a.openingDate && a.firstTransaction && a.firstTransaction <= a.openingDate && <span className="warn"> · na eerste transactie</span>}
+                    </td>
                     <td className={`amt ${a.balanceCents < 0 ? 'bad' : ''}`} style={{ fontWeight: 700 }}>
                       {formatCents(a.kind === 'liability' ? -Math.abs(a.balanceCents) : a.balanceCents)}
                     </td>
@@ -443,6 +446,21 @@ function OpeningBalance({ a, ledgerStart, today }: { a: AccountView; ledgerStart
     }
   };
 
+  const misplaced = Boolean(a.openingDate && a.firstTransaction && a.firstTransaction <= a.openingDate);
+  const repair = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api<{ previousCents: number | null; openingCents: number; openingDate: string; count: number }>(`/api/hb/accounts/${a.id}/opening-balance/repair`, { method: 'POST' });
+      setDone(`Beginsaldo staat nu op ${longDate(r.openingDate)}: ${formatCents(r.openingCents)} (was ${formatCents(r.previousCents ?? 0)}). ${r.count} transacties tellen niet meer dubbel.`);
+      await Promise.all(['accounts', 'account-tx', 'overview', 'meta'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <section className="card" aria-label="Beginsaldo">
       <div className="card-head" style={{ flexWrap: 'wrap', gap: 12 }}>
@@ -457,6 +475,18 @@ function OpeningBalance({ a, ledgerStart, today }: { a: AccountView; ledgerStart
         )}
       </div>
       {done && <Notice>{done}</Notice>}
+      {misplaced && (
+        <Notice kind="warn">
+          <span>
+            Het beginsaldo staat op {longDate(a.openingDate!)}, maar er staan al transacties vanaf {longDate(a.firstTransaction!)}. Die tellen nu dubbel: ze zitten al in het
+            saldo dat de bank gaf. Verplaats het beginsaldo naar de dag vóór de eerste transactie; het saldo van vandaag blijft zoals de bank het gaf.
+          </span>{' '}
+          <button className="btn sm" type="button" disabled={busy} onClick={repair}>
+            {busy ? 'Bezig…' : 'Beginsaldo verplaatsen'}
+          </button>
+        </Notice>
+      )}
+      {!open && error && <Notice kind="bad">{error}</Notice>}
       {open && (
         <form onSubmit={save} className="stack" style={{ gap: 14 }}>
           <div className="seg" role="group" aria-label="Hoe wil je het beginsaldo bepalen?">

@@ -107,3 +107,45 @@ describe('account deactivation', () => {
     expect(existsSync(join(dir, 'knab.json'))).toBe(true);
   });
 });
+
+describe('opening balance after transactions', () => {
+  it('finds it and moves it before the first transaction, keeping the balance of today', async () => {
+    // Linked with a recent "vanaf": opening balance 8.07 (the bank's balance) on 6 October, but the
+    // daily import added 4 and 5 October as well.
+    state.accounts.push({
+      id: '88',
+      attributes: { name: 'ING nieuw', type: 'asset', account_role: 'defaultAsset', liability_type: null, iban: 'NL08INGB0000000088', active: true, current_balance: '1008.07', current_balance_date: null, currency_code: 'EUR', opening_balance: '8.07', opening_balance_date: '2026-10-06T00:00:00+02:00' },
+      balanceAt: {},
+    } as MockState['accounts'][number]);
+    state.groups.push(
+      { id: '95', transactions: [split({ transaction_journal_id: '95', date: '2026-10-06T00:00:00+02:00', amount: '8.07', type: 'opening balance', source_name: 'Initial balance', source_id: '800', source_type: 'Initial balance account', destination_name: 'ING nieuw', destination_id: '88', destination_type: 'Asset account' })] },
+      { id: '96', transactions: [split({ transaction_journal_id: '96', date: '2026-10-04T00:00:00+02:00', amount: '1500', type: 'deposit', source_name: 'Werkgever', destination_name: 'ING nieuw', destination_id: '88' })] },
+      { id: '97', transactions: [split({ transaction_journal_id: '97', date: '2026-10-06T00:00:00+02:00', amount: '500', source_name: 'ING nieuw', source_id: '88', destination_name: 'Huur' })] },
+      { id: '98', transactions: [split({ transaction_journal_id: '98', date: '2026-10-07T00:00:00+02:00', amount: '20', source_name: 'ING nieuw', source_id: '88', destination_name: 'Bakker' })] },
+    );
+    const { invalidateLedger } = await import('../ledger/cache');
+    invalidateLedger();
+
+    const listed = (await h.get('/api/accounts')).json().accounts.find((a: { id: string }) => a.id === '88');
+    expect(listed).toMatchObject({ openingDate: '2026-10-06', firstTransaction: '2026-10-04' });
+
+    const r = await h.send('POST', '/api/accounts/88/opening-balance/repair');
+    expect(r.json()).toMatchObject({ previousCents: 807, previousDate: '2026-10-06', openingDate: '2026-10-03', count: 2 });
+    // 8.07 at the end of 6 October already holds +1500 and −500: the opening balance on 3 October is 8.07 − 1000.
+    expect(r.json().openingCents).toBe(807 - 100000);
+    expect(state.puts.at(-1)).toEqual({ path: '/accounts/88', body: { name: 'ING nieuw', opening_balance: '-991.93', opening_balance_date: '2026-10-03' } });
+
+    // Already in place: nothing to move.
+    expect((await h.send('POST', '/api/accounts/9/opening-balance/repair')).statusCode).toBe(400);
+  });
+
+  it('computes the fix from the ledger alone', async () => {
+    const { openingFix } = await import('../accounts/service');
+    const tx = (date: string, cents: number, extra: Record<string, unknown> = {}) => ({ date, cents, type: cents < 0 ? 'withdrawal' : 'deposit', accountId: '1', toAccountId: null, ...extra }) as never;
+    expect(openingFix([tx('2026-11-02', -1000), tx('2026-12-01', 500), tx('2026-12-02', -200)], { id: '1', openingCents: -229779, openingDate: '2026-12-01' })).toEqual({ date: '2026-11-01', cents: -229779 + 500, movedCents: -500, count: 2 });
+    // A transfer into the account counts as money in.
+    expect(openingFix([tx('2026-11-14', 25000, { type: 'transfer', accountId: '2', toAccountId: '1' })], { id: '1', openingCents: 807, openingDate: '2026-12-01' })).toMatchObject({ cents: 807 - 25000 });
+    expect(openingFix([tx('2026-12-02', -200)], { id: '1', openingCents: 0, openingDate: '2026-12-01' })).toBeNull();
+    expect(openingFix([tx('2026-12-02', -200)], { id: '1', openingCents: null, openingDate: null })).toBeNull();
+  });
+});

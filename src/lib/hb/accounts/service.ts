@@ -32,6 +32,8 @@ export interface AccountView {
   bank: string | null;
   method: 'psd2' | 'handmatig' | null;
   lastTransaction: string | null;
+  /** Earliest transaction (no opening balance); an opening balance must lie before it. */
+  firstTransaction: string | null;
   includeNetWorth: boolean;
 }
 
@@ -51,9 +53,13 @@ export async function listAccounts(ctx: AppContext): Promise<AccountView[]> {
   const bankOf = new Map<string, { bank: string; method: 'psd2' | 'handmatig' }>();
   for (const c of conns) for (const id of JSON.parse(c.account_ids) as string[]) bankOf.set(id, { bank: c.bank, method: c.method });
   const last = new Map<string, string>();
+  const first = new Map<string, string>();
   for (const t of ledger) {
     if (t.type === 'opening balance') continue;
-    for (const id of [t.accountId, t.toAccountId]) if (id && (!last.has(id) || t.date > last.get(id)!)) last.set(id, t.date);
+    for (const id of [t.accountId, t.toAccountId]) {
+      if (id && (!last.has(id) || t.date > last.get(id)!)) last.set(id, t.date);
+      if (id && (!first.has(id) || t.date < first.get(id)!)) first.set(id, t.date);
+    }
   }
   return [...assets, ...liabilities].map((a) => {
     const x = a.attributes;
@@ -71,6 +77,7 @@ export async function listAccounts(ctx: AppContext): Promise<AccountView[]> {
       bank: bankOf.get(a.id)?.bank ?? null,
       method: bankOf.get(a.id)?.method ?? null,
       lastTransaction: last.get(a.id) ?? null,
+      firstTransaction: first.get(a.id) ?? null,
       includeNetWorth: x.include_net_worth !== false,
     };
   });
@@ -148,6 +155,33 @@ export async function setOpeningBalance(
   });
   invalidateLedger();
   return { previousCents: acc.openingCents, openingCents: amountCents, openingDate: input.date, basis };
+}
+
+/**
+ * An opening balance dated on or after transactions of the account. It happens when a bank is linked
+ * with a recent "vanaf": the opening balance is the bank's balance at the end of that day, and the
+ * daily import then adds the 30 days before it. Those transactions are already in the bank's balance,
+ * so they count twice. The fix: move the opening balance to the day before the first transaction and
+ * take off what happened up to its old date. The balance of today stays as the bank said.
+ */
+export function openingFix(ledger: FlatTx[], acc: { id: string; openingCents: number | null; openingDate: string | null }): { date: string; cents: number; movedCents: number; count: number } | null {
+  if (!acc.openingDate) return null;
+  const before = ledger.filter((t) => t.type !== 'opening balance' && (t.accountId === acc.id || t.toAccountId === acc.id) && t.date <= acc.openingDate!);
+  if (!before.length) return null;
+  const movedCents = before.reduce((a, t) => a + deltaFor(t, acc.id), 0);
+  const firstDate = before.reduce((m, t) => (t.date < m ? t.date : m), before[0]!.date);
+  return { date: addDays(firstDate, -1), cents: (acc.openingCents ?? 0) - movedCents, movedCents, count: before.length };
+}
+
+/** Puts an opening balance that lies on or after transactions before the first one (see openingFix). */
+export async function repairOpeningBalance(ctx: AppContext, id: string) {
+  const acc = await getAccountView(ctx, id);
+  if (acc.kind !== 'asset') throw new AccountError('Het beginsaldo van een schuld stel je in Firefly in.');
+  const fix = openingFix(await getWholeLedger(ctx), acc);
+  if (!fix) throw new AccountError('Het beginsaldo staat al vóór de eerste transactie.');
+  await ctx.ff.updateAccount(id, { name: acc.name, opening_balance: (fix.cents / 100).toFixed(2), opening_balance_date: fix.date });
+  invalidateLedger();
+  return { previousCents: acc.openingCents, previousDate: acc.openingDate, openingCents: fix.cents, openingDate: fix.date, count: fix.count };
 }
 
 export const dayBefore = (iso: string) => addDays(iso, -1);

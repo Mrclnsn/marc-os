@@ -70,6 +70,15 @@ async function balanceOf(eb: EnableBanking, uid: string): Promise<number | null>
   }
 }
 
+/**
+ * First day fetched at a link: "vanaf", but never later than 30 days ago. The daily import adds the
+ * last 30 days anyway, so an opening balance after that would count those transactions twice.
+ */
+export function linkFrom(vanaf: string | null, today: string): string {
+  const recent = addDays(today, -30);
+  return vanaf && vanaf < recent ? vanaf : recent;
+}
+
 export async function startBackfill(ctx: AppContext, eb: EnableBanking, p: { file: string; bank: string; vanaf: string | null; linked: LinkedAccount[] }): Promise<void> {
   const status: BackfillStatus = { status: 'bezig', bank: p.bank, vanaf: p.vanaf, at: ctx.now().toISOString(), accounts: [], message: null };
   const save = async () => await setSetting(ctx.db, KEY + p.file, JSON.stringify(status));
@@ -79,8 +88,8 @@ export async function startBackfill(ctx: AppContext, eb: EnableBanking, p: { fil
     const until = addDays(today, -31);
     const own = (await ownAccounts(ctx)).map((a) => ({ id: a.id, name: a.name, iban: a.iban }));
     for (const l of p.linked) {
-      const from = p.vanaf ?? addDays(today, -30);
       if (!p.vanaf && !l.created) continue;
+      const from = linkFrom(p.vanaf, today);
       const row = { name: l.name, added: 0, skipped: 0, created: l.created, warning: null as string | null };
       status.accounts.push(row);
       try {
