@@ -106,6 +106,28 @@ export function Nav({ inbox, pending = 0, footer, modules }: { inbox: number; pe
       localStorage.setItem(STORE, JSON.stringify(next));
     } catch {}
   };
+  // iOS: met het toetsenbord open schuift een vaste onderbalk mee omhoog en blijft soms hangen.
+  // Verberg hem zolang er een tekstvak actief is, en zet de pagina daarna recht.
+  useEffect(() => {
+    const isField = (el: EventTarget | null) => el instanceof HTMLElement && (el.matches("input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select") || el.isContentEditable);
+    const onIn = (e: FocusEvent) => {
+      if (isField(e.target) && window.matchMedia("(max-width: 767px)").matches) document.documentElement.classList.add("toetsenbord");
+    };
+    const onOut = () => {
+      setTimeout(() => {
+        if (isField(document.activeElement)) return;
+        document.documentElement.classList.remove("toetsenbord");
+        window.scrollTo(window.scrollX, window.scrollY);
+      }, 50);
+    };
+    document.addEventListener("focusin", onIn);
+    document.addEventListener("focusout", onOut);
+    return () => {
+      document.removeEventListener("focusin", onIn);
+      document.removeEventListener("focusout", onOut);
+      document.documentElement.classList.remove("toetsenbord");
+    };
+  }, []);
   const moreOn = sheet || (!!match && !BOTTOM.some((b) => b.href === match));
 
   return (
@@ -203,7 +225,7 @@ export function Nav({ inbox, pending = 0, footer, modules }: { inbox: number; pe
         </div>
       )}
 
-      <nav className="fixed inset-x-0 bottom-0 z-[26] grid grid-cols-5 bg-zijbalk pb-[env(safe-area-inset-bottom)] text-white md:hidden">
+      <nav className="onderbalk fixed inset-x-0 bottom-0 z-[26] grid grid-cols-5 bg-zijbalk pb-[env(safe-area-inset-bottom)] text-white md:hidden">
         {BOTTOM.map((i) => {
           const on = !sheet && active(i.href);
           return (
