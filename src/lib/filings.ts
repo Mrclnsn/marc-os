@@ -55,6 +55,7 @@ export const filingPatch = z.object({
   docsReceivedAt: isoDate.nullable().optional(),
   filedAt: isoDate.nullable().optional(),
   doneAt: isoDate.nullable().optional(),
+  filedElsewhere: z.boolean().optional(), // buiten Marc OS om ingediend
   amountCents: z.number().int().nullable().optional(),
   reference: optText,
   notes: optText,
@@ -371,7 +372,8 @@ export async function getFiling(id: string): Promise<FilingRow | null> {
  * - terug naar open: datums ingediend/afgerond leeg, taak weer open;
  * - stukken binnen terwijl hij op "wacht op stukken" staat: terug naar te doen;
  * - stukken opgevraagd terwijl hij op "te doen" staat: wacht op stukken;
- * - deadline zelf aangepast: blijft staan bij herberekenen.
+ * - deadline zelf aangepast: blijft staan bij herberekenen;
+ * - elders ingediend (buiten Marc OS om): direct afgerond; terug naar open haalt de markering weg.
  */
 export async function updateFiling(id: string, patch: FilingPatch) {
   const current = await getFiling(id);
@@ -383,8 +385,10 @@ export async function updateFiling(id: string, patch: FilingPatch) {
   if (data.deadline && data.deadline !== current.deadline) set.deadlineManual = true;
   if (data.docsRequestedAt && !data.status && current.status === "todo") set.status = "waiting_docs";
   if (data.docsReceivedAt && !data.status && current.status === "waiting_docs") set.status = "todo";
+  if (data.filedElsewhere && !data.status) set.status = "done";
 
   const status = set.status ?? current.status;
+  if (isOpen(status)) set.filedElsewhere = false;
   if (status === "filed" || status === "done") {
     if (set.filedAt === undefined && !current.filedAt) set.filedAt = t;
     if (status === "done" && set.doneAt === undefined && !current.doneAt) set.doneAt = t;
@@ -544,6 +548,7 @@ export function slimFiling(f: FilingRow) {
     periodEnd: f.periodEnd,
     deadline: f.deadline,
     status: f.status,
+    filedElsewhere: f.filedElsewhere,
     state: f.state,
     docsDueDate: f.docsDueDate,
     docsRequestedAt: f.docsRequestedAt,

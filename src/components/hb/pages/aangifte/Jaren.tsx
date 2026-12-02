@@ -1,5 +1,8 @@
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { Notice, PageHead } from '../../components/Shell';
+import { errorText, put } from '../../lib/api';
 import type { YearOverview } from '../../lib/types';
 import { useYears } from './common';
 
@@ -41,6 +44,22 @@ export function Jaren() {
 }
 
 function YearCard({ y, today }: { y: YearOverview; today: string }) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  /** Snel markeren zonder het rapport: ook voor een aangifte die buiten Marc OS om is gedaan. */
+  const setStatus = async (status: 'open' | 'ingediend') => {
+    setBusy(true);
+    setError(null);
+    try {
+      await put(`/api/hb/ib/${y.year}/status`, { status });
+      await Promise.all([qc.invalidateQueries({ queryKey: ['ib-years'] }), qc.invalidateQueries({ queryKey: ['ib-inputs', y.year] })]);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
   const to = y.state === 'ingediend' ? `/aangifte/${y.year}/rapport` : `/aangifte/${y.year}/voorinvullen`;
   const late = y.state === 'klaar' && today > y.deadline;
   let pill: React.ReactNode;
@@ -56,15 +75,32 @@ function YearCard({ y, today }: { y: YearOverview; today: string }) {
     line = `Aangifte kan vanaf ${date(y.opensOn)}; voorbereiden kan al.`;
   }
   return (
-    <Link to={to} className="card outlined year-card" aria-label={`Aangifte ${y.year}`}>
-      <div className="card-head">
-        <h2>{y.year}</h2>
-        {pill}
-      </div>
-      <span>{line}</span>
-      <span className="label">
-        {y.started ? `${y.documents} ${y.documents === 1 ? 'document' : 'documenten'}${y.lastReportId ? ' · rapport gemaakt' : ''}` : 'Nog niet begonnen'}
-      </span>
-    </Link>
+    <div className="card outlined year-card">
+      <Link to={to} aria-label={`Aangifte ${y.year}`} style={{ color: 'inherit', textDecoration: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="card-head">
+          <h2>{y.year}</h2>
+          {pill}
+        </div>
+        <span>{line}</span>
+        <span className="label">
+          {y.started ? `${y.documents} ${y.documents === 1 ? 'document' : 'documenten'}${y.lastReportId ? ' · rapport gemaakt' : ''}` : 'Nog niet begonnen'}
+        </span>
+      </Link>
+      {y.state === 'klaar' && (
+        <div className="row-actions">
+          <button className="btn sm ghost" type="button" disabled={busy} onClick={() => setStatus('ingediend')} title="Al gedaan buiten Marc OS om; telt niet meer als te doen">
+            Elders ingediend
+          </button>
+        </div>
+      )}
+      {y.state === 'ingediend' && (
+        <div className="row-actions">
+          <button className="btn sm ghost" type="button" disabled={busy} onClick={() => setStatus('open')}>
+            Weer op open zetten
+          </button>
+        </div>
+      )}
+      {error && <Notice kind="bad">{error}</Notice>}
+    </div>
   );
 }

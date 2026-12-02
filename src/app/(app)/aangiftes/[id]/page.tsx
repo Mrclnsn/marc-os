@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader, SectionTitle } from "@/components/brand";
-import { FILING_NEXT, FilingStatusChip, amountText } from "@/components/filing-parts";
+import { FILING_NEXT, FilingElsewhereButton, FilingStatusChip, amountText, filingStatusText } from "@/components/filing-parts";
 import { Field } from "@/components/forms";
 import { filingReminder, getFiling, getTask } from "@/lib/data";
 import { daysBetween, formatDate, today } from "@/lib/dates";
@@ -11,6 +11,7 @@ import {
   deleteFilingAction,
   filingDocsReceivedAction,
   filingDocsRequestedAction,
+  filingElsewhereAction,
   setFilingStatusAction,
   updateFilingAction,
 } from "../../../actions";
@@ -67,10 +68,17 @@ export default async function FilingPage({ params }: { params: Promise<{ id: str
           {!f.docsReceivedAt && open && (
             <form action={filingDocsReceivedAction.bind(null, f.id)}><button className="btn">Stukken binnen</button></form>
           )}
-          {next && (
+          {next && !f.filedElsewhere && (
             <form action={setFilingStatusAction.bind(null, f.id, next.to)}><button className="btn-primary">{next.label}</button></form>
           )}
+          {open && <FilingElsewhereButton id={f.id} className="btn" />}
+          {f.filedElsewhere && (
+            <form action={filingElsewhereAction.bind(null, f.id, false)}><button className="btn">Toch niet elders ingediend</button></form>
+          )}
         </div>
+        {f.filedElsewhere && (
+          <p className="text-sm text-steen">Buiten Marc OS om ingediend. Telt niet meer mee in de open aangiftes, Mijn dag en meldingen. De knop hierboven zet hem weer op te doen.</p>
+        )}
       </section>
 
       <div className="grid gap-10 md:grid-cols-2">
@@ -78,7 +86,7 @@ export default async function FilingPage({ params }: { params: Promise<{ id: str
           <SectionTitle>Verloop</SectionTitle>
           <div className="divide-y divide-lijn">
             <Line label="Periode" value={`${formatDate(f.periodStart)} t/m ${formatDate(f.periodEnd)}`} />
-            <Line label="Status" value={FILING_STATUS[f.status]} />
+            <Line label="Status" value={filingStatusText(f)} />
             <Line label="Stukken uiterlijk" value={formatDate(f.docsDueDate)} />
             <Line label="Stukken opgevraagd" value={formatDate(f.docsRequestedAt)} />
             <Line label="Stukken binnen" value={formatDate(f.docsReceivedAt)} />
@@ -113,7 +121,7 @@ export default async function FilingPage({ params }: { params: Promise<{ id: str
             <SectionTitle>Uitkomst</SectionTitle>
             <p className="text-sm text-grafiet">
               {amountText(f.amountCents) ? `${amountText(f.amountCents)}.` : "Nog geen uitkomst ingevuld."}{" "}
-              {f.status === "filed" ? "Zet op afgerond zodra er betaald of ontvangen is." : ""}
+              {f.status === "filed" ? "Zet op afgerond zodra er betaald of ontvangen is." : f.filedElsewhere ? "Ingediend buiten Marc OS om." : ""}
             </p>
           </section>
         )}

@@ -1,0 +1,1 @@
+ALTER TABLE "filings" ADD COLUMN "filed_elsewhere" boolean DEFAULT false NOT NULL;
