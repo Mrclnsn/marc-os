@@ -46,7 +46,7 @@ export function TrendBars({ title, points, goal, format, goalLabel }: { title: s
               {v != null && h > 0 && (
                 <path
                   d={`M${x},${H - PAD_B} V${top + Math.min(3, h)} Q${x},${top} ${x + Math.min(3, h)},${top} H${x + bw - Math.min(3, h)} Q${x + bw},${top} ${x + bw},${top + Math.min(3, h)} V${H - PAD_B} Z`}
-                  className={`fill-nacht ${p.current ? "opacity-40" : ""}`}
+                  className={p.current ? "fill-diep" : "fill-steen/40"}
                   pointerEvents="none"
                 />
               )}
@@ -86,10 +86,10 @@ export function TrendLine({ title, points, goal, format }: { title: string; poin
               <text x={0} y={y(goal) - 3} className="fill-steen text-[9px]">doel {format(goal)}</text>
             </g>
           ) : null}
-          <polyline points={known.map((p) => `${x(p.i)},${y(p.value)}`).join(" ")} fill="none" className="stroke-nacht" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          <polyline points={known.map((p) => `${x(p.i)},${y(p.value)}`).join(" ")} fill="none" className="stroke-diep" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           {known.map((p) => (
             <g key={p.label}>
-              <circle cx={x(p.i)} cy={y(p.value)} r={4} className="fill-nacht stroke-vlak" strokeWidth={2} />
+              <circle cx={x(p.i)} cy={y(p.value)} r={4} className="fill-diep stroke-vlak" strokeWidth={2} />
               <circle cx={x(p.i)} cy={y(p.value)} r={12} fill="transparent">
                 <title>{`${p.label}: ${format(p.value)}`}</title>
               </circle>
