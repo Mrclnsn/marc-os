@@ -7,20 +7,8 @@ import type { GoalRow } from "@/lib/goals";
 /** Status als label (design v3): goed klein in groen, achter omlijnd, risico in rood met teken. Vorm draagt de betekenis ook zonder kleur. */
 export function StatusChip({ status, className = "" }: { status: GoalStatus; className?: string }) {
   const tone = STATUS_TONE[status];
-  const cls =
-    tone === "good"
-      ? "bg-ok-zacht text-ok"
-      : tone === "warn"
-        ? "border border-nacht text-nacht"
-        : tone === "bad"
-          ? "border border-rood bg-rood-zacht font-bold text-rood"
-          : "bg-parel text-steen";
-  return (
-    <span className={`hud-mono inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-sm px-1.5 py-0.5 text-[11px] uppercase tracking-[0.08em] ${cls} ${className}`}>
-      {tone === "bad" ? "! " : ""}
-      {GOAL_STATUS[status]}
-    </span>
-  );
+  const cls = tone === "good" ? "border-ok text-ok" : tone === "warn" ? "border-diep text-diep" : tone === "bad" ? "border-rood text-rood" : "border-lijn text-steen";
+  return <span className={`badge shrink-0 ${cls} ${className}`}>{GOAL_STATUS[status]}</span>;
 }
 
 /** Balk: vulling = voortgang, streepje = waar je nu zou moeten staan. */

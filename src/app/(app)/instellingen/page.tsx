@@ -1,8 +1,7 @@
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { PageHeader, SectionTitle } from "@/components/brand";
 import { KpiSwitch, ModuleSwitch } from "@/components/settings-parts";
-import { CockpitStyleSwitch } from "@/components/cockpit-client";
 import { listCalendarFeeds } from "@/lib/calendar";
 import { AddFeedForm, FeedItem } from "@/components/calendar-parts";
 import { searchStatus } from "@/lib/data";
@@ -16,7 +15,7 @@ import { whatsappStatus } from "@/lib/whatsapp";
 import { writeTools } from "@/lib/mcp";
 import { getHealthToken, listHealthImports } from "@/lib/health";
 import { PUSH_KIND_KEYS, PUSH_KINDS, getPushPrefs, lastBackupPull, listBackups, listDevices, vapidPublicKey } from "@/lib/push";
-import { COCKPIT_COOKIE, KPI_KEYS, KPIS, MODULE_KEYS, MODULES, getHiddenKpis, getModules, parseCockpitStyle } from "@/lib/settings";
+import { KPI_KEYS, KPIS, MODULE_KEYS, MODULES, getHiddenKpis, getModules } from "@/lib/settings";
 
 export default async function SettingsPage() {
   const [modules, hidden, brain, devices, pushPrefs, publicKey, pull, feeds, healthToken, healthImports] = await Promise.all([
@@ -37,24 +36,11 @@ export default async function SettingsPage() {
   const host = process.env.DOMAIN ?? (await headers()).get("host") ?? "os.marclonsain.nl";
   const mcpUrl = process.env.MCP_TOKEN ? `https://${host}/api/mcp/${process.env.MCP_TOKEN}` : null;
   const fmt = (iso: string) => new Intl.DateTimeFormat("nl-NL", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Amsterdam" }).format(new Date(iso));
-  const store = await cookies();
-  const cockpitStyle = parseCockpitStyle(store.get(COCKPIT_COOKIE)?.value);
   const onCount = MODULE_KEYS.filter((k) => modules[k]).length;
 
   return (
     <div className="space-y-12">
       <PageHeader eyebrow="Marc OS" title="Instellingen" />
-
-      <section className="space-y-3">
-        <SectionTitle>Weergave</SectionTitle>
-        <div className="card flex flex-wrap items-center justify-between gap-4 p-4">
-          <div>
-            <p className="font-bold text-nacht">Cockpitstijl op Vandaag</p>
-            <p className="text-sm text-steen">Strak in MLC-stijl, of Iron Man: donker HUD met gloed, raster en een bewegende bol. Geldt per apparaat; ook te wisselen bovenaan Vandaag.</p>
-          </div>
-          <CockpitStyleSwitch style={cockpitStyle} />
-        </div>
-      </section>
 
       <section id="modules" className="scroll-mt-8 space-y-3">
         <SectionTitle aside={<span className="text-xs text-steen">{onCount} van {MODULE_KEYS.length} aan</span>}>Modules</SectionTitle>

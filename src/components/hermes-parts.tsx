@@ -466,15 +466,15 @@ export function HermesLauncher({ pending, status, timer = false }: { pending: nu
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`Chat met je chief of staff${pending ? `, ${pending} voorstellen wachten` : ""}`}
-        className={`fixed ${timer ? "bottom-[calc(8.5rem+env(safe-area-inset-bottom))]" : "bottom-[calc(4.5rem+env(safe-area-inset-bottom))]"} right-4 z-20 grid h-12 w-12 place-items-center rounded-full border-2 border-nacht bg-vlak text-nacht shadow-lg transition-transform hover:scale-105 md:bottom-6 md:right-6`}
+        className={`fixed ${timer ? "bottom-[calc(8.5rem+env(safe-area-inset-bottom))]" : "bottom-[calc(4.5rem+env(safe-area-inset-bottom))]"} right-4 z-20 grid h-12 w-12 place-items-center rounded-full bg-diep text-op-nacht shadow-lg shadow-black/40 transition-transform hover:scale-105 md:bottom-6 md:right-6`}
       >
         <Beeldmerk className="w-6" color="currentColor" strokeWidth={24} />
         {pending > 0 && (
-          <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-nacht px-1 text-[11px] font-bold text-op-nacht">{pending}</span>
+          <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full border-2 border-achtergrond bg-nacht px-1 text-[11px] font-bold text-op-nacht">{pending}</span>
         )}
       </button>
       {open && (
-        <div className="fixed inset-0 z-30 flex justify-end bg-black/30" onClick={() => setOpen(false)}>
+        <div className="fixed inset-0 z-30 flex justify-end bg-black/50" onClick={() => setOpen(false)}>
           <aside
             role="dialog"
             aria-label="Chat met je chief of staff"
