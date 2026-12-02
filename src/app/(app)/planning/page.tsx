@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getISOWeek, parseISO } from "date-fns";
 import { PageHeader } from "@/components/brand";
-import { Panel } from "@/components/cockpit";
+import { KpiTiles, Panel } from "@/components/cockpit";
 import { HabitCheckList } from "@/components/habit-parts";
 import { DayRhythmSelect, DropZone, PlanTask, type SlotOption } from "@/components/planning-parts";
 import { PlanningTabs } from "@/components/planning-nav";
@@ -81,9 +81,9 @@ async function DayView({ date, t }: { date: string; t: string }) {
     <div className="space-y-5">
       <PageHeader eyebrow={`Planning · week ${getISOWeek(parseISO(date))}`} title={date === t ? `Vandaag, ${formatLong(date)}` : cap(formatLong(date))}>
         <div className="flex items-center gap-1">
-          <Link href={`/planning?datum=${prev}`} className="btn-ghost" aria-label="Vorige dag">←</Link>
-          {date !== t && <Link href="/planning" className="btn-ghost">Vandaag</Link>}
-          <Link href={`/planning?datum=${next}`} className="btn-ghost" aria-label="Volgende dag">→</Link>
+          <Link href={`/planning?datum=${prev}`} className="btn btn-sm" aria-label="Vorige dag">‹</Link>
+          <Link href="/planning" className="btn btn-sm">Vandaag</Link>
+          <Link href={`/planning?datum=${next}`} className="btn btn-sm" aria-label="Volgende dag">›</Link>
         </div>
       </PageHeader>
 
@@ -93,32 +93,38 @@ async function DayView({ date, t }: { date: string; t: string }) {
       </div>
 
       {/* Samenvatting */}
-      <div className="card grid grid-cols-2 divide-lijn text-center sm:grid-cols-4 sm:divide-x">
-        <Stat value={plan.rhythm?.name ?? "Geen ritme"} label={plan.work ? `werkdag ${plan.work.start} tot ${plan.work.end}` : "geen werkdag"} />
-        <Stat value={plan.workMin !== null ? formatDuration(plan.workMin) : "–"} label="werktijd zonder agenda" />
-        <Stat value={formatDuration(plan.plannedMin)} label={over ? "ingeschat, meer dan er tijd is" : "ingeschat"} strong={over} />
-        <Stat value={`${plan.done}`} label="afgerond" />
-      </div>
+      <KpiTiles
+        kpis={[
+          { key: "ritme", label: "Dagritme", value: plan.rhythm?.name ?? "Geen ritme", sub: plan.work ? `${plan.work.start} tot ${plan.work.end}` : "geen werkdag" },
+          { key: "werk", label: "Werktijd", value: plan.workMin !== null ? formatDuration(plan.workMin) : "–", sub: "zonder agenda" },
+          { key: "ingeschat", label: "Ingeschat", value: formatDuration(plan.plannedMin), sub: over ? "meer dan er tijd is" : plan.workMin !== null ? `van ${formatDuration(plan.workMin)}` : "", alert: over },
+          { key: "af", label: "Afgerond", value: plan.done, sub: "taken deze dag" },
+        ]}
+      />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
         {/* Dagindeling */}
         <div className="min-w-0 space-y-5">
-          <Panel title="Dagindeling" aside={plan.override ? `ander ritme dan standaard${plan.overrideNote ? ` · ${plan.overrideNote}` : ""}` : plan.rhythm ? <Link href="/planning/dagritme" className="hover:text-nacht">ritme aanpassen</Link> : undefined}>
+          <div className="space-y-3">
+            <p className="flex items-center justify-between gap-3 text-xs text-steen">
+              <span className="uppercase tracking-[0.18em]">Dagindeling</span>
+              {plan.override ? `ander ritme dan standaard${plan.overrideNote ? ` · ${plan.overrideNote}` : ""}` : plan.rhythm ? <Link href="/planning/dagritme" className="hover:text-nacht">ritme aanpassen</Link> : null}
+            </p>
             {(allDay.length > 0 || (!sportBlockId && trainings.length > 0)) && (
-              <div className="flex flex-wrap gap-1.5 border-b border-lijn px-4 py-2.5">
+              <div className="flex flex-wrap gap-1.5">
                 {allDay.map((e, i) => <span key={i} className="chip">Hele dag · {e.title}</span>)}
                 {!sportBlockId && trainings.map((w) => <Link key={w.id} href="/gezondheid" className="chip">Training · {trainingText(w)}</Link>)}
               </div>
             )}
             {items.length === 0 && (
-              <p className="px-4 py-4 text-sm text-steen">
+              <p className="card px-5 py-4 text-sm text-steen">
                 {plan.rhythm ? "Dit ritme heeft nog geen blokken." : "Geen dagritme voor deze dag."} <Link href="/planning/dagritme" className="underline decoration-lijn underline-offset-2 hover:decoration-nacht">Dagritmes instellen</Link>
               </p>
             )}
-            <ol className="divide-y divide-lijn">
+            <ol className="space-y-3">
               {items.map((it) =>
                 it.kind === "event" ? (
-                  <li key={`e-${it.event.start}-${it.event.title}`} className="flex gap-3 px-4 py-2.5">
+                  <li key={`e-${it.event.start}-${it.event.title}`} className="flex gap-4 rounded-md border border-lijn bg-vlak px-5 py-3.5">
                     <span className="hud-mono w-12 shrink-0 pt-0.5 text-[12px] tabular-nums text-steen">{it.event.time}<br />{it.event.endTime}</span>
                     <span className="min-w-0 flex-1 border-l-[3px] border-steen pl-2.5">
                       <span className="block truncate text-[14px] font-bold text-nacht">{it.event.title}</span>
@@ -126,13 +132,16 @@ async function DayView({ date, t }: { date: string; t: string }) {
                     </span>
                   </li>
                 ) : (
-                  <li key={`b-${it.block.id}`} className={`relative ${it.block.past ? "opacity-55" : ""}`}>
-                    {it.block.current && <span aria-hidden className="accent absolute inset-y-0 left-0 w-[3px] bg-nacht" />}
-                    <DropZone date={date} blockId={it.block.id} className="flex gap-3 px-4 py-2.5">
-                      <span className="hud-mono w-12 shrink-0 pt-0.5 text-[12px] tabular-nums text-steen">{it.block.startTime}<br />{it.block.endTime}</span>
+                  <li key={`b-${it.block.id}`} className={`relative rounded-md border ${it.block.current ? "border-diep bg-parel" : "border-lijn bg-vlak"} ${it.block.past ? "opacity-55" : ""}`}>
+                    <DropZone date={date} blockId={it.block.id} className="flex gap-4 px-5 py-3.5">
+                      <span className="w-12 shrink-0 pt-0.5 text-[13px] tabular-nums text-steen">
+                        <span className={it.block.current ? "text-diep" : undefined}>{it.block.startTime}</span>
+                        <br />
+                        {it.block.endTime}
+                      </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                          <span className={`text-[14px] ${it.block.current ? "font-bold text-nacht" : "font-bold text-grafiet"}`}>
+                          <span className="text-[15px] font-bold text-nacht">
                             {it.block.title}
                             {it.block.current && <span className="ml-2 text-xs font-normal text-steen">nu</span>}
                             {it.block.remind && <span className="ml-2 text-xs font-normal text-steen">· herinnering</span>}
@@ -147,8 +156,8 @@ async function DayView({ date, t }: { date: string; t: string }) {
                           </span>
                         </div>
                         {PLANNABLE_KINDS.includes(it.block.kind as BlockKind) && it.block.minutes > 0 && (
-                          <div className="mt-1 h-1 overflow-hidden rounded-[1px] bg-parel">
-                            <div className="accent h-full bg-nacht" style={{ width: `${Math.min(100, Math.round((it.block.plannedMin / it.block.minutes) * 100))}%` }} />
+                          <div className="mt-2 h-1 overflow-hidden rounded-full bg-lijn">
+                            <div className="h-full rounded-full bg-diep" style={{ width: `${Math.min(100, Math.round((it.block.plannedMin / it.block.minutes) * 100))}%` }} />
                           </div>
                         )}
                         {it.block.id === sportBlockId && trainings.length > 0 && (
@@ -164,7 +173,7 @@ async function DayView({ date, t }: { date: string; t: string }) {
                           <p className="mt-1 text-[11px] text-steen">Gewoonte: {habitsByBlock.get(it.block.id)!.join(", ")}</p>
                         )}
                         {it.block.tasks.length > 0 ? (
-                          <div className="mt-2 divide-y divide-lijn border border-lijn">
+                          <div className="mt-3 divide-y divide-lijn rounded-sm border border-lijn">
                             {it.block.tasks.map((task) => <PlanTask key={task.id} task={task} slots={slots} current={slotOf(task)} today={t} />)}
                           </div>
                         ) : (
@@ -177,7 +186,7 @@ async function DayView({ date, t }: { date: string; t: string }) {
                 ),
               )}
             </ol>
-          </Panel>
+          </div>
 
           <Panel title="Op deze dag, zonder blok" aside={`${plan.loose.length}`}>
             <DropZone date={date} blockId={null} className="min-h-12">
@@ -205,15 +214,6 @@ async function DayView({ date, t }: { date: string; t: string }) {
           {plan.calendarErrors.map((e) => <p key={e} className="text-xs text-steen">{e}</p>)}
         </div>
       </div>
-    </div>
-  );
-}
-
-function Stat({ value, label, strong }: { value: string; label: string; strong?: boolean }) {
-  return (
-    <div className="px-3 py-3">
-      <p className={`hud-mono truncate text-lg font-bold tabular-nums ${strong ? "text-nacht underline decoration-2 underline-offset-4" : "text-nacht"}`}>{value}</p>
-      <p className="text-[10px] uppercase tracking-[0.12em] text-steen">{label}</p>
     </div>
   );
 }
@@ -247,9 +247,9 @@ async function WeekView({ date, t }: { date: string; t: string }) {
     <div className="space-y-5">
       <PageHeader eyebrow={`Planning · ${dayShort(monday)} tot ${dayShort(addDaysIso(monday, 6))}`} title={`Week ${getISOWeek(parseISO(monday))}`}>
         <div className="flex items-center gap-1">
-          <Link href={`/planning?weergave=week&datum=${addDaysIso(monday, -7)}`} className="btn-ghost" aria-label="Vorige week">←</Link>
+          <Link href={`/planning?weergave=week&datum=${addDaysIso(monday, -7)}`} className="btn btn-sm" aria-label="Vorige week">‹</Link>
           {weekStart(t) !== monday && <Link href="/planning?weergave=week" className="btn-ghost">Deze week</Link>}
-          <Link href={`/planning?weergave=week&datum=${addDaysIso(monday, 7)}`} className="btn-ghost" aria-label="Volgende week">→</Link>
+          <Link href={`/planning?weergave=week&datum=${addDaysIso(monday, 7)}`} className="btn btn-sm" aria-label="Volgende week">›</Link>
         </div>
       </PageHeader>
 
@@ -262,8 +262,7 @@ async function WeekView({ date, t }: { date: string; t: string }) {
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-7">
         {week.days.map((d) => (
-          <DropZone key={d.date} date={d.date} blockId={null} className={`card relative flex min-w-0 flex-col ${d.isToday ? "border-nacht" : ""}`}>
-            {d.isToday && <span aria-hidden className="accent absolute left-0 top-0 h-[3px] w-full bg-nacht" />}
+          <DropZone key={d.date} date={d.date} blockId={null} className={`card relative flex min-w-0 flex-col ${d.isToday ? "border-diep bg-parel" : ""}`}>
             <Link href={`/planning?datum=${d.date}`} className="block border-b border-lijn px-3 pb-2 pt-3 hover:bg-parel">
               <p className="hud-mono text-[11px] uppercase tracking-[0.14em] text-steen">{WEEKDAYS[d.weekday as Weekday]} {dayShort(d.date)}</p>
               <p className="truncate text-[14px] font-bold text-nacht">{d.rhythm?.name ?? "Geen ritme"}{d.override ? " *" : ""}</p>

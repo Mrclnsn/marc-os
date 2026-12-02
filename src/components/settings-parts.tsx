@@ -15,7 +15,7 @@ export function Switch({ on, onChange, label, disabled }: { on: boolean; onChang
       disabled={disabled}
       onClick={() => onChange(!on)}
       className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:opacity-40 ${
-        on ? "border-nacht bg-nacht" : "border-lijn bg-parel"
+        on ? "border-diep bg-diep" : "border-lijn bg-parel"
       }`}
     >
       <span className={`absolute h-4 w-4 rounded-full transition-all ${on ? "left-[22px] bg-op-nacht" : "left-[3px] bg-steen"}`} />

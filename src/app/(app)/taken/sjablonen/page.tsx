@@ -24,7 +24,6 @@ export default async function TemplatesPage() {
         <div className="grid gap-4 lg:grid-cols-2">
           {list.map((x) => (
             <article key={x.id} className="card relative overflow-hidden p-4">
-              <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-nacht" />
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-[11px] uppercase tracking-[0.14em] text-steen">{x.area === "prive" ? "Privé" : "Zakelijk"}{x.estimateMin ? ` · ${formatDuration(x.estimateMin)}` : ""}</p>

@@ -82,7 +82,7 @@ export function PlanTask({
       }}
       className={`group relative flex items-start gap-2.5 bg-vlak px-2.5 py-2 ${done ? "" : "md:cursor-grab md:active:cursor-grabbing"} ${pending ? "opacity-50" : ""}`}
     >
-      {overdue && <span className="absolute inset-y-0 left-0 w-[3px] bg-nacht" title="Achterstallig" />}
+      {overdue && <span className="absolute inset-y-0 left-0 w-[3px] bg-rood" title="Achterstallig" />}
       <button
         aria-label={done ? "Heropenen" : "Afronden"}
         onClick={() =>

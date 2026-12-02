@@ -40,7 +40,6 @@ export default async function LearningTopicPage({ params, searchParams }: { para
       </PageHeader>
 
       <section className="card hoeken relative space-y-4 p-5">
-        <span aria-hidden className="accent absolute left-0 top-0 h-[3px] w-16 bg-nacht" />
         {x.goal && <p className="text-grafiet"><span className="label inline">Doel </span>{x.goal}</p>}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <p className="glow hud-mono text-4xl font-bold tabular-nums leading-none text-nacht">{x.pct}%</p>

@@ -15,8 +15,8 @@ export function StatusChip({ status, className = "" }: { status: GoalStatus; cla
 export function GoalProgress({ pct, expectedPct, thin = false, featured = false }: { pct: number | null; expectedPct: number | null; thin?: boolean; featured?: boolean }) {
   const fill = Math.min(100, pct ?? 0);
   return (
-    <div className={`relative ${thin ? "h-1.5" : "h-2.5"} overflow-visible rounded-[2px] bg-parel`} role="img" aria-label={`${pct ?? 0}% van het doel${expectedPct != null ? `, verwacht ${expectedPct}%` : ""}`}>
-      <div className={`accent h-full rounded-[2px] transition-[width] duration-700 ${featured ? "bg-diep" : "bg-nacht"}`} style={{ width: `${fill}%` }} />
+    <div className={`relative ${thin ? "h-1" : "h-1.5"} overflow-visible rounded-full bg-lijn`} role="img" aria-label={`${pct ?? 0}% van het doel${expectedPct != null ? `, verwacht ${expectedPct}%` : ""}`}>
+      <div className={`h-full rounded-full transition-[width] duration-700 ${featured ? "bg-diep" : "bg-diep/80"}`} style={{ width: `${fill}%` }} />
       {expectedPct != null && expectedPct > 0 && expectedPct < 100 && (
         <span aria-hidden className="absolute -top-1 bottom-[-4px] w-[2px] bg-steen" style={{ left: `calc(${expectedPct}% - 1px)` }} title={`Verwacht rond deze tijd: ${expectedPct}%`} />
       )}
@@ -27,7 +27,6 @@ export function GoalProgress({ pct, expectedPct, thin = false, featured = false 
 export function GoalCard({ g, sub = [] }: { g: GoalRow; sub?: GoalRow[] }) {
   return (
     <article className="card hoeken relative flex flex-col gap-3 p-4">
-      <span aria-hidden className={`accent absolute left-0 top-0 h-[3px] bg-nacht ${g.featured ? "w-full" : "w-10"}`} />
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="hud-mono text-[11px] uppercase tracking-[0.14em] text-steen">
@@ -105,10 +104,9 @@ export function Sparkline({ values, featured = false }: { values: number[]; feat
 /** Doelkaart volgens design v3: gebied en status, groot getal, verloop of balk, en wat er nog nodig is. */
 export function GoalCardV3({ g, sub = [] }: { g: GoalRow; sub?: GoalRow[] }) {
   return (
-    <article className={`card hoeken relative flex flex-col gap-3 overflow-hidden p-4 ${g.featured ? "border-diep/40 bg-diep-vlak" : ""}`}>
-      <span aria-hidden className={`accent absolute inset-x-0 top-0 h-[3px] ${g.featured ? "bg-diep" : "bg-nacht"}`} />
+    <article className={`relative flex flex-col gap-3 overflow-hidden rounded-md border px-5 py-4 ${g.featured ? "border-diep/70 bg-parel lg:col-span-2" : "border-lijn bg-vlak"}`}>
       <div className="flex items-center justify-between gap-3">
-        <p className={`hud-mono truncate text-[11px] uppercase tracking-[0.14em] ${g.featured ? "font-bold text-diep" : "text-steen"}`}>
+        <p className={`truncate text-xs uppercase tracking-[0.18em] ${g.featured ? "text-diep" : "text-steen"}`}>
           {g.featured ? "Hoofddoel · " : ""}
           {g.areaLabel} · {g.periodLabel}
         </p>
@@ -118,7 +116,7 @@ export function GoalCardV3({ g, sub = [] }: { g: GoalRow; sub?: GoalRow[] }) {
         {g.title}
       </Link>
       <div className="flex items-end justify-between gap-3">
-        <p className="glow hud-mono text-3xl font-bold tabular-nums leading-none text-nacht">
+        <p className={`font-bold tabular-nums leading-none text-nacht ${g.featured ? "text-4xl" : "text-2xl"}`}>
           {g.eval.valueLabel}
           <span className="ml-1 whitespace-nowrap text-sm font-normal text-steen">/ {g.eval.targetLabel}</span>
         </p>

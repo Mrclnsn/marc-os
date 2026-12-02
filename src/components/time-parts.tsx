@@ -273,8 +273,8 @@ export function BudgetLine({ b, showClient = false }: { b: BudgetStatus; showCli
         </span>
       </div>
       {b.budgetCents ? (
-        <div className="mt-1.5 h-1.5 w-full bg-parel" aria-hidden>
-          <div className={`h-1.5 ${b.over ? "bg-nacht" : b.warning ? "bg-nacht" : "bg-grafiet/60"}`} style={{ width: `${Math.min(100, b.pct ?? 0)}%` }} />
+        <div className="mt-1.5 h-1.5 w-full bg-lijn" aria-hidden>
+          <div className={`h-1.5 ${b.over ? "bg-rood" : b.warning ? "bg-diep" : "bg-diep/60"}`} style={{ width: `${Math.min(100, b.pct ?? 0)}%` }} />
         </div>
       ) : null}
       {b.over && <p className="mt-1 text-xs font-bold text-nacht">Budget overschreden</p>}

@@ -38,7 +38,6 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <section className="card relative overflow-hidden p-4 md:p-5">
-          <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-diep" />
           <p className="mb-3 text-[11px] uppercase tracking-[0.14em] text-steen"><span className="capitalize">{formatLong(date)}</span>{date === t ? " · vandaag" : ""}</p>
           <JournalForm key={date} date={date} entry={entry ? { mood: entry.mood, energy: entry.energy, body: entry.body, gratitude: entry.gratitude, tags: entry.tags } : null} label={date === t ? "vandaag" : formatShort(date)} />
         </section>
@@ -51,7 +50,6 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
               { label: "Geschreven", value: `${stats.days}`, sub: "van 90 dagen" },
             ].map((s) => (
               <div key={s.label} className="card relative overflow-hidden px-3 pb-2.5 pt-3">
-                <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-nacht" />
                 <p className="text-[10px] uppercase tracking-[0.14em] text-steen">{s.label}</p>
                 <p className="mt-1 text-2xl font-bold tabular-nums leading-none text-nacht">{s.value}</p>
                 <p className="mt-1 truncate text-[11px] text-steen">{s.sub}</p>

@@ -27,7 +27,6 @@ export default async function MediaItemPage({ params }: { params: Promise<{ id: 
         </Panel>
         <aside className="order-first space-y-5 lg:order-none">
           <section className="card relative overflow-hidden p-4">
-            <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-diep" />
             <p className="text-[11px] uppercase tracking-[0.14em] text-steen">{statusLabel(m.status, m.kind)}</p>
             {m.creator && <p className="mt-1 text-sm text-grafiet">{m.creator}</p>}
             <div className="mt-3">

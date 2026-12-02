@@ -41,7 +41,6 @@ export default async function GoalPage({ params }: { params: Promise<{ id: strin
       </PageHeader>
 
       <section className="card hoeken relative space-y-4 p-5">
-        <span aria-hidden className="accent absolute left-0 top-0 h-[3px] w-16 bg-nacht" />
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="hud-mono text-[11px] uppercase tracking-[0.14em] text-steen">Nu</p>
@@ -112,7 +111,7 @@ export default async function GoalPage({ params }: { params: Promise<{ id: strin
                     {r.nextTask && r.project.status !== "done" && <p className="mt-0.5 truncate text-xs text-grafiet">→ {r.nextTask}</p>}
                   </div>
                   <div className="w-24 shrink-0 text-right">
-                    <div className="h-1 overflow-hidden rounded-full bg-lijn"><div className="h-1 bg-nacht" style={{ width: `${projectPct(r)}%` }} /></div>
+                    <div className="h-1 overflow-hidden rounded-full bg-lijn"><div className="h-1 bg-diep" style={{ width: `${projectPct(r)}%` }} /></div>
                     <p className="mt-1 text-xs tabular-nums text-steen">{total ? `${r.doneTasks}/${total} taken` : "geen taken"}</p>
                   </div>
                 </Link>

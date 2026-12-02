@@ -961,3 +961,18 @@ export async function setCockpitStyleAction(style: CockpitStyle) {
   });
   refresh();
 }
+
+/* ---------------- Reviews ---------------- */
+
+/** Weekreview of maandreview zelf schrijven (design 2 december): drie vragen, samen één review. */
+export async function saveOwnReviewAction(kind: "week" | "month", periodDate: string, fd: FormData) {
+  await requireSession();
+  const part = (title: string, key: string) => {
+    const v = String(fd.get(key) ?? "").trim();
+    return v ? `## ${title}\n\n${v}` : null;
+  };
+  const body = [part("Wat ging goed?", "goed"), part("Wat kan beter?", "beter"), part(kind === "week" ? "Focus volgende week" : "Focus volgende maand", "focus")].filter(Boolean).join("\n\n");
+  if (!body) return;
+  await data.saveReview(kind, periodDate, body, true);
+  refresh();
+}

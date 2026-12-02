@@ -100,7 +100,7 @@ export default async function AgreementsPage({ searchParams }: { searchParams: P
                   <td className="py-1.5 text-right tabular-nums text-steen">{m.installmentsCents ? formatEuroRound(m.installmentsCents) : "–"}</td>
                   <td className="py-1.5 text-right font-bold tabular-nums text-nacht">{formatEuroRound(m.totalCents)}</td>
                   <td className="py-1.5 pl-3" aria-hidden>
-                    <div className="h-2 rounded-r-[4px] bg-nacht" style={{ width: `${(m.totalCents / maxMonth) * 100}%` }} />
+                    <div className="h-2 rounded-r-[4px] bg-diep" style={{ width: `${(m.totalCents / maxMonth) * 100}%` }} />
                   </td>
                 </tr>
               ))}

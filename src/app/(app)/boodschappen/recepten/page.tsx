@@ -36,7 +36,6 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
             const n = r.ingredients.split("\n").filter((l) => l.trim()).length;
             return (
               <Link key={r.id} href={`/boodschappen/recepten/${r.id}`} className="card relative block overflow-hidden p-4 transition-colors hover:border-nacht">
-                <span aria-hidden className={`absolute inset-x-0 top-0 h-[3px] ${r.favorite ? "bg-diep" : "bg-nacht"}`} />
                 <p className="text-lg font-bold leading-snug text-nacht">{r.favorite ? "★ " : ""}{r.title}</p>
                 <p className="mt-1 text-xs text-steen">
                   {[`${r.servings} personen`, r.prepMinutes ? `${r.prepMinutes} min` : null, `${n} ingrediënten`, r.lastCookedAt ? `laatst op de lijst ${formatNear(r.lastCookedAt)}` : null].filter(Boolean).join(" · ")}
