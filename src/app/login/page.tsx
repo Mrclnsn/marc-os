@@ -20,7 +20,8 @@ import { SESSION_COOKIE, createSessionToken, sessionCookieOptions } from "@/lib/
 /** Alleen een pad binnen Marc OS, nooit een ander domein. */
 const safeNext = (v: unknown) => {
   const s = typeof v === "string" ? v : "";
-  return s.startsWith("/") && !s.startsWith("//") && !s.startsWith("/\\") && !s.startsWith("/login") ? s : "/";
+  // Geen tekens onder de spatie: browsers halen tabs en regeleinden weg, waardoor "/\t/x.nl" een ander domein wordt
+  return s.startsWith("/") && !/[\x00-\x20\\]/.test(s) && !s.startsWith("//") && !s.startsWith("/login") ? s : "/";
 };
 const withNext = (path: string, next: string) => (next === "/" ? path : `${path}${path.includes("?") ? "&" : "?"}next=${encodeURIComponent(next)}`);
 
