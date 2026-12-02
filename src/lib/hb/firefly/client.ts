@@ -109,6 +109,17 @@ export class FireflyClient {
     return { id: res.data.id, attributes: res.data.attributes };
   }
 
+  /** Aantal boekingen van een rekening (alle datums). */
+  async countAccountTransactions(id: string | number): Promise<number> {
+    const res = await this.request<FfList<unknown>>('GET', `/accounts/${id}/transactions`, { start: '1900-01-01', end: '2999-12-31', limit: 1 });
+    return res.meta.pagination?.total ?? 0;
+  }
+
+  /** Verwijdert een rekening; Firefly verwijdert de boekingen van die rekening mee. */
+  async deleteAccount(id: string | number) {
+    await this.request('DELETE', `/accounts/${id}`);
+  }
+
   /** Transactions of one account between two dates (inclusive). */
   listAccountTransactions(id: string | number, start: string, end: string) {
     return this.listAll<FfTransactionGroup>(`/accounts/${id}/transactions`, { start, end });
