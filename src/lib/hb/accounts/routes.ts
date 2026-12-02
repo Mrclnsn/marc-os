@@ -1,4 +1,4 @@
-import { existsSync, renameSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { ledgerStart } from '../import/coverage';
 import { invalidateLedger } from '../ledger/cache';
@@ -66,6 +66,68 @@ export async function accountRoutes(app: FastifyInstance, ctx: AppContext): Prom
       if ((err as { status?: number }).status === 404) return reply.code(404).send({ error: 'Onbekende rekening.' });
       throw err;
     }
+  });
+
+  /** Koppelingen die alleen deze rekening importeren (een koppeling met meer rekeningen blijft buiten schot). */
+  const onlyLinks = async (id: string) =>
+    (await ctx.db.prepare('SELECT id, bank, config_file, account_ids FROM bank_connection').all() as { id: number; bank: string; config_file: string; account_ids: string }[])
+      .filter((c) => {
+        const ids = (JSON.parse(c.account_ids) as string[]).map(String);
+        return ids.includes(id) && ids.every((x) => x === id);
+      });
+  const inDir = (file: string) => {
+    const dir = ctx.config.IMPORTER_CONFIG_DIR;
+    const full = join(dir, file);
+    return full.startsWith(join(dir) + '/') ? full : null;
+  };
+
+  /**
+   * Rekening (de)activeren. Uit: Firefly zet de rekening op niet actief, de boekingen blijven staan en
+   * een bankkoppeling die alleen deze rekening importeert pauzeert (<bestand>.gepauzeerd).
+   * Weer aan: de rekening is weer actief en een gepauzeerde koppeling loopt weer mee.
+   */
+  app.put('/api/accounts/:id/active', async (req, reply) => {
+    const { id } = accountId.parse(req.params);
+    const b = z.object({ active: z.boolean() }).safeParse(req.body);
+    if (!b.success) return reply.code(400).send({ error: 'Ongeldige invoer.' });
+    let name: string;
+    try {
+      name = (await ctx.ff.getAccount(id)).attributes.name;
+    } catch (err) {
+      if ((err as { status?: number }).status === 404) return reply.code(404).send({ error: 'Onbekende rekening.' });
+      throw err;
+    }
+    await ctx.ff.updateAccount(id, { name, active: b.data.active });
+    let paused = 0;
+    let resumed = 0;
+    if (!b.data.active) {
+      for (const l of await onlyLinks(id)) {
+        const full = inDir(l.config_file);
+        if (full && existsSync(full)) renameSync(full, `${full}.gepauzeerd`);
+        await ctx.db.prepare('DELETE FROM bank_connection WHERE id = ?').run(l.id);
+        paused++;
+      }
+    } else {
+      const dir = ctx.config.IMPORTER_CONFIG_DIR;
+      for (const sub of ['', 'manual/']) {
+        const d = join(dir, sub);
+        if (!existsSync(d)) continue;
+        for (const f of readdirSync(d).filter((x) => x.endsWith('.json.gepauzeerd'))) {
+          try {
+            const cfg = JSON.parse(readFileSync(join(d, f), 'utf8')) as { accounts?: Record<string, unknown>; default_account?: unknown };
+            const ids = [...Object.values(cfg.accounts ?? {}), ...(cfg.default_account != null ? [cfg.default_account] : [])].map(String);
+            if (ids.includes(id)) {
+              renameSync(join(d, f), join(d, f.replace(/\.gepauzeerd$/, '')));
+              resumed++;
+            }
+          } catch {
+            /* geen geldige instelling: laten liggen */
+          }
+        }
+      }
+    }
+    invalidateLedger();
+    return { ok: true, active: b.data.active, paused, resumed };
   });
 
   /**
