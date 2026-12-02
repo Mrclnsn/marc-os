@@ -3,15 +3,16 @@
 #  1. haalt de nieuwste versleutelde database-back-up op van de VPS (back-up buiten de VPS);
 #  2. werkt optioneel de Obsidian-map bij;
 #  3. stuurt optioneel de privéfinanciën uit het Huishoudboekje (Firefly) naar Marc OS (scripts/firefly-mac.sh).
-# Instellingen in ~/.marc-os.conf, token in ~/.marc-os-token. Logboek: ~/Library/Logs/marc-os.log
+# Instellingen en geheimen in de .env van de map marc-os (zie scripts/mac.env.example). Logboek: ~/Library/Logs/marc-os.log
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-[[ -f "$HOME/.marc-os.conf" ]] && . "$HOME/.marc-os.conf"
-URL="${MARC_OS_URL:-https://os.marclonsain.nl}"
-BACKUP_DIR="${MARC_OS_BACKUP_DIR:-$HOME/Backups/Marc OS}"
-OBSIDIAN_DIR="${MARC_OS_OBSIDIAN_DIR:-}"
-KEEP_DAYS="${MARC_OS_KEEP_DAYS:-90}"
-TOKEN="$(cat "$HOME/.marc-os-token" 2>/dev/null || true)"
+. "$HERE/mac-env.sh"
+URL="$(cfg MARC_OS_URL https://os.marclonsain.nl)"
+BACKUP_DIR="$(cfg MARC_OS_BACKUP_DIR "$HOME/Backups/Marc OS")"
+OBSIDIAN_DIR="$(cfg MARC_OS_OBSIDIAN_DIR)"
+KEEP_DAYS="$(cfg MARC_OS_KEEP_DAYS 90)"
+TOKEN="$(cfg MARC_OS_TOKEN)"
+[[ -n "$TOKEN" ]] || TOKEN="$(cat "$HOME/.marc-os-token" 2>/dev/null || true)"
 
 log() { echo "$(date '+%F %T') $*"; }
 fail() {
@@ -19,7 +20,7 @@ fail() {
   osascript -e "display notification \"$*\" with title \"Marc OS back-up\"" >/dev/null 2>&1 || true
   exit 1
 }
-[[ -n "$TOKEN" ]] || fail "Geen token in ~/.marc-os-token (draai scripts/mac-install.sh)"
+[[ -n "$TOKEN" ]] || fail "Geen MARC_OS_TOKEN in $MAC_ENV (draai scripts/mac-install.sh)"
 mkdir -p "$BACKUP_DIR"
 
 name=$(curl -fsS --retry 3 --retry-delay 20 -H "Authorization: Bearer $TOKEN" "$URL/api/export/backup?latest=1") || fail "VPS niet bereikbaar of geen back-up"
@@ -41,5 +42,5 @@ if [[ -n "$OBSIDIAN_DIR" ]]; then
   MARC_OS_URL="$URL" MARC_OS_TOKEN="$TOKEN" bash "$HERE/obsidian-mac.sh" "$OBSIDIAN_DIR" || fail "Obsidian-export mislukt"
 fi
 
-# Privéfinanciën (alleen als ~/.marc-os-firefly-token bestaat); een fout hier stopt de back-up niet
+# Privéfinanciën (alleen als FIREFLY_TOKEN in de .env staat); een fout hier stopt de back-up niet
 MARC_OS_URL="$URL" MARC_OS_TOKEN="$TOKEN" bash "$HERE/firefly-mac.sh" || osascript -e 'display notification "Privéfinanciën naar Marc OS mislukt, zie het logboek" with title "Marc OS"' >/dev/null 2>&1 || true

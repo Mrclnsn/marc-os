@@ -61,7 +61,7 @@ export default async function PrivateMoneyPage({ searchParams }: { searchParams:
           <p className="font-bold text-nacht">Het Huishoudboekje is nog niet gekoppeld</p>
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-grafiet">
             <li>Maak in Firefly (Opties → Profiel → OAuth → Personal Access Tokens) een nieuwe token.</li>
-            <li>Zet hem op de Mac in <code>~/.marc-os-firefly-token</code> en doe <code>chmod 600 ~/.marc-os-firefly-token</code>.</li>
+            <li>Zet hem op de Mac in de <code>.env</code> van de map marc-os als <code>FIREFLY_TOKEN=...</code> (of draai <code>bash scripts/mac-install.sh</code>, dat vraagt erom).</li>
             <li>Haal de Marc OS-repo op de Mac bij (<code>git pull</code>). Het ochtendscript stuurt dan elke dag de rekeningen en boekingen door; de eerste keer vanaf oktober.</li>
           </ol>
           <p className="mt-2 text-xs text-steen">Direct proberen: <code>bash scripts/firefly-mac.sh --alles</code> in de repo op de Mac.</p>

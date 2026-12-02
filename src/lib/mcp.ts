@@ -2373,7 +2373,7 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
     },
     async ({ month, transactions }) => {
       const o = await privfin.privateOverview(month ?? today().slice(0, 7));
-      if (!o.hasData) return json({ connected: false, message: "Het Huishoudboekje is nog niet gekoppeld: Firefly-token op de Mac in ~/.marc-os-firefly-token en scripts/firefly-mac.sh laten draaien." });
+      if (!o.hasData) return json({ connected: false, message: "Het Huishoudboekje is nog niet gekoppeld: FIREFLY_TOKEN in de .env van de map marc-os op de Mac zetten (of scripts/mac-install.sh draaien) en scripts/firefly-mac.sh laten draaien." });
       const e = (c: number) => c / 100;
       return json({
         month: o.month,

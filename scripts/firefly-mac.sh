@@ -3,24 +3,26 @@
 # Draait op de Mac (vanuit mac-daily.sh): leest rekeningen en transacties uit Firefly III van het
 # Huishoudboekje en stuurt de ruwe pagina's naar Marc OS. Alleen lezen in Firefly; schrijft niets terug.
 #
-# Nodig (eenmalig, door Marc):
-#   - In Firefly (https://firefly.localhost:8443): Opties → Profiel → OAuth → Personal Access Tokens →
-#     Nieuw token, naam "marc-os". Zet het in ~/.marc-os-firefly-token (chmod 600).
-#   - Optioneel in ~/.marc-os.conf: FIREFLY_URL, FIREFLY_CA (standaard het Caddy-certificaat van het Huishoudboekje),
+# Nodig (eenmalig, door Marc), in de .env van de map marc-os op de Mac (zie scripts/mac.env.example):
+#   - FIREFLY_TOKEN: in Firefly (https://firefly.localhost:8443) Opties → Profiel → OAuth →
+#     Personal Access Tokens → Nieuw token, naam "marc-os". Zonder token slaat dit script stil over.
+#   - Optioneel: FIREFLY_URL, FIREFLY_CA (standaard het Caddy-certificaat van het Huishoudboekje),
 #     FIREFLY_FROM (begin van de eerste volledige synchronisatie, standaard 2026-10-01).
 # Gebruik: bash scripts/firefly-mac.sh [--alles]   (--alles: vanaf FIREFLY_FROM in plaats van de laatste 45 dagen)
 set -uo pipefail
-[[ -f "$HOME/.marc-os.conf" ]] && . "$HOME/.marc-os.conf"
-URL="${MARC_OS_URL:-https://os.marclonsain.nl}"
-TOKEN="${MARC_OS_TOKEN:-$(cat "$HOME/.marc-os-token" 2>/dev/null || true)}"
-FF_URL="${FIREFLY_URL:-https://firefly.localhost:8443}"
-FF_CA="${FIREFLY_CA:-$HOME/Bookkeeping/huishoudboekje/data/caddy-root.crt}"
-FF_FROM="${FIREFLY_FROM:-2026-10-01}"
-FF_TOKEN="$(cat "$HOME/.marc-os-firefly-token" 2>/dev/null || true)"
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/mac-env.sh"
+URL="$(cfg MARC_OS_URL https://os.marclonsain.nl)"
+TOKEN="$(cfg MARC_OS_TOKEN)"
+[[ -n "$TOKEN" ]] || TOKEN="$(cat "$HOME/.marc-os-token" 2>/dev/null || true)"
+FF_URL="$(cfg FIREFLY_URL https://firefly.localhost:8443)"
+FF_CA="$(cfg FIREFLY_CA "$HOME/Bookkeeping/huishoudboekje/data/caddy-root.crt")"
+FF_FROM="$(cfg FIREFLY_FROM 2026-10-01)"
+FF_TOKEN="$(cfg FIREFLY_TOKEN)"
+[[ -n "$FF_TOKEN" ]] || FF_TOKEN="$(cat "$HOME/.marc-os-firefly-token" 2>/dev/null || true)"
 STATE="$HOME/.marc-os-firefly-sync"
 
 log() { echo "$(date '+%F %T') firefly: $*"; }
-[[ -n "$FF_TOKEN" ]] || { log "overgeslagen: geen ~/.marc-os-firefly-token"; exit 0; }
+[[ -n "$FF_TOKEN" ]] || { log "overgeslagen: geen FIREFLY_TOKEN in $MAC_ENV"; exit 0; }
 [[ -n "$TOKEN" ]] || { log "MISLUKT: geen token voor Marc OS"; exit 1; }
 
 CA=()

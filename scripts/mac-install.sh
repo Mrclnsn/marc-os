@@ -1,40 +1,71 @@
 #!/bin/bash
 # Eenmalig op de Mac:  bash scripts/mac-install.sh   (in de map marc-os)
 # Zet een dagelijkse taak (07:15, of zodra de Mac daarna wakker wordt) die de versleutelde back-up
-# van de VPS ophaalt en optioneel de Obsidian-map bijwerkt. Opnieuw draaien past de instellingen aan.
+# van de VPS ophaalt, optioneel de Obsidian-map bijwerkt en optioneel de privéfinanciën uit Firefly doorstuurt.
+# Alle instellingen en geheimen komen in één bestand: .env in deze map (in .gitignore, chmod 600).
+# Opnieuw draaien past de instellingen aan; bestaande waarden blijven staan.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$HERE/mac-env.sh"
 LABEL="nl.marclonsain.marc-os"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
-CONF="$HOME/.marc-os.conf"
-[[ -f "$CONF" ]] && . "$CONF"
 
-echo "Marc OS op de Mac: dagelijkse back-up en Obsidian-export"
+# setenv SLEUTEL WAARDE: zet of vervang één regel in de .env, de rest blijft staan
+setenv() {
+  local tmp
+  (umask 077; touch "$MAC_ENV")
+  tmp=$(mktemp)
+  grep -vE "^[[:space:]]*(export[[:space:]]+)?$1=" "$MAC_ENV" >"$tmp" || true
+  printf '%s=%s\n' "$1" "$2" >>"$tmp"
+  cat "$tmp" >"$MAC_ENV"; rm -f "$tmp"
+  chmod 600 "$MAC_ENV"
+}
+
+echo "Marc OS op de Mac: dagelijkse back-up, Obsidian-export en privéfinanciën"
+echo "Instellingen en geheimen: $MAC_ENV"
 echo
-if [[ ! -s "$HOME/.marc-os-token" ]]; then
+
+# Oude losse bestanden overzetten naar de .env (cfg leest ~/.marc-os.conf nog als terugval)
+for k in MARC_OS_URL MARC_OS_BACKUP_DIR MARC_OS_OBSIDIAN_DIR MARC_OS_KEEP_DAYS FIREFLY_URL FIREFLY_CA FIREFLY_FROM; do
+  [[ -n "$(envget "$k")" ]] && continue
+  v=$(oldconf "$k"); [[ -n "$v" ]] && setenv "$k" "$v"
+done
+[[ -z "$(envget MARC_OS_TOKEN)" && -s "$HOME/.marc-os-token" ]] && setenv MARC_OS_TOKEN "$(tr -d '[:space:]' <"$HOME/.marc-os-token")"
+[[ -z "$(envget FIREFLY_TOKEN)" && -s "$HOME/.marc-os-firefly-token" ]] && setenv FIREFLY_TOKEN "$(tr -d '[:space:]' <"$HOME/.marc-os-firefly-token")"
+
+if [[ -z "$(envget MARC_OS_TOKEN)" ]]; then
   echo "De MCP-token staat op de VPS in /opt/marc-os/.env (MCP_TOKEN=...),"
   echo "of in Marc OS onder Instellingen → Koppeling met Claude (het laatste deel van de URL)."
   read -rsp "Plak de token: " TOKEN; echo
   [[ ${#TOKEN} -ge 24 ]] || { echo "Dat lijkt geen token." >&2; exit 1; }
-  (umask 077; printf '%s\n' "$TOKEN" >"$HOME/.marc-os-token")
-  echo "Token bewaard in ~/.marc-os-token (alleen voor jou leesbaar)"
+  setenv MARC_OS_TOKEN "$TOKEN"
+  echo "Token bewaard in de .env"
 fi
+[[ -n "$(envget MARC_OS_URL)" ]] || setenv MARC_OS_URL "https://os.marclonsain.nl"
 
-def_backup="${MARC_OS_BACKUP_DIR:-$HOME/Backups/Marc OS}"
+def_backup="$(cfg MARC_OS_BACKUP_DIR "$HOME/Backups/Marc OS")"
 read -rp "Map voor de back-ups [$def_backup]: " b
 b="${b:-$def_backup}"
-def_obs="${MARC_OS_OBSIDIAN_DIR:-}"
+def_obs="$(cfg MARC_OS_OBSIDIAN_DIR)"
 read -rp "Obsidian-map (leeg = geen export naar de Mac) [$def_obs]: " o
 o="${o:-$def_obs}"
 o="${o/#\~/$HOME}"; b="${b/#\~/$HOME}"
+setenv MARC_OS_BACKUP_DIR "$b"
+setenv MARC_OS_OBSIDIAN_DIR "$o"
+[[ -n "$(envget MARC_OS_KEEP_DAYS)" ]] || setenv MARC_OS_KEEP_DAYS 90
 
-cat >"$CONF" <<C
-# Instellingen voor scripts/mac-daily.sh
-MARC_OS_URL="${MARC_OS_URL:-https://os.marclonsain.nl}"
-MARC_OS_BACKUP_DIR="$b"
-MARC_OS_OBSIDIAN_DIR="$o"
-MARC_OS_KEEP_DAYS=${MARC_OS_KEEP_DAYS:-90}
-C
+if [[ -z "$(envget FIREFLY_TOKEN)" ]]; then
+  echo
+  echo "Privéfinanciën (optioneel): maak in Firefly een token via Opties → Profiel → OAuth →"
+  echo "Personal Access Tokens → Nieuw token (naam marc-os). Leeg laten = overslaan, kan later in de .env."
+  read -rsp "Plak de Firefly-token: " FT; echo
+  [[ -n "$FT" ]] && setenv FIREFLY_TOKEN "$FT" && echo "Firefly-token bewaard in de .env"
+fi
+
+# Alles staat nu in de .env: de oude losse bestanden opruimen
+for f in "$HOME/.marc-os.conf" "$HOME/.marc-os-token" "$HOME/.marc-os-firefly-token"; do
+  [[ -f "$f" ]] && rm -f "$f" && echo "Opgeruimd: $f (staat nu in de .env)"
+done
 
 mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs" "$b"
 cat >"$PLIST" <<P
