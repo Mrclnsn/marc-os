@@ -148,9 +148,9 @@ Voorstel: beide samen in één gesprek, vóór gesprek 14. Startprompt staat hie
 
 **Architectuur (al besloten op 1 december).** Firefly III blijft het grootboek en gaat naar de VPS. De logica van de backend en de SQLite-tabellen van het Huishoudboekje gaan naar Marc OS en Postgres, per deel met de bestaande tests mee. De schermen komen in de stijl van Marc OS. De Moneybird-code wordt hergebruikt.
 
-**Open architectuurkeuzes (2 december, wachten op Marc).**
+**Architectuurkeuzes (besloten door Marc op 2 december, alle vijf voorstellen akkoord).**
 
-| Keuze | Voorstel |
+| Keuze | Besluit |
 |---|---|
 | Wanneer Firefly naar de VPS | Meteen, als G0. Zolang Firefly op de Mac draait kan Marc OS alleen lezen, niet indelen. De app van het Huishoudboekje op de Mac praat tot de afbouw met Firefly op de VPS (via Tailscale) |
 | Inloggen | Tweede stap (TOTP, zoals het Huishoudboekje) in Marc OS vóórdat bankgegevens en aangiftestukken online staan. Firefly en de importer krijgen geen openbaar adres |
