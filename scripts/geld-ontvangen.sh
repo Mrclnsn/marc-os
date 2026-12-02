@@ -103,7 +103,7 @@ tar -xzf "$STAGE/app.tar.gz" -C geld/overzetten
 docker compose run --rm migrate npx tsx scripts/hb-migrate.ts /data/geld/overzetten --opnieuw
 
 say "Afronden"
-docker compose exec -T -u root app sh -c 'chown -R app:app /data/geld/importer /data/geld/requests && chmod -R a+rX /data/geld' || true
+bash scripts/geld-rechten.sh || echo "  Let op: de bestandsrechten van Geld privé zijn niet gezet, de bankimport kan mislukken" >&2
 # Herstart: Marc OS meldt zich opnieuw aan bij Firefly (webhook) met de teruggezette gegevens
 docker compose restart app >/dev/null
 rm -rf geld/overzetten "$STAGE"

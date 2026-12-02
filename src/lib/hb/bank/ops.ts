@@ -8,6 +8,7 @@ export interface OpsJob {
   last_error: string | null;
   last_message?: string | null;
   last_try?: string | null;
+  running?: boolean;
 }
 export type OpsStatus = ({ updated: string } & Record<string, OpsJob | string>) | null;
 

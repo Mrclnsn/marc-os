@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AppContext } from '../context';
 import { getSetting, setSetting } from '../db/index';
@@ -48,11 +48,15 @@ export function readConfig(ctx: AppContext, file: string): ImporterConfig {
   return JSON.parse(readFileSync(join(ctx.config.IMPORTER_CONFIG_DIR, file), 'utf8')) as ImporterConfig;
 }
 
-/** Writes a configuration atomically and keeps the previous version as <file>.bak. */
+/**
+ * Writes a configuration atomically and keeps the previous version as <file>.bak.
+ * The importer runs as another user and reads it through the group of the folder (setgid, see scripts/geld-rechten.sh); others get nothing.
+ */
 export function writeConfig(ctx: AppContext, file: string, cfg: ImporterConfig) {
   const full = join(ctx.config.IMPORTER_CONFIG_DIR, file);
   if (existsSync(full)) copyFileSync(full, `${full}.bak`);
-  writeFileSync(`${full}.tmp`, JSON.stringify(cfg, null, 4) + '\n', { mode: 0o600 });
+  writeFileSync(`${full}.tmp`, JSON.stringify(cfg, null, 4) + '\n');
+  chmodSync(`${full}.tmp`, 0o640);
   renameSync(`${full}.tmp`, full);
 }
 

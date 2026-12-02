@@ -26,19 +26,21 @@ log() { printf '%s [scheduler] %s\n' "$(date '+%F %T')" "$*"; }
 hour_now() { echo $((10#$(date +%H))); }
 
 write_status() {
-  local job ok err json msg try
+  local job ok err json msg try run
   json=$(jq -n --arg u "$(date -Iseconds)" '{updated: $u}')
   for job in firefly-cron import; do
     ok=$(cat "$STATE/$job.ok" 2>/dev/null || true)
     err=$(cat "$STATE/$job.err" 2>/dev/null || true)
     msg=$(cat "$STATE/$job.msg" 2>/dev/null || true)
     try=$(cat "$STATE/$job.try" 2>/dev/null || true)
+    run=false; [ -f "$STATE/$job.running" ] && run=true
     [ -n "$try" ] && try=$(date -d "@$try" -Iseconds)
-    json=$(jq --arg j "$job" --arg ok "$ok" --arg err "$err" --arg msg "$msg" --arg try "$try" \
+    json=$(jq --arg j "$job" --arg ok "$ok" --arg err "$err" --arg msg "$msg" --arg tried "$try" --argjson run "$run" \
       '.[$j] = {last_success: (if $ok == "" then null else $ok end),
                 last_error:   (if $err == "" then null else $err end),
                 last_message: (if $msg == "" then null else $msg end),
-                last_try:     (if $try == "" then null else $try end)}' <<<"$json")
+                last_try:     (if $tried == "" then null else $tried end),
+                running:      $run}' <<<"$json")
   done
   printf '%s\n' "$json" > "$STATE/status.json.tmp" && mv "$STATE/status.json.tmp" "$STATE/status.json"
 }
@@ -47,6 +49,8 @@ write_status() {
 run_job() {
   local name=$1 script=$2 output rc
   date +%s > "$STATE/$name.try"
+  : > "$STATE/$name.running"
+  write_status
   log "start $name"
   output=$(bash "$JOBS/$script" 2>&1); rc=$?
   printf '%s\n' "$output" | sed "s/^/  [$name] /"
@@ -60,6 +64,7 @@ run_job() {
     printf '%s exit %s: %s\n' "$(date '+%F %T')" "$rc" "$(printf '%s' "$output" | tail -n 1)" > "$STATE/$name.err"
     log "FAILED $name (exit $rc), retry in ${RETRY_MIN} min"
   fi
+  rm -f "$STATE/$name.running"
   write_status
   return $rc
 }
@@ -112,6 +117,7 @@ if [ "${1:-}" = "run" ]; then
 fi
 
 log "started (cron ${CRON_HOUR:-5}h, import ${IMPORT_HOUR:-6}h, TZ ${TZ:-UTC})"
+rm -f "$STATE"/*.running # van een afgebroken run
 write_status
 while true; do
   daily firefly-cron "${CRON_HOUR:-5}" firefly-cron.sh
