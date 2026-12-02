@@ -118,6 +118,20 @@ Aansluitpunten uit gesprek 13 (voor later):
 | Gewoontes intuïtiever: dagen, optioneel dagdeel of tijdstip met herinnering, Vandaag per dagdeel (25 november) | `6f0b705` (migratie 0015) |
 | Braindump met tekst en bijlagen; bijlagen bij notities, taken, projecten en bronnen (1 december) | `cb34adc` (migratie 0016) |
 
+### Donker design hele app (2 december, klaar)
+
+| Wat | PR |
+|---|---|
+| Basis: kleuren, bouwstenen (ui.tsx), menu, inloggen; licht thema weg | #25 |
+| Vandaag, Hermes, inbox | #26 |
+| Mijn dag, Dagplan, Focus, vegen op de telefoon | #27 |
+| Plannen: planning, projecten, doelen, reviews | #28 |
+| Werk: klanten, klant (tabs), pipeline (bord), offerte, afspraken, uren, aangiftes, geld zakelijk | #29 |
+| Gezondheid en leven | #30 |
+| Thuis en kennis, fix dubbele MCP-tool | #31 |
+
+Geld privé, aangifte IB en overstap bouwt de Huishoudboekje-thread in hetzelfde design. Na deploy (update.sh op de VPS) testen op Mac en telefoon.
+
 ### Open voorstellen (wachten op een besluit van Marc)
 
 | Voorstel | Wat |
