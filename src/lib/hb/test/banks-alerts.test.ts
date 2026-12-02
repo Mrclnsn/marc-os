@@ -218,6 +218,20 @@ describe('bank links', () => {
   });
 });
 
+describe('bank link removal', () => {
+  it('removes a link: the configuration is set aside and the link leaves the list', async () => {
+    const imp = h.ctx.config.IMPORTER_CONFIG_DIR;
+    writeFileSync(join(imp, 'triodos.json'), JSON.stringify({ version: 3, flow: 'eb', enable_banking_bank: 'Triodos', accounts: { 'uid-t': 204 } }));
+    const t = (await h.get('/api/banks')).json().connections.find((c: { bank: string }) => c.bank === 'Triodos');
+    expect(t).toBeTruthy();
+    expect((await h.send('DELETE', `/api/banks/${t.id}`)).statusCode).toBe(200);
+    expect(existsSync(join(imp, 'triodos.json'))).toBe(false);
+    expect(existsSync(join(imp, 'triodos.json.verwijderd-2026-10-19'))).toBe(true);
+    expect((await h.get('/api/banks')).json().connections.some((c: { bank: string }) => c.bank === 'Triodos')).toBe(false);
+    expect((await h.send('DELETE', `/api/banks/${t.id}`)).statusCode).toBe(404);
+  });
+});
+
 describe('alerts', () => {
   it('raises alerts once per situation and resolves them when the situation is over', async () => {
     writeFileSync(h.ctx.config.OPS_STATUS_PATH, JSON.stringify({ updated: 'x', import: { last_success: '2026-10-18', last_error: '2026-10-19 06:05:00 exit 1: importer errors:', last_message: null } }));

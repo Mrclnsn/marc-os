@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { type BackfillStatus, startBackfill } from './backfill';
 import { addDays } from '../import/coverage';
@@ -43,6 +43,23 @@ export async function bankRoutes(app: FastifyInstance, ctx: AppContext): Promise
   });
 
   app.post('/api/banks/import', async () => ({ requested: requestImport(ctx) }));
+
+  /**
+   * Koppeling verwijderen: de importinstelling gaat opzij (<bestand>.verwijderd-<datum>, niet meer
+   * ingelezen door de importer of de app) en de koppeling verdwijnt uit de lijst. Boekingen die al in
+   * Firefly staan blijven staan; de rekening zelf ook.
+   */
+  app.delete('/api/banks/:id', async (req, reply) => {
+    const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
+    const row = await ctx.db.prepare('SELECT * FROM bank_connection WHERE id = ?').get(id) as ConnectionRow | undefined;
+    if (!row) return reply.code(404).send({ error: 'Onbekende koppeling.' });
+    const dir = ctx.config.IMPORTER_CONFIG_DIR;
+    const full = join(dir, row.config_file);
+    // Alleen bestanden binnen de map met importinstellingen
+    if (full.startsWith(join(dir) + '/') && existsSync(full)) renameSync(full, `${full}.verwijderd-${ctx.now().toISOString().slice(0, 10)}`);
+    await ctx.db.prepare('DELETE FROM bank_connection WHERE id = ?').run(id);
+    return { ok: true };
+  });
 
   app.post('/api/banks/refresh', async () => {
     await refreshConsents(ctx, true);

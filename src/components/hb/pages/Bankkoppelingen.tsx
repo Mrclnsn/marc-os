@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router';
 import { Icon } from '../components/Icons';
 import { Notice, PageHead } from '../components/Shell';
 import { TransactionUpload } from '../components/TransactionUpload';
-import { errorText, get, post } from '../lib/api';
+import { api, errorText, get, post } from '../lib/api';
 import { shortDate } from '../lib/hooks';
 
 interface Connection {
@@ -256,7 +256,52 @@ function Psd2Card({ c, canRenew, onRenew }: { c: Connection; canRenew: boolean; 
           Vernieuwen
         </button>
       </div>
+      <RemoveConnection c={c} />
     </article>
+  );
+}
+
+/** Koppeling verwijderen, met een tweede klik als bevestiging. Boekingen blijven staan. */
+function RemoveConnection({ c }: { c: Connection }) {
+  const qc = useQueryClient();
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const remove = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/api/hb/banks/${c.id}`, { method: 'DELETE' });
+      await qc.invalidateQueries({ queryKey: ['banks'] });
+    } catch (err) {
+      setError(errorText(err));
+      setBusy(false);
+    }
+  };
+  if (!ask)
+    return (
+      <div>
+        <button className="btn ghost" type="button" onClick={() => setAsk(true)} style={{ color: 'var(--bad)' }}>
+          Koppeling verwijderen
+        </button>
+      </div>
+    );
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, borderTop: '1px solid var(--lijn)', paddingTop: 14 }}>
+      <b>{c.bank} verwijderen?</b>
+      <span className="label">
+        De dagelijkse import stopt voor {c.accounts.map((a) => a.name).join(', ') || 'deze rekening'}. Boekingen die al binnen zijn blijven staan, net als de rekening zelf. Later opnieuw koppelen kan altijd via Bank toevoegen.
+      </span>
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <button className="btn" type="button" disabled={busy} onClick={() => void remove()} style={{ background: 'var(--bad)', borderColor: 'var(--bad)' }}>
+          {busy ? 'Verwijderen…' : 'Ja, verwijderen'}
+        </button>
+        <button className="btn ghost" type="button" disabled={busy} onClick={() => setAsk(false)}>
+          Annuleren
+        </button>
+      </div>
+      {error && <span className="bad">{error}</span>}
+    </div>
   );
 }
 
@@ -358,6 +403,7 @@ function ManualCard({ c, uploadEnabled }: { c: Connection; uploadEnabled: boolea
         </div>
       )}
       <span className="label">Configuratie: {c.configFile}. Komt deze bank bij Enable Banking, dan kan hij mee in de dagelijkse import.</span>
+      <RemoveConnection c={c} />
     </article>
   );
 }
