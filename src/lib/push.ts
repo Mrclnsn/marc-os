@@ -23,6 +23,7 @@ export const PUSH_KINDS = {
   routines: { label: "Routines van Hermes", description: "Als de ochtendbriefing, dagafsluiting, weekreview of een andere vaste routine klaar is (per routine aan te zetten op Hermes → Routines)." },
   assistant: { label: "Van Claude en Hermes", description: "Meldingen die de assistent via de MCP-koppeling stuurt (send_push)." },
   prices: { label: "Prijzen", description: "Als iets op je verlanglijst flink goedkoper wordt of onder je doelprijs zakt (elke ochtend gecontroleerd)." },
+  geld: { label: "Geld privé", description: "Budget bijna op of over, tegoed dat verloopt, vaste lasten om te bevestigen, bankkoppeling die afloopt en boekingen die op indelen wachten." },
   system: { label: "Systeem", description: "Als de nachtelijke back-up of export mislukt, of de Mac de back-up een paar dagen niet heeft opgehaald." },
 } as const;
 export type PushKind = keyof typeof PUSH_KINDS;
@@ -371,17 +372,20 @@ export async function blockReminderMessages(): Promise<PushMessage[]> {
 
 export const BACKUP_DIR = process.env.BACKUP_DIR ?? "/backups";
 const BACKUP_RE = /^marcos-(\d{4}-\d{2}-\d{2})\.sql\.gz\.enc$/;
+/** Geld privé: Firefly-database, bijlagen en importconfiguraties in één versleuteld bestand. */
+const GELD_BACKUP_RE = /^geld-(\d{4}-\d{2}-\d{2})\.tar\.gz\.enc$/;
 
 export type BackupFile = { name: string; date: string; bytes: number; modified: string };
 
 /** Versleutelde back-ups op de VPS, nieuwste eerst. Leeg als de map niet bestaat (lokaal). */
-export function listBackups(): BackupFile[] {
+export function listBackups(kind: "marcos" | "geld" = "marcos"): BackupFile[] {
+  const re = kind === "geld" ? GELD_BACKUP_RE : BACKUP_RE;
   try {
     return readdirSync(BACKUP_DIR)
-      .filter((n) => BACKUP_RE.test(n))
+      .filter((n) => re.test(n))
       .map((name) => {
         const st = statSync(join(BACKUP_DIR, name));
-        return { name, date: name.match(BACKUP_RE)![1], bytes: st.size, modified: st.mtime.toISOString() };
+        return { name, date: name.match(re)![1], bytes: st.size, modified: st.mtime.toISOString() };
       })
       .sort((a, b) => b.name.localeCompare(a.name));
   } catch {
@@ -390,7 +394,7 @@ export function listBackups(): BackupFile[] {
 }
 
 export function isBackupName(name: string) {
-  return BACKUP_RE.test(name);
+  return BACKUP_RE.test(name) || GELD_BACKUP_RE.test(name);
 }
 
 export type BackupPull = { at: string; file: string };

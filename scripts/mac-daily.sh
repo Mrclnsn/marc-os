@@ -38,6 +38,21 @@ else
 fi
 find "$BACKUP_DIR" -maxdepth 1 -name 'marcos-*.sql.gz.enc' -mtime +"$KEEP_DAYS" -delete
 
+# Geld privé (Firefly op de VPS): alleen als die back-up er is. Een fout hier stopt de rest niet.
+if gname=$(curl -fsS --retry 2 --retry-delay 20 -H "Authorization: Bearer $TOKEN" "$URL/api/export/backup?latest=1&soort=geld" 2>/dev/null); then
+  if [[ "$gname" =~ ^geld-[0-9]{4}-[0-9]{2}-[0-9]{2}\.tar\.gz\.enc$ && ! -f "$BACKUP_DIR/$gname" ]]; then
+    tmp="$BACKUP_DIR/.download-geld.tmp"
+    if curl -fsS --retry 3 --retry-delay 20 -H "Authorization: Bearer $TOKEN" "$URL/api/export/backup?file=$gname" -o "$tmp" && [[ "$(head -c 8 "$tmp")" == "Salted__" ]]; then
+      mv "$tmp" "$BACKUP_DIR/$gname"
+      log "Back-up Geld privé opgehaald: $gname ($(du -h "$BACKUP_DIR/$gname" | cut -f1))"
+    else
+      rm -f "$tmp"
+      log "MISLUKT: back-up Geld privé $gname ophalen"
+    fi
+  fi
+fi
+find "$BACKUP_DIR" -maxdepth 1 -name 'geld-*.tar.gz.enc' -mtime +"$KEEP_DAYS" -delete
+
 if [[ -n "$OBSIDIAN_DIR" ]]; then
   MARC_OS_URL="$URL" MARC_OS_TOKEN="$TOKEN" bash "$HERE/obsidian-mac.sh" "$OBSIDIAN_DIR" || fail "Obsidian-export mislukt"
 fi

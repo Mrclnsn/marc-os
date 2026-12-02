@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Vaste taken van Marc OS op de VPS. Wordt aangeroepen vanuit /etc/cron.d/marc-os (zie scripts/install-cron.sh).
 #
-#   bash scripts/cron.sh backup        versleutelde database-back-up (03:15), daarna controle en zo nodig melding
+#   bash scripts/cron.sh backup        versleutelde database-back-up (03:15), met Geld privé (Firefly) als dat draait; daarna controle
 #   bash scripts/cron.sh second-brain  links, zoekindex en Obsidian-export bijwerken (03:45)
 #   bash scripts/cron.sh morning       pushmelding ochtendoverzicht (werkdagen 07:30)
 #   bash scripts/cron.sh deadlines     pushmelding deadlines (09:00)
@@ -71,6 +71,28 @@ case "$JOB" in
     find backups -maxdepth 1 -name 'marcos-*.sql.gz*' -mtime +30 -delete
     find backups -maxdepth 1 -name 'marcos-*.sql.gz' -delete
     log "OK $out ($(du -h "$out" | cut -f1))"
+    # Geld privé: Firefly-database, bijlagen en de map geld (importconfiguraties, sleutels) in één bestand
+    if docker compose ps --status running --services | grep -qx firefly-db; then
+      gwork=$(mktemp -d)
+      gtmp="backups/.geld-$day.tmp"
+      gout="backups/geld-$day.tar.gz.enc"
+      if docker compose exec -T firefly-db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb-dump -u root --single-transaction --quick --routines --triggers --hex-blob --databases firefly' | gzip -9 >"$gwork/firefly.sql.gz" &&
+        gunzip -c "$gwork/firefly.sql.gz" | head -c 2000 | grep -q "MariaDB dump" &&
+        docker compose exec -T firefly tar -C /var/www/html/storage -czf - upload >"$gwork/firefly-upload.tar.gz" &&
+        tar -C geld --exclude=./ops -czf "$gwork/geld-map.tar.gz" . &&
+        tar -C "$gwork" -cf - . | gzip -9 | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt -pass env:BACKUP_PASSPHRASE >"$gtmp" &&
+        openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass env:BACKUP_PASSPHRASE <"$gtmp" | gunzip -t 2>/dev/null; then
+        mv "$gtmp" "$gout"
+        chmod 644 "$gout"
+        find backups -maxdepth 1 -name 'geld-*.tar.gz.enc' -mtime +30 -delete
+        log "OK $gout ($(du -h "$gout" | cut -f1))"
+      else
+        rm -f "$gtmp"
+        rm -rf "$gwork"
+        fail "Back-up Geld privé mislukt" "dump van Firefly of versleutelen ging fout, zie logs/cron.log op de VPS"
+      fi
+      rm -rf "$gwork"
+    fi
     log "controle: $(notify backupcheck)"
     ;;
 

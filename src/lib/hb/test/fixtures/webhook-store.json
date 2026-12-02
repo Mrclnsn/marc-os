@@ -1,0 +1,6 @@
+{
+    "body": "{\"uuid\":\"8f0c7c2e-1a2b-4c3d-9e8f-001122334455\",\"user_id\":1,\"user_group_id\":1,\"trigger\":\"STORE_TRANSACTION\",\"response\":\"TRANSACTIONS\",\"url\":\"http:\\/\\/backend:3000\\/webhooks\\/firefly\",\"version\":\"v1\",\"content\":{\"id\":501,\"created_at\":\"2026-10-20T06:01:02+02:00\",\"updated_at\":\"2026-10-20T06:01:02+02:00\",\"user\":1,\"group_title\":null,\"transactions\":[{\"user\":1,\"transaction_journal_id\":\"601\",\"type\":\"withdrawal\",\"date\":\"2026-10-19T00:00:00+02:00\",\"amount\":\"25.000000000000\",\"currency_code\":\"EUR\",\"description\":\"Gift KWF Kankerbestrijding \\/ oktober \\u2013 caf\\u00e9\",\"source_id\":\"204\",\"source_name\":\"Rabo priv\\u00e9\",\"source_iban\":\"NL00RABO0000000000\",\"source_type\":\"Asset account\",\"destination_id\":\"900\",\"destination_name\":\"KWF Kankerbestrijding\",\"destination_iban\":null,\"destination_type\":\"Expense account\",\"category_id\":\"\",\"category_name\":null,\"budget_id\":\"\",\"tags\":[],\"notes\":null}],\"links\":[{\"rel\":\"self\",\"uri\":\"\\/transactions\\/501\"}]}}",
+    "signature": "t=1792476062,v1=fb468b66f050426e1f3a5d0024c0fb972f0d501eb2c96d7ac9bb4a3ba82c3a0b",
+    "secret": "test-webhook-secret",
+    "timestamp": 1792476062
+}

@@ -16,6 +16,8 @@ import { writeTools } from "@/lib/mcp";
 import { getHealthToken, listHealthImports } from "@/lib/health";
 import { PUSH_KIND_KEYS, PUSH_KINDS, getPushPrefs, lastBackupPull, listBackups, listDevices, vapidPublicKey } from "@/lib/push";
 import { KPI_KEYS, KPIS, MODULE_KEYS, MODULES, getHiddenKpis, getModules } from "@/lib/settings";
+import { mfaStatus } from "@/lib/mfa";
+import { SecuritySettings } from "@/components/security-settings";
 
 export default async function SettingsPage() {
   const [modules, hidden, brain, devices, pushPrefs, publicKey, pull, feeds, healthToken, healthImports] = await Promise.all([
@@ -30,7 +32,7 @@ export default async function SettingsPage() {
     getHealthToken(),
     listHealthImports(8),
   ]);
-  const [hermes, autoTools, tools, wa] = await Promise.all([hermesStatus(true), getAutoTools(), writeTools(), whatsappStatus()]);
+  const [hermes, autoTools, tools, wa, mfa] = await Promise.all([hermesStatus(true), getAutoTools(), writeTools(), whatsappStatus(), mfaStatus()]);
   const hermesCfg = hermesConfig();
   const backups = listBackups();
   const host = process.env.DOMAIN ?? (await headers()).get("host") ?? "os.marclonsain.nl";
@@ -143,6 +145,11 @@ export default async function SettingsPage() {
         <p className="text-xs text-steen">
           Welke blokken een herinnering geven, kies je per blok op <Link href="/planning/dagritme" className="underline decoration-lijn underline-offset-2 hover:decoration-nacht">Planning → Dagritme</Link>.
         </p>
+      </section>
+
+      <section id="beveiliging" className="scroll-mt-8 space-y-3">
+        <SectionTitle>Beveiliging</SectionTitle>
+        <SecuritySettings enabled={mfa.enabled} enabledAt={mfa.enabledAt} recoveryLeft={mfa.recoveryLeft} />
       </section>
 
       <section id="backups" className="scroll-mt-8 space-y-3">

@@ -31,7 +31,11 @@ else
 fi
 
 bold "4/5 Bouwen en herstarten (migraties draaien vanzelf)"
+# Geld privé: map voor importconfiguraties, sleutels en de status van de planner
+mkdir -p geld/importer geld/secrets geld/ops geld/requests
 docker compose up -d --build --remove-orphans
+# De app (gebruiker app) schrijft importconfiguraties en verzoeken; importer en planner lezen ze
+docker compose exec -T -u root app sh -c 'chown -R app:app /data/geld/importer /data/geld/requests && chmod -R a+rX /data/geld' || true
 
 bold "5/5 Controle"
 for i in $(seq 1 60); do

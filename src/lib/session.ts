@@ -20,8 +20,9 @@ export async function createSessionToken() {
 export async function verifySessionToken(token: string | undefined): Promise<boolean> {
   if (!token) return false;
   try {
-    await jwtVerify(token, key(), { algorithms: ["HS256"] });
-    return true;
+    // Alleen echte sessies: andere tokens met dezelfde sleutel (tweede stap, onthouden apparaat) tellen niet
+    const { payload } = await jwtVerify(token, key(), { algorithms: ["HS256"] });
+    return payload.sub === "owner";
   } catch {
     return false;
   }

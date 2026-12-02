@@ -24,7 +24,12 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgres://marcos:${POSTGRES_PASSWORD}@db:5432/marcos
+      GELD_DATA_DIR: /data/geld
+      GELD_APP_ORIGIN: https://${DOMAIN:-localhost}
     command: ["npx", "tsx", "scripts/migrate.ts"]
+    volumes:
+      # Geld privé: beheercommando's (scripts/hb-cli.ts) lezen hier hun bestanden
+      - ./geld:/data/geld
     depends_on:
       db:
         condition: service_healthy
@@ -42,6 +47,8 @@ services:
     volumes:
       # Versleutelde back-ups, alleen lezen: de Mac haalt ze op via /api/export/backup
       - ./backups:/backups:ro
+      # Geld privé: importconfiguraties van de banken, sleutels (Enable Banking), status van de planner
+      - ./geld:/data/geld
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -104,6 +111,109 @@ services:
         limits:
           memory: 2G
 
+  # ---- Geld privé (2 december): Firefly III, de Data Importer en hun planner ----
+  # Staat aan met "geld" in COMPOSE_PROFILES (.env). Niets hiervan heeft een poort naar buiten:
+  # de app praat intern met Firefly (http://firefly:8080), Firefly meldt nieuwe boekingen intern terug.
+  firefly-db:
+    image: mariadb:11.4
+    profiles: ["geld"]
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Amsterdam
+      MARIADB_DATABASE: firefly
+      MARIADB_USER: firefly
+      MARIADB_PASSWORD: ${FIREFLY_DB_PASSWORD:-}
+      MARIADB_ROOT_PASSWORD: ${FIREFLY_DB_ROOT_PASSWORD:-}
+      MARIADB_AUTO_UPGRADE: "1"
+    volumes:
+      - firefly-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  firefly:
+    image: fireflyiii/core:version-6.7.9
+    profiles: ["geld"]
+    restart: unless-stopped
+    depends_on:
+      firefly-db:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      # Dezelfde APP_KEY als op de Mac, anders zijn de bijlagen niet meer te lezen
+      APP_KEY: ${FIREFLY_APP_KEY:-}
+      APP_URL: http://firefly:8080
+      SITE_OWNER: ${FIREFLY_SITE_OWNER:-admin@localhost}
+      TZ: Europe/Amsterdam
+      DEFAULT_LANGUAGE: nl_NL
+      DEFAULT_LOCALE: equal
+      TRUSTED_PROXIES: "**"
+      DB_CONNECTION: mysql
+      DB_HOST: firefly-db
+      DB_PORT: "3306"
+      DB_DATABASE: firefly
+      DB_USERNAME: firefly
+      DB_PASSWORD: ${FIREFLY_DB_PASSWORD:-}
+      STATIC_CRON_TOKEN: ${FIREFLY_CRON_TOKEN:-}
+      ALLOW_WEBHOOKS: "true"
+      LOG_CHANNEL: stack
+      APP_LOG_LEVEL: notice
+      AUDIT_LOG_LEVEL: emergency
+      MAIL_MAILER: log
+      ENABLE_EXTERNAL_MAP: "false"
+      ENABLE_EXCHANGE_RATES: "false"
+    volumes:
+      - firefly-upload:/var/www/html/storage/upload
+
+  importer:
+    image: fireflyiii/data-importer:version-2.3.5
+    profiles: ["geld"]
+    restart: unless-stopped
+    depends_on: [firefly]
+    environment:
+      TZ: Europe/Amsterdam
+      FIREFLY_III_URL: http://firefly:8080
+      FIREFLY_III_ACCESS_TOKEN: ${FIREFLY_IMPORTER_TOKEN:-}
+      TRUSTED_PROXIES: "**"
+      ENABLE_BANKING_APP_ID: ${ENABLE_BANKING_APP_ID:-}
+      ENABLE_BANKING_PRIVATE_KEY_FILE: /secrets/enablebanking.pem
+      CAN_POST_AUTOIMPORT: "true"
+      CAN_POST_FILES: "true"
+      AUTO_IMPORT_SECRET: ${GELD_AUTO_IMPORT_SECRET:-}
+      IMPORT_DIR_ALLOWLIST: /import
+      JSON_CONFIGURATION_DIR: /import
+      # debug zet transactiegegevens in de logboeken
+      LOG_LEVEL: notice
+      LOG_RETURN_JSON: "false"
+    volumes:
+      - ./geld/importer:/import
+      - ./geld/secrets:/secrets:ro
+      - importer-logs:/var/www/html/storage/logs
+
+  # Planner: dagelijks Firefly-cron (05:00) en bankimport (06:00), en "Nu importeren" vanuit de app.
+  # De back-up van Firefly maakt scripts/cron.sh backup (versleuteld, naast die van Marc OS).
+  geld-ops:
+    build: ./geld-ops
+    profiles: ["geld"]
+    restart: unless-stopped
+    depends_on: [firefly, importer]
+    environment:
+      TZ: Europe/Amsterdam
+      STATIC_CRON_TOKEN: ${FIREFLY_CRON_TOKEN:-}
+      AUTO_IMPORT_SECRET: ${GELD_AUTO_IMPORT_SECRET:-}
+      FIREFLY_III_ACCESS_TOKEN: ${FIREFLY_IMPORTER_TOKEN:-}
+      CRON_HOUR: "5"
+      IMPORT_HOUR: "6"
+    volumes:
+      - ./geld-ops/jobs:/ops/jobs:ro
+      - ./geld/ops:/state
+      - ./geld/importer:/backup-src/importer:ro
+      - ./geld/requests:/requests:ro
+      - importer-logs:/importer-logs:ro
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -122,6 +232,9 @@ services:
 
 volumes:
   db-data:
+  firefly-db:
+  firefly-upload:
+  importer-logs:
   stt-models:
   caddy-data:
   caddy-config:

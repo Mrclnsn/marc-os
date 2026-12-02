@@ -2367,11 +2367,28 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
     {
       title: "Privégeld",
       description:
-        "Privé inkomsten, uitgaven en wat over bleef in een maand (month YYYY-MM, standaard deze maand), per categorie met het gemiddelde van de drie maanden ervoor, de laatste 6 maanden, rekeningen met saldo, nettovermogen, grootste ontvangers en optioneel de boekingen (transactions=true). Bron: Huishoudboekje (Firefly III), dagelijks bijgewerkt.",
+        "Privé inkomsten, uitgaven en wat over bleef in een maand (month YYYY-MM, standaard deze maand): per categorie, budgetten, rekeningen met saldo, vermogen, meldingen, het aantal boekingen om te beoordelen en optioneel de boekingen (transactions=true). Bron: Geld privé in Marc OS (Firefly III); zonder Firefly op de VPS de dagelijkse kopie van de Mac.",
       inputSchema: { month: z.string().regex(/^\d{4}-\d{2}$/).optional(), transactions: z.boolean().optional() },
       annotations: { readOnlyHint: true },
     },
     async ({ month, transactions }) => {
+      // Geld privé draait in Marc OS (2 december): dan rechtstreeks uit de geldmodule
+      if (process.env.FIREFLY_TOKEN) {
+        const { hb } = await import("@/lib/hb/server");
+        const { app } = await hb();
+        const m = month ?? today().slice(0, 7);
+        const lastDay = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate();
+        const get = async (url: string) => {
+          const r = await app.inject({ method: "GET", url });
+          return r.statusCode === 200 ? r.json() : { error: r.json()?.error ?? `fout ${r.statusCode}` };
+        };
+        const [overview, review, tx] = await Promise.all([
+          get(`/api/reports/overview?month=${m}`),
+          get("/api/review/count"),
+          transactions ? get(`/api/transactions?start=${m}-01&end=${m}-${lastDay}&view=all`) : Promise.resolve(undefined),
+        ]);
+        return json({ source: "Geld privé (Marc OS)", month: m, overview, toReview: review, ...(tx ? { transactions: tx } : {}) });
+      }
       const o = await privfin.privateOverview(month ?? today().slice(0, 7));
       if (!o.hasData) return json({ connected: false, message: "Het Huishoudboekje is nog niet gekoppeld: FIREFLY_TOKEN in de .env van de map marc-os op de Mac zetten (of scripts/mac-install.sh draaien) en scripts/firefly-mac.sh laten draaien." });
       const e = (c: number) => c / 100;
