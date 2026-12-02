@@ -220,7 +220,7 @@ function lastLines(text: string): string[] {
 async function finishLink(ctx: AppContext, eb: EnableBanking, p: { connectionId: number | null; aspsp: { name: string; country: string }; vanaf: string | null; session: EbSession; add: Set<string> }) {
   const today = ctx.now().toISOString().slice(0, 10);
   const from = linkFrom(p.vanaf, today);
-  const r = await applySession(ctx, p.connectionId, p.aspsp, p.session, { add: p.add, openingDate: addDays(from, -1) });
+  const r = await applySession(ctx, p.connectionId, p.aspsp, p.session, { add: p.add, openingDate: addDays(from, -1), vanaf: p.vanaf });
   if (p.vanaf || r.linked.some((l) => l.created)) await startBackfill(ctx, eb, { file: r.file, bank: p.aspsp.name, vanaf: p.vanaf, linked: r.linked });
   else requestImport(ctx);
   return r;

@@ -73,6 +73,29 @@ function configFiles(ctx: AppContext): { file: string; method: 'psd2' | 'handmat
 const bankName = (s: string) => (s.length <= 3 ? s.toUpperCase() : s.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()));
 
 /** Brings bank_connection in line with the configuration files (added, changed, removed). */
+/**
+ * Days the daily import looks back: 30, or fewer when a link started at a recent "vanaf", so that
+ * nothing from before that day (already in the opening balance) comes in.
+ */
+export function importDays(vanaf: string | null, today: string): number {
+  if (!vanaf) return 30;
+  const days = Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${vanaf}T12:00:00Z`)) / 86_400_000);
+  return Math.max(0, Math.min(30, days));
+}
+
+const IMPORT_FROM = 'import_from:';
+
+/** Keeps the import window of a link with a recent start in step with the date (once it is 30 days, the setting goes). */
+async function settleImportWindow(ctx: AppContext, file: string, cfg: ImporterConfig): Promise<void> {
+  const vanaf = await getSetting(ctx.db, IMPORT_FROM + file);
+  if (!vanaf) return;
+  const days = importDays(vanaf, isoDate(ctx.now()));
+  if (cfg.date_range !== 'partial' || cfg.date_range_number !== days || cfg.date_range_unit !== 'd') {
+    writeConfig(ctx, file, { ...cfg, date_range: 'partial', date_range_number: days, date_range_unit: 'd' });
+  }
+  if (days >= 30) await ctx.db.prepare('DELETE FROM setting WHERE key = ?').run(IMPORT_FROM + file);
+}
+
 export async function syncConnections(ctx: AppContext): Promise<ConnectionRow[]> {
   const files = configFiles(ctx);
   const seen = new Set<string>();
@@ -82,6 +105,13 @@ export async function syncConnections(ctx: AppContext): Promise<ConnectionRow[]>
       cfg = readConfig(ctx, file);
     } catch {
       continue; // half-written or not JSON: skip, try again next time
+    }
+    if (method === 'psd2') {
+      try {
+        await settleImportWindow(ctx, file, cfg);
+      } catch {
+        /* not writable now: next time */
+      }
     }
     const isPsd2 = method === 'psd2' && cfg.flow === 'eb';
     const bank = cfg.enable_banking_bank || bankName(file.replace(/^manual\//, '').replace(/\.json$/, '').split(/[-_]/)[0]!);
@@ -208,7 +238,7 @@ export async function applySession(
   connectionId: number | null,
   aspsp: { name: string; country: string },
   s: EbSession,
-  opts: { add?: Set<string>; openingDate?: string } = {},
+  opts: { add?: Set<string>; openingDate?: string; vanaf?: string | null } = {},
 ) {
   if (!s.session_id) throw new Error('Enable Banking gaf geen sessie terug.');
   const assets = await ctx.ff.listAccounts('asset');
@@ -254,11 +284,14 @@ export async function applySession(
     add_import_tag: false,
     new_accounts: {},
     date_range: 'partial',
-    date_range_number: 30,
+    date_range_number: importDays(opts.vanaf ?? null, isoDate(ctx.now())),
     date_range_unit: 'd',
   };
   delete cfg.enable_banking_auth_id;
   writeConfig(ctx, file, cfg);
+  // A recent "vanaf": the import starts there and grows to 30 days (settleImportWindow).
+  if (cfg.date_range_number !== 30) await setSetting(ctx.db, IMPORT_FROM + file, opts.vanaf!);
+  else await ctx.db.prepare('DELETE FROM setting WHERE key = ?').run(IMPORT_FROM + file);
   await syncConnections(ctx);
   await ctx.db
     .prepare(`UPDATE bank_connection SET valid_until = ?, status = ?, checked_at = ?, note = ? WHERE config_file = ?`)

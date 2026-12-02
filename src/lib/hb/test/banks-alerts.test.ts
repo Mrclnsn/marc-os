@@ -308,11 +308,39 @@ describe('alerts', () => {
 });
 
 describe('link start date', () => {
-  it('never starts later than 30 days ago, because the daily import adds those days anyway', async () => {
+  it('starts at "vanaf", or 30 days back without it', async () => {
     const { linkFrom } = await import('../bank/backfill');
     expect(linkFrom(null, '2026-12-02')).toBe('2026-11-02');
-    expect(linkFrom('2026-12-02', '2026-12-02')).toBe('2026-11-02');
-    expect(linkFrom('2026-11-20', '2026-12-02')).toBe('2026-11-02');
+    expect(linkFrom('2026-12-01', '2026-12-02')).toBe('2026-12-01');
     expect(linkFrom('2026-01-01', '2026-12-02')).toBe('2026-01-01');
+  });
+
+  it('lets the daily import look back only to a recent "vanaf"', async () => {
+    const { importDays } = await import('../bank/service');
+    expect(importDays(null, '2026-12-02')).toBe(30);
+    expect(importDays('2026-12-01', '2026-12-02')).toBe(1);
+    expect(importDays('2026-12-02', '2026-12-02')).toBe(0);
+    expect(importDays('2026-12-01', '2027-01-15')).toBe(30);
+    expect(importDays('2026-01-01', '2026-12-02')).toBe(30);
+  });
+
+  it('a link from a recent day: the importer starts there and grows back to 30 days', async () => {
+    await h.send('POST', '/api/banks/connect', { aspsp: { name: 'Knab', country: 'NL' }, vanaf: '2026-10-17' });
+    const auth = ebCalls.filter((c) => c.path === '/auth').at(-1)!.body as { state: string };
+    const back = new URL((await h.app.inject({ method: 'GET', url: `/api/banks/callback?code=c9&state=${auth.state}` })).headers.location as string, 'https://x');
+    if (back.searchParams.get('koppeling') === 'kies') await h.send('POST', `/api/banks/pending/${back.searchParams.get('token')}`, { add: [] });
+    await backfillDone('knab.json');
+    const cfg = () => JSON.parse(readFileSync(join(h.ctx.config.IMPORTER_CONFIG_DIR, 'knab.json'), 'utf8'));
+    expect(cfg()).toMatchObject({ date_range: 'partial', date_range_number: 2, date_range_unit: 'd' });
+
+    const now = h.ctx.now;
+    h.ctx.now = () => new Date('2026-10-25T10:00:00Z');
+    await h.get('/api/banks');
+    expect(cfg().date_range_number).toBe(8);
+    h.ctx.now = () => new Date('2026-11-30T10:00:00Z');
+    await h.get('/api/banks');
+    expect(cfg().date_range_number).toBe(30);
+    expect(await h.ctx.db.prepare("SELECT 1 FROM setting WHERE key = 'import_from:knab.json'").get()).toBeUndefined();
+    h.ctx.now = now;
   });
 });
