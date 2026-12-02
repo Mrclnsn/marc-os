@@ -30,7 +30,7 @@ const KIND_LABEL: Record<string, string> = {
   routine: "routine",
   whatsapp: "whatsapp",
 };
-const ACTOR_LABEL: Record<string, string> = { hermes: "Hermes", claude: "Claude", marc: "Marc" };
+const ACTOR_LABEL: Record<string, string> = { hermes: "Chief of staff", claude: "Claude", marc: "Marc" };
 
 const fmt = (d: Date) => new Intl.DateTimeFormat("nl-NL", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Amsterdam" }).format(d);
 
@@ -41,7 +41,7 @@ export default async function HermesPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="AI-assistent" title="Hermes">
+      <PageHeader eyebrow="AI-assistent" title="Chief of staff">
         <span className="flex items-center gap-2 text-sm text-steen">
           <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${status.online ? "bg-nacht" : "border border-steen"}`} />
           {status.online ? "online" : status.configured ? "offline" : "nog niet geïnstalleerd"}
@@ -64,7 +64,7 @@ export default async function HermesPage({ searchParams }: { searchParams: Promi
 
       {!status.configured && (
         <p className="max-w-2xl text-sm text-steen">
-          Hermes installeren: op de VPS <code className="chip">bash /opt/marc-os/scripts/hermes-setup.sh</code>. Het script vraagt om een Anthropic API-sleutel en zet Hermes naast de app.
+          Chief of staff (Hermes) installeren: op de VPS <code className="chip">bash /opt/marc-os/scripts/hermes-setup.sh</code>. Het script vraagt om een Anthropic API-sleutel en zet hem naast de app.
         </p>
       )}
     </div>
@@ -110,7 +110,7 @@ async function QueueTab() {
       <section className="space-y-3">
         <SectionTitle aside={<ApproveAllButton count={open.length} />}>Wacht op akkoord</SectionTitle>
         {openViews.length === 0 ? (
-          <p className="text-sm text-steen">Niets om goed te keuren. Wat Hermes voorstelt, verschijnt hier en in de chat.</p>
+          <p className="text-sm text-steen">Niets om goed te keuren. Wat je chief of staff voorstelt, verschijnt hier en in de chat.</p>
         ) : (
           <div className="space-y-3">
             {openViews.map((p) => (
@@ -132,7 +132,7 @@ async function QueueTab() {
         )}
       </section>
       <p className="text-sm text-steen">
-        Welke acties Hermes zonder akkoord mag doen, stel je in op <Link href="/instellingen#hermes" className="underline">Instellingen → Hermes</Link>.
+        Welke acties je chief of staff zonder akkoord mag doen, stel je in op <Link href="/instellingen#hermes" className="underline">Instellingen → Chief of staff</Link>.
       </p>
     </div>
   );
@@ -185,7 +185,7 @@ async function RoutinesTab() {
       <section className="space-y-3">
         <SectionTitle aside={<span className="text-xs text-steen">elke 5 minuten gecontroleerd</span>}>Vaste routines</SectionTitle>
         <p className="max-w-3xl text-sm text-steen">
-          Hermes schrijft de tekst met de gegevens uit Marc OS; Marc OS slaat hem op bij Reviews en stuurt hem naar WhatsApp en/of als pushmelding. Wijzigingen (dagindeling, taken
+          Je chief of staff schrijft de tekst met de gegevens uit Marc OS; Marc OS slaat hem op bij Reviews en stuurt hem naar WhatsApp en/of als pushmelding. Wijzigingen (dagindeling, taken
           verschuiven) komen als voorstel in de akkoordwachtrij, met een nummer zodat je in WhatsApp met ja of nee kunt antwoorden. Werkdagen volgen je dagritme: op een vrije dag geen
           briefing. Was de VPS even weg, dan loopt een routine tot 3 uur later alsnog.
         </p>
@@ -237,13 +237,13 @@ async function RoutinesTab() {
         <SectionTitle>WhatsApp</SectionTitle>
         {wa.configured ? (
           <p className="text-sm text-grafiet">
-            Hermes is bereikbaar via WhatsApp voor {wa.number}. Status: <strong className="text-nacht">{WA_STATE[wa.state ?? ""] ?? wa.state ?? "onbekend"}</strong>
+            Je chief of staff is bereikbaar via WhatsApp voor {wa.number}. Status: <strong className="text-nacht">{WA_STATE[wa.state ?? ""] ?? wa.state ?? "onbekend"}</strong>
             {wa.error ? ` (${wa.error})` : ""}. Antwoord op voorstellen met <code className="chip">ja</code>, <code className="chip">ja 12</code>, <code className="chip">ja alles</code>,{" "}
             <code className="chip">nee 12: reden</code> of <code className="chip">pas aan 12: ...</code>.
           </p>
         ) : (
           <p className="text-sm text-steen">
-            Nog niet gekoppeld. Regel een apart nummer voor Hermes (bijv. prepaid) en draai op de VPS <code className="chip">bash /opt/marc-os/scripts/whatsapp-setup.sh</code>. Tot
+            Nog niet gekoppeld. Regel een apart nummer voor je chief of staff (bijv. prepaid) en draai op de VPS <code className="chip">bash /opt/marc-os/scripts/whatsapp-setup.sh</code>. Tot
             die tijd gaan de routines als pushmelding en staan ze bij Reviews.
           </p>
         )}

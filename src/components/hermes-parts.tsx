@@ -134,7 +134,7 @@ export function ProposalCard({ proposal, via = "app", compact = false }: { propo
         )}
         {open && mode === "reject" && (
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            <input className="input flex-1 text-sm" placeholder="Reden voor Hermes (mag leeg)" value={note} onChange={(e) => setNote(e.target.value)} autoFocus />
+            <input className="input flex-1 text-sm" placeholder="Reden voor je chief of staff (mag leeg)" value={note} onChange={(e) => setNote(e.target.value)} autoFocus />
             <button type="button" className="btn" disabled={pending} onClick={reject}>
               Afwijzen
             </button>
@@ -326,14 +326,14 @@ export function HermesChat({
     onThread?.(null);
   };
 
-  const offline = !status.configured ? "Hermes is nog niet geïnstalleerd op de VPS (bash /opt/marc-os/scripts/hermes-setup.sh)." : !status.online ? "Hermes reageert nu niet. Je bericht wordt wel geprobeerd." : null;
+  const offline = !status.configured ? "Je chief of staff (Hermes) is nog niet geïnstalleerd op de VPS (bash /opt/marc-os/scripts/hermes-setup.sh)." : !status.online ? "Je chief of staff reageert nu niet. Je bericht wordt wel geprobeerd." : null;
 
   return (
     <div className={`flex min-h-0 flex-col ${compact ? "h-full" : "h-[min(72dvh,760px)]"}`}>
       <div className="flex items-center justify-between gap-3 border-b border-lijn pb-2">
         <span className="flex items-center gap-2 text-xs text-steen">
           <span aria-hidden className={`h-2 w-2 rounded-full ${status.online ? "bg-nacht" : "border border-steen"}`} />
-          {status.online ? "Hermes online" : status.configured ? "Hermes offline" : "Hermes niet ingesteld"}
+          {status.online ? "Online" : status.configured ? "Offline" : "Niet ingesteld"}
         </span>
         <span className="flex items-center gap-2">
           {compact && threadId && (
@@ -351,7 +351,7 @@ export function HermesChat({
         {offline && <p className="rounded-sm border border-lijn bg-parel px-3 py-2 text-sm text-grafiet">{offline}</p>}
         {messages.length === 0 && (
           <div className="space-y-3 px-1">
-            <p className="text-sm text-steen">Vraag Hermes iets over je dag, taken, doelen of notities. Wat iets verandert, komt hier als voorstel om goed te keuren.</p>
+            <p className="text-sm text-steen">Vraag je chief of staff iets over je dag, taken, doelen of notities. Wat iets verandert, komt hier als voorstel om goed te keuren.</p>
             <div className="flex flex-wrap gap-2">
               {SUGGESTIONS.map((s) => (
                 <button key={s} type="button" className="btn text-left text-xs font-normal" onClick={() => send(s)} disabled={busy}>
@@ -374,7 +374,7 @@ export function HermesChat({
                   {(m.streaming ? m.liveTools ?? [] : m.tools).map(toolLabel).join(" · ")}
                 </p>
               )}
-              {m.content ? <Markdown text={m.content} /> : m.streaming ? <p className="animate-pulse text-sm text-steen">Hermes denkt na…</p> : null}
+              {m.content ? <Markdown text={m.content} /> : m.streaming ? <p className="animate-pulse text-sm text-steen">Even nadenken…</p> : null}
               {m.error && <p className="text-sm font-bold text-nacht">{m.error}</p>}
               {m.proposals.length > 0 && (
                 <div className="space-y-2">
@@ -398,7 +398,7 @@ export function HermesChat({
         <textarea
           className="input max-h-40 min-h-[44px] flex-1 resize-none"
           rows={1}
-          placeholder="Bericht aan Hermes"
+          placeholder="Bericht aan je chief of staff"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
@@ -465,7 +465,7 @@ export function HermesLauncher({ pending, status, timer = false }: { pending: nu
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label={`Chat met Hermes${pending ? `, ${pending} voorstellen wachten` : ""}`}
+        aria-label={`Chat met je chief of staff${pending ? `, ${pending} voorstellen wachten` : ""}`}
         className={`fixed ${timer ? "bottom-[calc(8.5rem+env(safe-area-inset-bottom))]" : "bottom-[calc(4.5rem+env(safe-area-inset-bottom))]"} right-4 z-20 grid h-12 w-12 place-items-center rounded-full border-2 border-nacht bg-vlak text-nacht shadow-lg transition-transform hover:scale-105 md:bottom-6 md:right-6`}
       >
         <Beeldmerk className="w-6" color="currentColor" strokeWidth={24} />
@@ -477,12 +477,12 @@ export function HermesLauncher({ pending, status, timer = false }: { pending: nu
         <div className="fixed inset-0 z-30 flex justify-end bg-black/30" onClick={() => setOpen(false)}>
           <aside
             role="dialog"
-            aria-label="Chat met Hermes"
+            aria-label="Chat met je chief of staff"
             className="flex h-dvh w-full flex-col bg-[var(--achtergrond)] px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-[calc(0.75rem+env(safe-area-inset-top))] shadow-2xl md:max-w-md md:border-l md:border-lijn"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-2">
-              <p className="hud-mono text-xs font-bold uppercase tracking-[0.16em] text-nacht">Hermes</p>
+              <p className="hud-mono text-xs font-bold uppercase tracking-[0.16em] text-nacht">Chief of staff</p>
               <span className="flex items-center gap-2">
                 {pending > 0 && (
                   <Link href="/hermes?tab=akkoord" className="btn-ghost text-xs" onClick={() => setOpen(false)}>

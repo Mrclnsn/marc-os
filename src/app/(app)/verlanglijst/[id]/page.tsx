@@ -97,7 +97,7 @@ export default async function WishPage({ params }: { params: Promise<{ id: strin
                 <a key={l.label} href={l.url} target="_blank" rel="noopener noreferrer" className="chip hover:bg-parel">{l.label} ↗</a>
               ))}
             </div>
-            <p className="text-xs text-steen">Gevonden? Plak de link hierboven bij Winkels. Hermes zoekt ook mee bij de wekelijkse prijsscan.</p>
+            <p className="text-xs text-steen">Gevonden? Plak de link hierboven bij Winkels. Je chief of staff zoekt ook mee bij de wekelijkse prijsscan.</p>
           </div>
         </Panel>
       </div>

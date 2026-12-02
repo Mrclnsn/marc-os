@@ -12,7 +12,7 @@ import { toMin } from "@/lib/rhythm-shared";
 export const metadata = { title: "Dagplan" };
 
 /**
- * Dagplan van Hermes (design v3, telefoon): de blokken van vandaag met wat erin staat, en wat Hermes
+ * Dagplan van je chief of staff (design v3, telefoon): de blokken van vandaag met wat erin staat, en wat Hermes
  * wil verplaatsen ("Verplaatst"). Plan goedkeuren voert alle plan_task-voorstellen in één keer uit.
  */
 export default async function DayPlanPage() {
@@ -29,11 +29,11 @@ export default async function DayPlanPage() {
   return (
     <PhoneShell active="plan">
       <header>
-        <p className="eyebrow">Hermes · voorstel</p>
+        <p className="eyebrow">Chief of staff · voorstel</p>
         <h1 className="mt-1 text-3xl font-bold leading-tight text-nacht">Dagplan</h1>
         <p className="mt-1 text-sm text-steen">
           {moves.length
-            ? `Hermes stelt ${moves.length} ${moves.length === 1 ? "wijziging" : "wijzigingen"} voor. Keur ze in één keer goed, of zeg per taak "niet doen".`
+            ? `Je chief of staff stelt ${moves.length} ${moves.length === 1 ? "wijziging" : "wijzigingen"} voor. Keur ze in één keer goed, of zeg per taak "niet doen".`
             : "Geen voorstellen open. Zo staat je dag nu."}
         </p>
       </header>

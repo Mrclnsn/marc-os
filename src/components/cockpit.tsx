@@ -152,10 +152,10 @@ export function BriefingPanel({ hud, briefing, auto, at, nowLabel }: { hud: bool
         <Orb hud={hud} />
         <div className="min-w-0 flex-1">
           <p className="hud-mono text-[11px] uppercase tracking-[0.18em] text-steen">
-            {briefing ? `Hermes · ${(briefing.heading ?? "briefing").toLowerCase()} ${at ?? ""}` : `Briefing · ${nowLabel}`}
+            {briefing ? `Chief of staff · ${(briefing.heading ?? "briefing").toLowerCase()} ${at ?? ""}` : `Briefing · ${nowLabel}`}
           </p>
           <p className="mt-2 whitespace-pre-wrap text-[16px] leading-relaxed text-nacht md:text-[17px]">{briefing ? briefing.body : auto}</p>
-          {!briefing && <p className="mt-2 text-xs text-steen">Automatisch samengesteld uit je taken en agenda. Op werkdagen schrijft Hermes hier om 07:30 je ochtendbriefing (Hermes → Routines).</p>}
+          {!briefing && <p className="mt-2 text-xs text-steen">Automatisch samengesteld uit je taken en agenda. Op werkdagen schrijft je chief of staff hier om 07:30 je ochtendbriefing (Chief of staff → Routines).</p>}
         </div>
       </div>
     </section>
@@ -188,7 +188,7 @@ export function AgentsPanel({ data }: { data: AgentsData }) {
   const hermes = status.online ? "actief" : status.configured ? "offline" : "gepland";
   const rows: { name: string; role: string; status: "actief" | "klaar" | "gepland" | "offline"; detail: string }[] = [
     {
-      name: "Hermes",
+      name: "Chief of staff",
       role: data.hermesLast ? data.hermesLast.summary : "Assistent in de app",
       status: hermes,
       detail: status.online ? (data.hermesLast ? ago(data.hermesLast.at) : "online") : status.configured ? "offline" : "installeren",
@@ -202,7 +202,7 @@ export function AgentsPanel({ data }: { data: AgentsData }) {
   const dot = (s: (typeof rows)[number]["status"]) =>
     s === "actief" ? "accent bg-nacht" : s === "klaar" ? "border border-nacht bg-transparent" : s === "offline" ? "border-2 border-nacht bg-transparent" : "border border-steen bg-transparent";
   return (
-    <Panel title="Hermes · agents" aside={<Link href="/hermes?tab=akkoord" className="hover:text-nacht">akkoord nodig: {data.pendingTotal}</Link>}>
+    <Panel title="Chief of staff · agents" aside={<Link href="/hermes?tab=akkoord" className="hover:text-nacht">akkoord nodig: {data.pendingTotal}</Link>}>
       <ul className="divide-y divide-lijn">
         {rows.map((a) => (
           <li key={a.name} className="flex items-center gap-3 px-4 py-2.5">
