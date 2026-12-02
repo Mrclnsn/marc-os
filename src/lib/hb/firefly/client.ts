@@ -120,6 +120,11 @@ export class FireflyClient {
     await this.request('DELETE', `/accounts/${id}`);
   }
 
+  /** Wist definitief alles wat in Firefly al verwijderd was. Niet terug te draaien. */
+  async purgeDeleted() {
+    await this.request('DELETE', '/data/purge');
+  }
+
   /** Transactions of one account between two dates (inclusive). */
   listAccountTransactions(id: string | number, start: string, end: string) {
     return this.listAll<FfTransactionGroup>(`/accounts/${id}/transactions`, { start, end });
