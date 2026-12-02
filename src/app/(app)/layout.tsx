@@ -1,11 +1,9 @@
-import { cookies } from "next/headers";
 import { Nav } from "@/components/nav";
 import { requireSession } from "@/lib/auth";
 import { getRunningTimer, inboxCount } from "@/lib/data";
-import { getModules, parseTheme, THEME_COOKIE } from "@/lib/settings";
+import { getModules } from "@/lib/settings";
 import { TimerBar } from "@/components/timer";
 import { ModulesProvider } from "@/components/modules-context";
-import { ThemeSwitch } from "@/components/theme-switch";
 import { MainFrame } from "@/components/main-frame";
 import { logoutAction } from "../actions";
 import { ServiceWorkerRegister } from "@/components/push-settings";
@@ -18,14 +16,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   await requireSession();
   const modules = await getModules();
   const [inbox, timer, pending] = await Promise.all([inboxCount(), modules.uren ? getRunningTimer() : Promise.resolve(null), pendingCount()]);
-  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   const footer = (
-    <div className="flex items-center justify-between gap-3">
-      <form action={logoutAction}>
-        <button className="text-xs text-white/50 transition-colors hover:text-white">Uitloggen</button>
-      </form>
-      <ThemeSwitch theme={theme} />
-    </div>
+    <form action={logoutAction}>
+      <button className="text-sm text-steen transition-colors hover:text-nacht">Uitloggen</button>
+    </form>
   );
   return (
     <ModulesProvider modules={modules}>

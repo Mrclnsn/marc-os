@@ -15,14 +15,15 @@ export function Beeldmerk({ className = "", color = "currentColor", strokeWidth 
   );
 }
 
-/** Paginakop met de lijn als ankerpunt. */
-export function PageHeader({ eyebrow, title, children }: { eyebrow?: React.ReactNode; title: React.ReactNode; children?: React.ReactNode }) {
+/** Paginakop met de lijn als ankerpunt: eyebrow, titel, een regel toelichting en rechts knoppen of tabs. */
+export function PageHeader({ eyebrow, title, sub, children }: { eyebrow?: React.ReactNode; title: React.ReactNode; sub?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <header className="mb-8">
       <div className="flex flex-wrap items-end justify-between gap-4 pb-4">
         <div className="min-w-0">
-          {eyebrow && <p className="eyebrow mb-2">{eyebrow}</p>}
+          {eyebrow && <p className="eyebrow mb-3">{eyebrow}</p>}
           <h1 className="h1">{title}</h1>
+          {sub && <p className="mt-3 text-[15px] text-grafiet">{sub}</p>}
         </div>
         {children && <div className="flex flex-wrap items-center gap-3">{children}</div>}
       </div>
@@ -35,7 +36,7 @@ export function PageHeader({ eyebrow, title, children }: { eyebrow?: React.React
 export function SectionTitle({ children, aside }: { children: React.ReactNode; aside?: React.ReactNode }) {
   return (
     <div className="mb-3 flex items-center gap-4">
-      <h2 className="h2 shrink-0">{children}</h2>
+      <h2 className="shrink-0 text-xs uppercase tracking-[0.18em] text-steen">{children}</h2>
       <div className="h-px flex-1 bg-lijn" />
       {aside}
     </div>

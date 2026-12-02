@@ -270,7 +270,7 @@ function TrainingPlan({ plan, t }: { plan: Awaited<ReturnType<typeof trainingWee
                   {p.match && <span className="block text-xs text-steen">✓ {p.match.name}{p.match.durationMin ? `, ${p.match.durationMin} min` : ""}{p.match.source === "health" ? " (Apple Health)" : ""}</span>}
                 </span>
                 <span className="flex basis-full items-center gap-2 pl-[76px] sm:basis-auto sm:pl-0">
-                  <span className={`chip text-[11px] ${p.state === "done" ? "bg-nacht text-white" : p.state === "missed" ? "border-nacht text-nacht" : ""}`}>{STATE_LABEL[p.state]}</span>
+                  <span className={`chip text-[11px] ${p.state === "done" ? "bg-nacht text-op-nacht" : p.state === "missed" ? "border-nacht text-nacht" : ""}`}>{STATE_LABEL[p.state]}</span>
                   <PlanActions id={p.id} title={planLabel(p)} state={p.state} status={p.status} matched={!!p.match} />
                 </span>
               </li>

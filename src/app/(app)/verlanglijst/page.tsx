@@ -48,7 +48,7 @@ export default async function WishlistPage({ searchParams }: { searchParams: Pro
             { k: "prive", l: "Privé" },
             { k: "zakelijk", l: "Zakelijk" },
           ].map((x) => (
-            <Link key={x.l} href={link(stKey, x.k)} className={`chip ${area === x.k ? "bg-nacht text-white" : ""}`}>{x.l}</Link>
+            <Link key={x.l} href={link(stKey, x.k)} className={`chip ${area === x.k ? "bg-nacht text-op-nacht" : ""}`}>{x.l}</Link>
           ))}
         </div>
         {status === "open" && (

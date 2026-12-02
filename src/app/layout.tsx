@@ -2,8 +2,6 @@ import type { Metadata, Viewport } from "next";
 import "@fontsource/carlito/latin-400.css";
 import "@fontsource/carlito/latin-700.css";
 import "./globals.css";
-import { cookies } from "next/headers";
-import { THEME_COOKIE, parseTheme } from "@/lib/modules";
 
 export const metadata: Metadata = {
   title: "Marc OS",
@@ -19,16 +17,15 @@ export const viewport: Viewport = {
   maximumScale: 1,
   viewportFit: "cover",
   themeColor: "#16112b",
-  colorScheme: "light dark",
+  colorScheme: "dark",
 };
 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  // Thema (licht, donker of systeem) staat in een cookie, zodat de juiste kleuren direct bij de eerste weergave kloppen
-  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  // Design 2 december: de app is altijd donker (geen licht thema meer)
   return (
     // suppressHydrationWarning: browserextensies (vertalen, lezen) passen attributen op html/body aan
     // vóór React laadt. Dit onderdrukt alleen die attribuutverschillen op deze twee elementen.
-    <html lang="nl" className={`h-full ${theme}`} suppressHydrationWarning>
+    <html lang="nl" className="h-full" suppressHydrationWarning>
       <body className="min-h-full" suppressHydrationWarning>{children}</body>
     </html>
   );
