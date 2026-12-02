@@ -190,6 +190,8 @@ export function Bankkoppelingen() {
 
       <TransactionUpload key={`${params.get('rekening')}-${params.get('vanaf')}`} presetAccount={params.get('rekening')} presetFrom={params.get('vanaf')} />
 
+      <PurgeDeleted />
+
       <section className="card">
         <h2>Zo werkt koppelen en vernieuwen</h2>
         <div className="row" style={{ gap: 20 }}>
@@ -557,6 +559,79 @@ function BackfillCard({ b }: { b: Backfill }) {
         ))}
       </ul>
       {b.message && <span className="label">{b.message}</span>}
+    </section>
+  );
+}
+
+const PURGE_CONFIRM = 'OPRUIMEN';
+
+/** Verwijderde boekingen definitief wissen, zodat de import ze niet meer als dubbel overslaat. */
+function PurgeDeleted() {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const info = useQuery({
+    queryKey: ['purge'],
+    queryFn: () => get<{ backup: { name: string; at: string } | null; problem: string | null }>('/api/hb/purge'),
+    enabled: open,
+  });
+  const purge = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await post('/api/hb/purge', { confirm: typed.trim() });
+      await qc.invalidateQueries();
+      setDone(true);
+      setOpen(false);
+      setTyped('');
+    } catch (err) {
+      setError(errorText(err));
+    }
+    setBusy(false);
+  };
+  return (
+    <section className="card" style={{ gap: 12, border: open ? '1.5px solid var(--bad)' : undefined }}>
+      <h2>Verwijderde boekingen opruimen</h2>
+      <span className="label">Firefly onthoudt boekingen die je hebt verwijderd. De import slaat ze daarna over als dubbel. Na het opruimen kun je ze opnieuw importeren.</span>
+      {done && <Notice>Opgeruimd. Klik nu op Nu importeren.</Notice>}
+      {!open && (
+        <div>
+          <button className="btn ghost" type="button" onClick={() => { setOpen(true); setDone(false); }} style={{ color: 'var(--bad)' }}>
+            Opruimen…
+          </button>
+        </div>
+      )}
+      {open && (
+        <>
+          <span>
+            Alles wat je ooit in Firefly hebt verwijderd, wordt <b>definitief</b> gewist: boekingen, rekeningen, categorieën, budgetten en regels. Wat je nu ziet, blijft staan. Dit kun je niet ongedaan maken, behalve met een back-up.
+          </span>
+          {info.isLoading && <span className="label">Back-up controleren…</span>}
+          {info.error && <span className="bad">{errorText(info.error)}</span>}
+          {info.data?.problem && <span className="bad">{info.data.problem} Opruimen kan pas na een goede back-up.</span>}
+          {info.data && !info.data.problem && (
+            <>
+              {info.data.backup && <span className="label">Laatste back-up: {dateTime(info.data.backup.at)}</span>}
+              <label className="label" htmlFor="purge-confirm">
+                Typ <b>{PURGE_CONFIRM}</b> om te bevestigen
+              </label>
+              <input id="purge-confirm" className="ctl" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+            </>
+          )}
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button className="btn" type="button" disabled={busy || !info.data || Boolean(info.data.problem) || typed.trim() !== PURGE_CONFIRM} onClick={() => void purge()} style={{ background: 'var(--bad)', borderColor: 'var(--bad)' }}>
+              {busy ? 'Opruimen…' : 'Definitief opruimen'}
+            </button>
+            <button className="btn ghost" type="button" disabled={busy} onClick={() => { setOpen(false); setTyped(''); setError(null); }}>
+              Annuleren
+            </button>
+          </div>
+        </>
+      )}
+      {error && <span className="bad">{error}</span>}
     </section>
   );
 }

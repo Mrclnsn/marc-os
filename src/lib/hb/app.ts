@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
 import { accountRoutes } from './accounts/routes';
+import { purgeRoutes } from './purge/routes';
 import { periodRoutes } from './accounts/periods';
 import { importRoutes } from './import/routes';
 import { valuationRoutes } from './accounts/valuations';
@@ -60,6 +61,7 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean } = {})
   await periodRoutes(app, ctx);
   await importRoutes(app, ctx);
   await accountRoutes(app, ctx);
+  await purgeRoutes(app, ctx);
   await startlistRoutes(app, ctx);
   await ruleRoutes(app, ctx);
   await budgetRoutes(app, ctx);
