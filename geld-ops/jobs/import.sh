@@ -13,6 +13,8 @@ set -euo pipefail
 : "${FIREFLY_III_ACCESS_TOKEN:?FIREFLY_III_ACCESS_TOKEN not set}"
 
 LOGDIR=/importer-logs
+# shellcheck source=geld-ops/jobs/import-reason.sh
+source "$(dirname "${BASH_SOURCE[0]}")/import-reason.sh"
 
 shopt -s nullglob
 configs=(/backup-src/importer/*.json)
@@ -55,7 +57,7 @@ errors=$(grep -E 'production\.(ERROR|CRITICAL|ALERT|EMERGENCY)' <<<"$newlog" \
 echo "new transactions: $new, duplicates skipped: $dups, accounts without data: $nothing"
 
 if [ "$code" != "200" ]; then
-  echo "importer returned HTTP $code: $(cut -c1-200 <<<"$body")"
+  import_reason "$code" "$newlog"
   exit 1
 fi
 if grep -Eqi 'secret' <<<"$body" && ! grep -q 'Seems to have worked' <<<"$body"; then

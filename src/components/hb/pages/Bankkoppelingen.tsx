@@ -6,6 +6,7 @@ import { Notice, PageHead } from '../components/Shell';
 import { TransactionUpload } from '../components/TransactionUpload';
 import { api, errorText, get, post } from '../lib/api';
 import { shortDate } from '../lib/hooks';
+import { type ImportJob, type ImportState, importState } from '../lib/import-state';
 
 interface Connection {
   id: number;
@@ -22,7 +23,7 @@ interface Connection {
 }
 interface BanksResponse {
   connections: Connection[];
-  import: { last_success: string | null; last_error: string | null; last_message?: string | null; last_try?: string | null } | null;
+  import: ImportJob | null;
   importRequested: string | null;
   enableBanking: boolean;
   uploadEnabled: boolean;
@@ -51,6 +52,23 @@ function importSummary(msg: string | null | undefined): string | null {
   return `${m[1]} nieuwe transacties${m[2] ? `, ${m[2]} dubbele overgeslagen` : ''}`;
 }
 
+/** In deze toestanden haalt de pagina elke 5 seconden de status opnieuw op. */
+const POLLING: ImportState[] = ['aangevraagd', 'geen-reactie', 'loopt'];
+const IMPORT_TITLE: Record<ImportState, string> = {
+  onbekend: 'Nog geen status van de planner',
+  aangevraagd: 'Import aangevraagd…',
+  'geen-reactie': 'De planner reageert niet',
+  loopt: 'Import loopt…',
+  mislukt: 'Laatste import mislukt',
+  gelukt: 'Import gelukt',
+  'nog-niet': 'Nog geen import',
+};
+const IMPORT_DETAIL: Partial<Record<ImportState, string>> = {
+  aangevraagd: 'De planner start de import binnen een halve minuut.',
+  'geen-reactie': 'De import is aangevraagd maar niet gestart. Controleer of geld-ops draait op de server.',
+  loopt: 'Transacties worden opgehaald. Dit kan een paar minuten duren.',
+};
+
 export function Bankkoppelingen() {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -63,12 +81,13 @@ export function Bankkoppelingen() {
     refetchInterval: (query) => {
       const d = query.state.data;
       if (d?.backfills.some((b) => b.status === 'bezig')) return 3000;
-      return d?.importRequested && (!d.import?.last_try || d.import.last_try < d.importRequested) ? 5000 : false;
+      return d && POLLING.includes(importState(d.import, d.importRequested, Date.now())) ? 5000 : false;
     },
   });
   const d = q.data;
   const result = params.get('koppeling');
-  const running = Boolean(d?.importRequested && (!d.import?.last_try || d.import.last_try < d.importRequested));
+  const state = importState(d?.import, d?.importRequested, q.dataUpdatedAt);
+  const running = state === 'aangevraagd' || state === 'loopt';
 
   const connect = async (body: { connectionId?: number; aspsp?: { name: string; country: string }; vanaf?: string | null }) => {
     setError(null);
@@ -91,7 +110,8 @@ export function Bankkoppelingen() {
   };
 
   const imp = d?.import;
-  const failed = imp?.last_error && (!imp.last_success || imp.last_success < imp.last_error.slice(0, 10));
+  const failed = state === 'mislukt' || state === 'geen-reactie';
+  const detail = IMPORT_DETAIL[state];
 
   return (
     <>
@@ -143,14 +163,12 @@ export function Bankkoppelingen() {
         <span className={`ic ${failed ? 'bad' : 'info'}`} aria-hidden="true">
           <Icon name={failed ? 'alert' : 'check'} strokeWidth={2} />
         </span>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '1 1 300px' }}>
+        <div role="status" aria-live="polite" style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '1 1 300px' }}>
           <b style={{ color: failed ? 'var(--bad)' : 'var(--nacht)', fontSize: 17 }}>
-            {running ? 'Import loopt…' : !imp ? 'Nog geen status van de planner' : failed ? 'Laatste import mislukt' : imp.last_success ? `Dagelijkse import gelukt (${shortDate(imp.last_success)})` : 'Nog geen import'}
+            {state === 'gelukt' && imp?.last_success ? `Import gelukt (${shortDate(imp.last_success)})` : IMPORT_TITLE[state]}
           </b>
           <span className="label">
-            {running
-              ? 'De planner start de import binnen een halve minuut.'
-              : [imp?.last_try ? dateTime(imp.last_try) : null, failed ? imp?.last_error : importSummary(imp?.last_message), 'volgende import morgen vanaf 06:00'].filter(Boolean).join(' · ')}
+            {detail ?? [imp?.last_try ? dateTime(imp.last_try) : null, state === 'mislukt' ? imp?.last_error : importSummary(imp?.last_message), 'volgende import morgen vanaf 06:00'].filter(Boolean).join(' · ')}
           </span>
         </div>
         <button className="btn" type="button" onClick={importNow} disabled={running}>

@@ -16,6 +16,8 @@ set -uo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 JOB="${1:-}"
 cd "$DIR" || exit 1
+# shellcheck source=scripts/backup-check.sh
+source scripts/backup-check.sh
 mkdir -p logs backups obsidian
 # .env niet "sourcen": agenda-links bevatten tekens als | en & die bash anders uitvoert
 envget() { grep -E "^$1=" .env | tail -1 | cut -d= -f2-; }
@@ -77,7 +79,7 @@ case "$JOB" in
       gtmp="backups/.geld-$day.tmp"
       gout="backups/geld-$day.tar.gz.enc"
       if docker compose exec -T firefly-db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb-dump -u root --single-transaction --quick --routines --triggers --hex-blob --databases firefly' | gzip -9 >"$gwork/firefly.sql.gz" &&
-        gunzip -c "$gwork/firefly.sql.gz" | head -c 2000 | grep -q "MariaDB dump" &&
+        gzip_dump_ok "$gwork/firefly.sql.gz" "MariaDB dump" &&
         { ! docker compose ps --status running --services | grep -qx firefly ||
           docker compose exec -T firefly tar -C /var/www/html/storage -czf - upload >"$gwork/firefly-upload.tar.gz"; } &&
         tar -C geld --exclude=./ops -czf "$gwork/geld-map.tar.gz" . &&
