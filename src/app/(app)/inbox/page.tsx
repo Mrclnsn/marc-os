@@ -5,12 +5,16 @@ import { AreaSelect, ClientSelect, NoteTypeSelect, ProjectSelect } from "@/compo
 import { attachmentsFor, listNotes } from "@/lib/data";
 import { getOptions } from "@/lib/options";
 import { today } from "@/lib/dates";
-import { deleteNoteAction, inboxToNoteAction, inboxToSourceAction, inboxToTaskAction } from "../../actions";
+import { deleteNoteAction, inboxToNoteAction, inboxToSourceAction, inboxToTaskAction, inboxToTodayAction, removeNoteAction } from "../../actions";
+import { Swipe } from "@/components/swipe";
 import { firstUrl } from "@/lib/data";
 
 export default async function InboxPage() {
   const [items, options] = await Promise.all([listNotes({ type: "inbox" }), getOptions()]);
-  const files = await attachmentsFor("note", items.map((i) => i.note.id));
+  const files = await attachmentsFor(
+    "note",
+    items.map((i) => i.note.id),
+  );
   const t = today();
 
   const ago = (d: Date) => {
@@ -32,49 +36,53 @@ export default async function InboxPage() {
 
       <ul className="space-y-4">
         {items.map(({ note }) => (
-          <li key={note.id} className="space-y-4 rounded-md border border-lijn bg-vlak p-5">
-            <div className="space-y-1.5">
-              <div className="flex items-baseline justify-between gap-3">
-                <p className="text-[17px] font-bold text-nacht">{note.title}</p>
-                <span className="shrink-0 text-xs text-steen">{ago(note.createdAt)}</span>
-              </div>
-              {note.body && <Markdown text={note.body} className="text-sm text-sub" />}
-              <AttachmentList items={files.get(note.id) ?? []} />
-              <details>
-                <summary className="cursor-pointer select-none text-xs text-steen hover:text-nacht">Uitwerken of bijlage toevoegen</summary>
-                <div className="mt-2">
-                  <InboxEditForm id={note.id} title={note.title} body={note.body} />
+          <li key={note.id} className="overflow-hidden rounded-md border border-lijn">
+            <Swipe label={note.title} onToday={inboxToTodayAction.bind(null, note.id)} onDelete={removeNoteAction.bind(null, note.id)}>
+              <div className="space-y-4 p-5">
+                <div className="space-y-1.5">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <p className="text-[17px] font-bold text-nacht">{note.title}</p>
+                    <span className="shrink-0 text-xs text-steen">{ago(note.createdAt)}</span>
+                  </div>
+                  {note.body && <Markdown text={note.body} className="text-sm text-sub" />}
+                  <AttachmentList items={files.get(note.id) ?? []} />
+                  <details>
+                    <summary className="cursor-pointer select-none text-xs text-steen hover:text-nacht">Uitwerken of bijlage toevoegen</summary>
+                    <div className="mt-2">
+                      <InboxEditForm id={note.id} title={note.title} body={note.body} />
+                    </div>
+                  </details>
                 </div>
-              </details>
-            </div>
 
-            <form action={inboxToTaskAction.bind(null, note.id)} className="grid grid-cols-2 items-center gap-2 md:flex md:flex-wrap">
-              <span className="col-span-2 text-xs uppercase tracking-[0.18em] text-steen md:mr-1">Maak taak</span>
-              <AreaSelect />
-              <ClientSelect clients={options.clients} />
-              <ProjectSelect projects={options.projects} />
-              <input type="date" name="planDate" defaultValue={t} className="input" />
-              <button className="btn-primary col-span-2 md:col-span-1">Maak taak</button>
-            </form>
-
-            <div className="flex flex-wrap items-start gap-2">
-              <details className="group">
-                <summary className="btn cursor-pointer list-none">Bewaar als notitie</summary>
-                <form action={inboxToNoteAction.bind(null, note.id)} className="mt-2 grid grid-cols-2 gap-2 md:flex md:flex-wrap">
-                  <NoteTypeSelect withoutInbox />
-                  <AreaSelect allowEmpty />
+                <form action={inboxToTaskAction.bind(null, note.id)} className="grid grid-cols-2 items-center gap-2 md:flex md:flex-wrap">
+                  <span className="col-span-2 text-xs uppercase tracking-[0.18em] text-steen md:mr-1">Maak taak</span>
+                  <AreaSelect />
                   <ClientSelect clients={options.clients} />
                   <ProjectSelect projects={options.projects} />
-                  <button className="btn-primary">Bewaren</button>
+                  <input type="date" name="planDate" defaultValue={t} className="input" />
+                  <button className="btn-primary col-span-2 md:col-span-1">Maak taak</button>
                 </form>
-              </details>
-              <form action={inboxToSourceAction.bind(null, note.id)}>
-                <button className="btn">{firstUrl(`${note.title}\n${note.body ?? ""}`) ? "Bewaar als bron" : "Bewaar als idee"}</button>
-              </form>
-              <form action={deleteNoteAction.bind(null, note.id, "/inbox")}>
-                <button className="px-2 py-2 text-sm font-bold text-diep hover:underline">Weggooien</button>
-              </form>
-            </div>
+
+                <div className="flex flex-wrap items-start gap-2">
+                  <details className="group">
+                    <summary className="btn cursor-pointer list-none">Bewaar als notitie</summary>
+                    <form action={inboxToNoteAction.bind(null, note.id)} className="mt-2 grid grid-cols-2 gap-2 md:flex md:flex-wrap">
+                      <NoteTypeSelect withoutInbox />
+                      <AreaSelect allowEmpty />
+                      <ClientSelect clients={options.clients} />
+                      <ProjectSelect projects={options.projects} />
+                      <button className="btn-primary">Bewaren</button>
+                    </form>
+                  </details>
+                  <form action={inboxToSourceAction.bind(null, note.id)}>
+                    <button className="btn">{firstUrl(`${note.title}\n${note.body ?? ""}`) ? "Bewaar als bron" : "Bewaar als idee"}</button>
+                  </form>
+                  <form action={deleteNoteAction.bind(null, note.id, "/inbox")}>
+                    <button className="px-2 py-2 text-sm font-bold text-diep hover:underline">Weggooien</button>
+                  </form>
+                </div>
+              </div>
+            </Swipe>
           </li>
         ))}
       </ul>

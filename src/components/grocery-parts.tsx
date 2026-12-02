@@ -1,5 +1,6 @@
 "use client";
 
+import { Swipe } from "./swipe";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import {
@@ -74,6 +75,7 @@ export function ShoppingRow({ row }: { row: SlimRow }) {
   }
   return (
     <li className={`${pending ? "opacity-60" : ""}`}>
+      <Swipe label={row.name} onDelete={() => removeItemAction(row.id)}>
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2 md:grid-cols-[auto_minmax(0,1fr)_repeat(3,84px)_auto]">
         <input
           type="checkbox"
@@ -107,6 +109,7 @@ export function ShoppingRow({ row }: { row: SlimRow }) {
         })}
         <button type="button" onClick={() => setOpen(!open)} className="btn-ghost px-1.5 text-xs" aria-label="Details">{open ? "▴" : "▾"}</button>
       </div>
+      </Swipe>
       {open && (
         <div className="space-y-3 border-t border-lijn bg-parel/40 px-3 py-3 md:pl-11">
           <div className="flex flex-wrap items-center gap-2 text-xs">

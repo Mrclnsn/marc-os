@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth";
-import { deleteEntry, saveEntry } from "@/lib/journal";
+import { deleteEntry, getEntry, saveEntry } from "@/lib/journal";
 
 /* Dagboek (1 december). */
 
@@ -35,5 +35,21 @@ export async function saveJournalAction(date: string, _: JournalResult | null, f
 export async function deleteJournalAction(date: string) {
   await requireSession();
   await deleteEntry(date);
+  revalidatePath("/dagboek");
+}
+
+/** Alleen de stemming van vandaag zetten (Mijn dag: "Hoe begin je de dag?"); de rest van het dagboek blijft staan. */
+export async function setMoodAction(date: string, mood: number) {
+  await requireSession();
+  const e = await getEntry(date);
+  await saveEntry({
+    date,
+    mood: mood >= 1 && mood <= 5 ? mood : null,
+    energy: e?.energy ?? null,
+    body: e?.body ?? null,
+    gratitude: e?.gratitude ?? null,
+    tags: e?.tags ?? [],
+  });
+  revalidatePath("/dag");
   revalidatePath("/dagboek");
 }

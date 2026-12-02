@@ -23,14 +23,19 @@ export default async function FocusPage() {
   );
   const active = focus && isActive(focus) ? focus : null;
 
+  const screen = (
+    <FocusScreen
+      active={active ? { startedAt: active.startedAt, until: active.until, taskId: active.taskId, blockTitle: active.blockTitle } : null}
+      block={current ? { title: current.title, end: current.endTime, minutesLeft: toMin(current.endTime) - now, deep: current.kind === "diep_werk" } : null}
+      tasks={ordered.slice(0, 12).map((x) => ({ id: x.id, title: x.title, meta: [x.clientName, x.projectName].filter(Boolean).join(" · ") || null }))}
+      held={(focus?.held ?? []).map((h) => ({ title: h.title, body: h.body, at: h.at }))}
+    />
+  );
+  // Tijdens focus: alleen de klok en de taak, zonder kop (design 2 december)
+  if (active) return <div className="mx-auto max-w-3xl">{screen}</div>;
   return (
-    <PhoneShell active="focus">
-      <FocusScreen
-        active={active ? { startedAt: active.startedAt, until: active.until, taskId: active.taskId, blockTitle: active.blockTitle } : null}
-        block={current ? { title: current.title, end: current.endTime, minutesLeft: toMin(current.endTime) - now, deep: current.kind === "diep_werk" } : null}
-        tasks={ordered.slice(0, 12).map((x) => ({ id: x.id, title: x.title, meta: [x.clientName, x.projectName].filter(Boolean).join(" · ") || null }))}
-        held={(focus?.held ?? []).map((h) => ({ title: h.title, body: h.body, at: h.at }))}
-      />
+    <PhoneShell active="focus" eyebrow="Diep werk zonder meldingen" title="Focus" sub="Kies een taak en hoe lang. Marc OS houdt zolang meldingen vast en geeft ze daarna in één bericht.">
+      {screen}
     </PhoneShell>
   );
 }

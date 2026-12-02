@@ -18,7 +18,8 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { moveWishAction } from "@/app/wish-actions";
+import { moveWishAction, removeWishAction } from "@/app/wish-actions";
+import { Swipe } from "./swipe";
 import { DragHandle, type DragHandleProps } from "./sortable";
 
 export type WishCard = {
@@ -177,7 +178,9 @@ function SortableCard({ card, columns, onMove }: { card: WishCard; columns: Col[
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: card.id });
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className={isDragging ? "opacity-30" : undefined}>
-      <Card card={card} handle={{ attributes, listeners, setActivatorNodeRef }} columns={columns} onMove={onMove} />
+      <Swipe label={card.title} onDelete={() => removeWishAction(card.id)} className="rounded-sm">
+        <Card card={card} handle={{ attributes, listeners, setActivatorNodeRef }} columns={columns} onMove={onMove} />
+      </Swipe>
     </li>
   );
 }

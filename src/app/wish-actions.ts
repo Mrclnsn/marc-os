@@ -84,6 +84,13 @@ export async function deleteWishAction(id: string) {
   redirect("/verlanglijst");
 }
 
+/** Verwijderen zonder door te sturen (vegen met "Ongedaan maken"). */
+export async function removeWishAction(id: string) {
+  await requireSession();
+  await deleteWish(id);
+  revalidatePath("/verlanglijst", "layout");
+}
+
 export async function moveWishAction(id: string, categoryId: string | null, orderedIds: string[]) {
   return attempt(() => moveWish(id, categoryId, orderedIds));
 }

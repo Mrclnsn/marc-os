@@ -1,26 +1,37 @@
-import Link from "next/link";
+import { PageHeader } from "./brand";
+import { Tabs } from "./ui";
 
-/** Donkere schil voor de telefoonschermen uit design v3 (Mijn dag, Dagplan, Focus). Op de Mac één smalle kolom. */
-export function PhoneShell({ children, tabs = true, active }: { children: React.ReactNode; tabs?: boolean; active?: "dag" | "plan" | "focus" }) {
+/**
+ * Schil voor Mijn dag, Dagplan en Focus (design 2 december): de paginakop met rechts de tabs
+ * Mijn dag / Dagplan / Focus. Mijn dag gebruikt de volle breedte; Dagplan en Focus blijven smaller.
+ */
+export function PhoneShell({
+  children,
+  active,
+  eyebrow,
+  title,
+  sub,
+  wide = false,
+}: {
+  children: React.ReactNode;
+  active: "dag" | "plan" | "focus";
+  eyebrow?: React.ReactNode;
+  title: React.ReactNode;
+  sub?: React.ReactNode;
+  wide?: boolean;
+}) {
   const items = [
-    { key: "dag", href: "/dag", label: "Briefing" },
-    { key: "plan", href: "/dag/plan", label: "Dagplan" },
-    { key: "focus", href: "/focus", label: "Focus" },
-  ] as const;
+    { href: "/dag", label: "Mijn dag" },
+    { href: "/dag/plan", label: "Dagplan" },
+    { href: "/focus", label: "Focus" },
+  ];
+  const href = active === "dag" ? "/dag" : active === "plan" ? "/dag/plan" : "/focus";
   return (
-    <div className="-mx-5 -mb-28 -mt-8 min-h-dvh px-5 pb-40 pt-5 md:-mx-12 md:-mb-16 md:-mt-12 md:px-8 md:pb-28 md:pt-10">
-      <div className="mx-auto max-w-xl space-y-6">
-        {tabs && (
-          <nav className="flex gap-5 border-b border-lijn">
-            {items.map((i) => (
-              <Link key={i.key} href={i.href} className={active === i.key ? "tab-active" : "tab"}>
-                {i.label}
-              </Link>
-            ))}
-          </nav>
-        )}
-        {children}
-      </div>
+    <div className="space-y-6">
+      <PageHeader eyebrow={eyebrow} title={title} sub={sub}>
+        <Tabs items={items} active={href} />
+      </PageHeader>
+      <div className={`-mt-2 space-y-6 ${wide ? "" : "max-w-3xl"}`}>{children}</div>
     </div>
   );
 }

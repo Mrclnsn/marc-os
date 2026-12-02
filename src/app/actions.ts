@@ -127,6 +127,20 @@ export async function inboxToTaskAction(noteId: string, fd: FormData) {
   refresh();
 }
 
+/** Vegen naar rechts in de inbox: meteen een taak voor vandaag. */
+export async function inboxToTodayAction(noteId: string) {
+  await requireSession();
+  await data.inboxToTask(noteId, { planDate: today() });
+  refresh();
+}
+
+/** Verwijderen zonder door te sturen (vegen met "Ongedaan maken"). */
+export async function removeNoteAction(id: string) {
+  await requireSession();
+  await data.deleteNote(id);
+  refresh();
+}
+
 export async function inboxToNoteAction(noteId: string, fd: FormData) {
   await requireSession();
   await data.updateNote(noteId, {

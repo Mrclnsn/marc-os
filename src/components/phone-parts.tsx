@@ -1,16 +1,33 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useTransition } from "react";
+import { useActionState, useEffect, useState, useTransition } from "react";
+import { captureFullAction } from "@/app/attachment-actions";
+import { Beeldmerk } from "./brand";
 import { approvePlanAction, finishFocusTaskAction, rejectMoveAction, startFocusAction, stopFocusAction } from "@/app/day-actions";
 
 /* Telefoonschermen uit design v3 (1 december): dagplan goedkeuren en het focusscherm. */
 
 /** Vaste knop onderaan het dagplan: alle verplaatsingen van Hermes in één keer uitvoeren. */
-export function ApprovePlanButton({ count }: { count: number }) {
+export function ApprovePlanButton({ count, inline = false }: { count: number; inline?: boolean }) {
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
   if (!count && !msg) return null;
+  const run = () =>
+    start(async () => {
+      const r = await approvePlanAction();
+      setMsg(r.failed ? `${r.executed} gelukt, ${r.failed} niet gelukt: ${r.errors[0]}` : `Plan goedgekeurd: ${r.executed} ${r.executed === 1 ? "taak" : "taken"} verplaatst.`);
+    });
+  if (inline)
+    return msg ? (
+      <span role="status" className="self-center text-sm text-ok">
+        {msg}
+      </span>
+    ) : (
+      <button type="button" disabled={pending} onClick={run} className="btn-primary">
+        {pending ? "Bezig…" : `Plan accepteren · ${count} ${count === 1 ? "wijziging" : "wijzigingen"}`}
+      </button>
+    );
   return (
     <div className="fixed inset-x-0 bottom-[calc(3.25rem+env(safe-area-inset-bottom))] z-20 px-5 pb-3 md:bottom-0 md:left-60 md:pb-6">
       <div className="mx-auto max-w-xl">
@@ -56,7 +73,7 @@ function clock(ms: number) {
 }
 
 /** Ring met de resterende tijd. Diep (indigo) voor wat nu telt. */
-function Ring({ startedAt, until }: { startedAt: string; until: string }) {
+function Countdown({ startedAt, until }: { startedAt: string; until: string }) {
   // Pas na het laden de klok lezen (anders verschillen server en browser een seconde)
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
@@ -70,22 +87,34 @@ function Ring({ startedAt, until }: { startedAt: string; until: string }) {
   }, []);
   const total = new Date(until).getTime() - new Date(startedAt).getTime();
   const left = now == null ? total : new Date(until).getTime() - now;
-  const frac = total > 0 ? Math.min(1, Math.max(0, left / total)) : 0;
-  const r = 104;
-  const c = 2 * Math.PI * r;
+  const done = total > 0 ? Math.min(1, Math.max(0, 1 - left / total)) : 1;
   const end = new Intl.DateTimeFormat("nl-NL", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Amsterdam" }).format(new Date(until));
   return (
-    <div className="relative mx-auto aspect-square w-full max-w-[260px]">
-      <svg viewBox="0 0 240 240" className="h-full w-full -rotate-90">
-        <circle cx="120" cy="120" r={r} fill="none" stroke="var(--lijn)" strokeWidth="8" />
-        <circle cx="120" cy="120" r={r} fill="none" stroke="var(--diep)" strokeWidth="8" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} style={{ transition: "stroke-dashoffset 1s linear" }} />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-[11px] uppercase tracking-[0.18em] text-steen">{left > 0 ? "nog" : "klaar"}</span>
-        <span className="text-5xl font-bold tabular-nums text-nacht" role="timer" aria-live="off">{now == null ? "--:--" : clock(left)}</span>
-        <span className="mt-1 text-xs text-steen">tot {end}</span>
+    <div className="text-center">
+      <p className="text-[88px] font-bold leading-none tabular-nums tracking-tight text-nacht md:text-[120px]" role="timer" aria-live="off">
+        {now == null ? "--:--" : left > 0 ? clock(left) : "0:00"}
+      </p>
+      <p className="mt-4 text-sm text-steen">{left > 0 ? `van ${clock(total)} · tot ${end}` : "Tijd is om. Mooi gewerkt."}</p>
+      <div className="mx-auto mt-6 h-1.5 max-w-md overflow-hidden rounded-full bg-lijn">
+        <div className="h-full rounded-full bg-diep" style={{ width: `${done * 100}%`, transition: "width 1s linear" }} />
       </div>
     </div>
+  );
+}
+
+/** Gedachte parkeren tijdens focus: één regel, enter, naar de inbox. */
+function ParkThought() {
+  const [state, action, pending] = useActionState(captureFullAction, null);
+  return (
+    <form action={action} className="mx-auto max-w-md">
+      <div className="relative">
+        <input name="text" placeholder="Gedachte parkeren in de inbox..." className="input w-full pr-10" autoComplete="off" />
+        <button disabled={pending} className="absolute inset-y-0 right-0 px-3 text-steen hover:text-nacht" aria-label="Naar inbox">
+          ↵
+        </button>
+      </div>
+      {state && <p className={`mt-2 text-center text-xs ${state.ok ? "text-ok" : "text-rood"}`}>{state.ok ? state.message : state.error}</p>}
+    </form>
   );
 }
 
@@ -111,8 +140,8 @@ export function FocusScreen({
     const choices = [...new Set([block && block.minutesLeft >= 10 ? block.minutesLeft : null, 25, 50, 90].filter((x): x is number => !!x))];
     return (
       <div className={`space-y-6 ${pending ? "opacity-60" : ""}`}>
-        <section className="card p-5">
-          <p className="text-[11px] uppercase tracking-[0.18em] text-steen">{block ? (block.deep ? "Nu: diep werk" : "Nu in je dagritme") : "Geen blok nu"}</p>
+        <section className="rounded-md border border-diep/50 bg-vlak p-5">
+          <p className="text-xs uppercase tracking-[0.18em] text-diep">{block ? (block.deep ? "Nu: diep werk" : "Nu in je dagritme") : "Geen blok nu"}</p>
           <p className="mt-1 text-xl font-bold text-nacht">{block ? `${block.title} tot ${block.end}` : "Kies zelf hoe lang"}</p>
           <p className="mt-1 text-sm text-steen">Tijdens je focus houdt Marc OS meldingen vast. Daarna krijg je ze in één bericht.</p>
         </section>
@@ -135,7 +164,7 @@ export function FocusScreen({
               </select>
             </label>
           )}
-          <button type="button" disabled={pending} onClick={() => start(() => startFocusAction(minutes, taskId || null, block?.title ?? null))} className="w-full rounded-sm bg-diep px-4 py-3.5 text-base font-bold text-op-nacht transition-opacity hover:opacity-90">
+          <button type="button" disabled={pending} onClick={() => start(() => startFocusAction(minutes, taskId || null, block?.title ?? null))} className="btn-primary w-full py-3.5 text-base">
             Focus starten
           </button>
         </section>
@@ -145,26 +174,39 @@ export function FocusScreen({
   }
 
   return (
-    <div className={`space-y-6 ${pending ? "opacity-60" : ""}`}>
-      <p className="text-center text-[11px] uppercase tracking-[0.18em] text-diep">{active.blockTitle ?? "Focus"}</p>
-      <Ring startedAt={active.startedAt} until={active.until} />
-      {current ? (
-        <section className="card border-diep/40 p-4">
-          <p className="text-[11px] uppercase tracking-[0.18em] text-steen">Waar je nu aan werkt</p>
-          <Link href={`/taken/${current.id}`} className="mt-1 block text-lg font-bold leading-snug text-nacht hover:underline">{current.title}</Link>
-          {current.meta && <p className="text-xs text-steen">{current.meta}</p>}
-          <button type="button" disabled={pending} onClick={() => start(() => finishFocusTaskAction(current.id, next?.id ?? null))} className="mt-3 w-full rounded-sm bg-diep px-4 py-3 text-sm font-bold text-op-nacht transition-opacity hover:opacity-90">
-            Taak afronden
+    <div className={`space-y-8 py-6 md:py-12 ${pending ? "opacity-60" : ""}`}>
+      <div className="text-center">
+        <p className="flex items-center justify-center gap-2 text-xs uppercase tracking-[0.18em] text-steen">
+          <Beeldmerk className="h-3.5 w-auto" color="#fff" strokeWidth={26} />
+          Focus{active.blockTitle ? ` · ${active.blockTitle}` : ""}
+        </p>
+        {current ? (
+          <>
+            <Link href={`/taken/${current.id}`} className="mt-5 block text-3xl font-bold leading-tight text-nacht hover:underline md:text-4xl">
+              {current.title}
+            </Link>
+            {current.meta && <p className="mt-3 text-sm text-sub">{current.meta}</p>}
+          </>
+        ) : (
+          <p className="mt-5 text-2xl font-bold text-nacht">Vrij werken</p>
+        )}
+      </div>
+      <Countdown startedAt={active.startedAt} until={active.until} />
+      <div className="flex flex-wrap justify-center gap-2">
+        {current && (
+          <button type="button" disabled={pending} onClick={() => start(() => finishFocusTaskAction(current.id, next?.id ?? null))} className="btn-primary">
+            Klaar met taak
           </button>
-          {next && <p className="mt-2 text-xs text-steen">Daarna: {next.title}</p>}
-        </section>
-      ) : (
-        <p className="text-center text-sm text-steen">Geen taak gekozen. Werk vrij, of plan iets in voor vandaag.</p>
-      )}
-      <HeldList held={held} time={time} active />
-      <button type="button" disabled={pending} onClick={() => start(() => stopFocusAction())} className="btn w-full">
-        Focus stoppen
-      </button>
+        )}
+        <button type="button" disabled={pending} onClick={() => start(() => stopFocusAction())} className="px-3 py-2 text-sm font-bold text-diep hover:underline">
+          Stoppen
+        </button>
+      </div>
+      {next && <p className="text-center text-xs text-steen">Daarna: {next.title}</p>}
+      <ParkThought />
+      <div className="mx-auto max-w-md">
+        <HeldList held={held} time={time} active />
+      </div>
     </div>
   );
 }

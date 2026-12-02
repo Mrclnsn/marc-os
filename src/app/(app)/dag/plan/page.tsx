@@ -27,17 +27,16 @@ export default async function DayPlanPage() {
   const looseMoves = intoToday.filter((m) => !m.blockId);
 
   return (
-    <PhoneShell active="plan">
-      <header>
-        <p className="eyebrow">Chief of staff · voorstel</p>
-        <h1 className="mt-1 text-3xl font-bold leading-tight text-nacht">Dagplan</h1>
-        <p className="mt-1 text-sm text-steen">
-          {moves.length
-            ? `Je chief of staff stelt ${moves.length} ${moves.length === 1 ? "wijziging" : "wijzigingen"} voor. Keur ze in één keer goed, of zeg per taak "niet doen".`
-            : "Geen voorstellen open. Zo staat je dag nu."}
-        </p>
-      </header>
-
+    <PhoneShell
+      active="plan"
+      eyebrow="Chief of staff · voorstel"
+      title="Dagplan"
+      sub={
+        moves.length
+          ? `Je chief of staff stelt ${moves.length} ${moves.length === 1 ? "wijziging" : "wijzigingen"} voor. Keur ze in één keer goed, of zeg per taak "niet doen".`
+          : "Geen voorstellen open. Zo staat je dag nu."
+      }
+    >
       {blocks.length === 0 && <p className="text-sm text-steen">Vandaag staat er geen dagritme.</p>}
 
       <ol className="relative space-y-2">
@@ -55,7 +54,7 @@ export default async function DayPlanPage() {
             <li key={b.id} className={`relative flex gap-3 ${past && !incoming.length ? "opacity-50" : ""}`}>
               <span className="w-10 shrink-0 pt-2.5 text-right text-xs tabular-nums text-steen">{b.startTime}</span>
               <span aria-hidden className="relative z-[1] mt-[13px] h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: KIND_COLOR[b.kind] ?? "var(--lijn)" }} />
-              <div className={`min-w-0 flex-1 rounded-sm px-3 py-2 ${current ? "border border-diep bg-diep-zacht" : "card"}`}>
+              <div className={`min-w-0 flex-1 rounded-md border px-4 py-2.5 ${current ? "border-diep bg-parel" : "border-lijn bg-vlak"}`}>
                 <p className="flex items-baseline justify-between gap-2">
                   <span className={`truncate text-sm font-bold ${current ? "text-diep" : "text-nacht"}`}>{b.title}</span>
                   <span className={`shrink-0 text-[11px] tabular-nums ${tight ? "font-bold text-rood" : "text-steen"}`}>
@@ -84,7 +83,7 @@ export default async function DayPlanPage() {
       {(loose.length > 0 || looseMoves.length > 0) && (
         <section>
           <h2 className="label">Vandaag, zonder blok</h2>
-          <ul className="card space-y-1 px-3 py-2">
+          <ul className="card space-y-1 px-4 py-3">
             {loose.map((x) => (
               <li key={x.id} className="text-sm text-grafiet">{x.title}</li>
             ))}
@@ -98,7 +97,7 @@ export default async function DayPlanPage() {
       {elsewhere.length > 0 && (
         <section>
           <h2 className="label">Naar een andere dag</h2>
-          <ul className="card space-y-1 px-3 py-2">
+          <ul className="card space-y-1 px-4 py-3">
             {elsewhere.map((m) => (
               <MoveRow key={m.proposalId} m={m} showTo />
             ))}
