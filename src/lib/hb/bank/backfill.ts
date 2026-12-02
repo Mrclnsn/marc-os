@@ -71,12 +71,11 @@ async function balanceOf(eb: EnableBanking, uid: string): Promise<number | null>
 }
 
 /**
- * First day fetched at a link: "vanaf", but never later than 30 days ago. The daily import adds the
- * last 30 days anyway, so an opening balance after that would count those transactions twice.
+ * First day fetched at a link: "vanaf", or 30 days ago without it. The daily import then starts at
+ * the same day (see importDays), so the opening balance on the day before never overlaps with it.
  */
 export function linkFrom(vanaf: string | null, today: string): string {
-  const recent = addDays(today, -30);
-  return vanaf && vanaf < recent ? vanaf : recent;
+  return vanaf ?? addDays(today, -30);
 }
 
 export async function startBackfill(ctx: AppContext, eb: EnableBanking, p: { file: string; bank: string; vanaf: string | null; linked: LinkedAccount[] }): Promise<void> {
@@ -128,7 +127,7 @@ export async function startBackfill(ctx: AppContext, eb: EnableBanking, p: { fil
     }
     status.status = status.accounts.some((a) => a.warning?.startsWith('Ophalen mislukt')) ? 'fout' : 'klaar';
     const added = status.accounts.reduce((a, x) => a + x.added, 0);
-    status.message = p.vanaf ? `${added} oudere transactie(s) ingeladen; de laatste 30 dagen komen met de import.` : 'Rekeningen aangemaakt; de import haalt de laatste 30 dagen op.';
+    status.message = p.vanaf ? `${added} oudere transactie(s) ingeladen; de recente dagen (vanaf ${p.vanaf.split('-').reverse().join('-')}, hooguit 30 terug) komen met de import.` : 'Rekeningen aangemaakt; de import haalt de laatste 30 dagen op.';
     await save();
     // The daily import picks up the last 30 days right away.
     requestImport(ctx);

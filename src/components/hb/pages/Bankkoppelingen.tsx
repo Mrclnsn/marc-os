@@ -546,7 +546,7 @@ function BackfillCard({ b }: { b: Backfill }) {
         <h2>{b.status === 'bezig' ? `Transacties van ${b.bank} inladen…` : `${b.bank} gekoppeld`}</h2>
         <span className={`pill ${b.status === 'fout' ? 'warn' : b.status === 'klaar' ? 'ok' : ''}`}>{b.status === 'bezig' ? 'Bezig' : b.status === 'klaar' ? 'Klaar' : 'Deels mislukt'}</span>
       </div>
-      {b.vanaf && <span className="label">Vanaf {b.vanaf.split('-').reverse().join('-')}. De laatste 30 dagen komen met de dagelijkse import, die nu start.</span>}
+      {b.vanaf && <span className="label">Vanaf {b.vanaf.split('-').reverse().join('-')}. De recente dagen (tot 30 terug, niet vóór deze datum) komen met de dagelijkse import, die nu start.</span>}
       <ul className="plain">
         {b.accounts.map((a) => (
           <li key={a.name}>
