@@ -41,6 +41,13 @@ case "$code" in
   *) log "MISLUKT: Firefly gaf $code op $FF_URL"; exit 1 ;;
 esac
 post() { curl -fsS --retry 3 --retry-delay 10 -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data-binary @- "$URL/api/finance/import?$1"; }
+
+# Kent de server de import al? Een oude versie stuurt door naar /login (307) in plaats van 401 zonder token
+case "$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$URL/api/finance/import" 2>/dev/null || true)" in
+  401|400|404) ;;
+  30*) log "MISLUKT: Marc OS op $URL kent de import nog niet. Draai op de VPS: bash /opt/marc-os/scripts/update.sh"; exit 1 ;;
+  *) log "MISLUKT: Marc OS niet bereikbaar op $URL"; exit 1 ;;
+esac
 pages() { grep -o '"total_pages":[0-9]*' | head -1 | cut -d: -f2; }
 
 accounts=0
