@@ -1,20 +1,11 @@
 import Link from "next/link";
+import { Kpi, Panel } from "@/components/ui";
 import { PageHeader, SectionTitle } from "@/components/brand";
 import { FilingRows, NewFilingForm } from "@/components/filing-parts";
 import { filingOverview, listFilings } from "@/lib/data";
 import { FILING_EXTENSION, FILING_FREQUENCY, FILING_WARNING_DAYS } from "@/lib/labels";
 import { formatDate, today } from "@/lib/dates";
 import { getOptions } from "@/lib/options";
-
-function Kpi({ value, label, sub }: { value: string | number; label: string; sub?: string }) {
-  return (
-    <div className="border-l border-lijn pl-4">
-      <span className="block text-3xl font-bold leading-none text-nacht tabular-nums">{value}</span>
-      <span className="mt-2 block text-xs uppercase tracking-wider text-steen">{label}</span>
-      {sub && <span className="block text-xs text-steen">{sub}</span>}
-    </div>
-  );
-}
 
 const TABS = [
   { key: undefined, label: "Open" },
@@ -40,7 +31,7 @@ export default async function FilingsPage({ searchParams }: { searchParams: Prom
   const rest = toWork.filter((f) => !urgentIds.has(f.id) && !docsMissing.some((d) => d.id === f.id));
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-8">
       <PageHeader eyebrow="Zakelijk · boekhoudklanten" title="Aangiftes">
         <div className="flex flex-wrap gap-4">
           {TABS.map((tab) => (
@@ -51,16 +42,16 @@ export default async function FilingsPage({ searchParams }: { searchParams: Prom
         </div>
       </PageHeader>
 
-      <div className="grid grid-cols-2 gap-6 md:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-5">
         <Kpi value={counts.open} label="Te doen" sub={`${counts.waitingDocs} wacht op stukken`} />
-        <Kpi value={overview.overdue.length + overview.dueSoon.length} label="Deadline < 14 dagen" sub={overview.overdue.length ? `${overview.overdue.length} te laat` : "niets te laat"} />
+        <Kpi tone={overview.overdue.length ? "rood" : undefined} value={overview.overdue.length + overview.dueSoon.length} label="Deadline < 14 dagen" sub={overview.overdue.length ? `${overview.overdue.length} te laat` : "niets te laat"} />
         <Kpi value={overview.docsMissing.length} label="Stukken ontbreken" />
         <Kpi value={counts.filed} label="Ingediend" sub="wacht op betaling of teruggave" />
         <Kpi value={counts.doneThisYear} label="Afgerond dit jaar" />
       </div>
 
       {overview.bookkeepingWithoutSchedule.length > 0 && (
-        <p className="border-l-[3px] border-nacht pl-3 text-sm">
+        <p className="rounded-md border border-diep/70 bg-parel px-5 py-3 text-sm">
           Boekhoudklant zonder aangiftes:{" "}
           {overview.bookkeepingWithoutSchedule.map((c, n) => (
             <span key={c.clientId}>{n > 0 ? ", " : ""}<Link href={`/klanten/${c.clientId}#aangiftes`} className="font-bold text-nacht hover:underline">{c.clientName}</Link></span>
@@ -72,43 +63,25 @@ export default async function FilingsPage({ searchParams }: { searchParams: Prom
       {!toon && (
         <>
           {(overview.overdue.length > 0 || overview.dueSoon.length > 0) && (
-            <section>
-              <SectionTitle>Deadline binnen {FILING_WARNING_DAYS} dagen</SectionTitle>
-              <div className="card"><FilingRows rows={[...overview.overdue, ...overview.dueSoon]} /></div>
-            </section>
+            <Panel label={<>Deadline binnen {FILING_WARNING_DAYS} dagen</>} bodyClassName="p-0"><FilingRows rows={[...overview.overdue, ...overview.dueSoon]} /></Panel>
           )}
           {docsMissing.length > 0 && (
-            <section>
-              <SectionTitle>Stukken nog niet binnen</SectionTitle>
-              <div className="card"><FilingRows rows={docsMissing} /></div>
-            </section>
+            <Panel label="Stukken nog niet binnen" bodyClassName="p-0"><FilingRows rows={docsMissing} /></Panel>
           )}
-          <section>
-            <SectionTitle>Overige open aangiftes</SectionTitle>
-            <div className="card"><FilingRows rows={rest} empty="Geen andere open aangiftes over afgelopen perioden." /></div>
-          </section>
+          <Panel label="Overige open aangiftes" bodyClassName="p-0"><FilingRows rows={rest} empty="Geen andere open aangiftes over afgelopen perioden." /></Panel>
           {running.length > 0 && (
-            <section>
-              <SectionTitle aside={<Link href="/aangiftes?toon=lopend" className="text-xs text-steen hover:text-nacht">Alle lopende</Link>}>Komend (periode loopt nog)</SectionTitle>
-              <div className="card"><FilingRows rows={running.slice(0, 6)} /></div>
-            </section>
+            <Panel label="Komend (periode loopt nog)" aside={<Link href="/aangiftes?toon=lopend" className="text-xs text-steen hover:text-nacht">Alle lopende</Link>} bodyClassName="p-0"><FilingRows rows={running.slice(0, 6)} /></Panel>
           )}
           <NewFilingForm clients={options.clients} />
         </>
       )}
 
       {toon === "lopend" && (
-        <section>
-          <SectionTitle>Perioden die nog lopen</SectionTitle>
-          <div className="card"><FilingRows rows={running} empty="Geen lopende perioden." /></div>
-        </section>
+        <Panel label="Perioden die nog lopen" bodyClassName="p-0"><FilingRows rows={running} empty="Geen lopende perioden." /></Panel>
       )}
 
       {toon === "ingediend" && (
-        <section>
-          <SectionTitle>Ingediend, nog niet afgerond</SectionTitle>
-          <div className="card"><FilingRows rows={overview.awaitingPayment} empty="Niets dat wacht op betaling of teruggave." /></div>
-        </section>
+        <Panel label="Ingediend, nog niet afgerond" bodyClassName="p-0"><FilingRows rows={overview.awaitingPayment} empty="Niets dat wacht op betaling of teruggave." /></Panel>
       )}
 
       {toon === "afgerond" && (

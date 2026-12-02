@@ -71,7 +71,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       </PageHeader>
       <div className="flex flex-wrap items-center gap-1">
         {SCOPES.map((s) => (
-          <Link key={s.key} href={href({ scope: s.key, klant: undefined })} className={`rounded-md border px-2.5 py-1 text-xs ${scope === s.key && !sp.klant ? "border-nacht text-nacht" : "border-lijn text-steen hover:text-nacht"}`}>
+          <Link key={s.key} href={href({ scope: s.key, klant: undefined })} className={`rounded-md border px-2.5 py-1 text-xs ${scope === s.key && !sp.klant ? "border-diep text-nacht" : "border-lijn text-steen hover:text-nacht"}`}>
             {s.label}
           </Link>
         ))}

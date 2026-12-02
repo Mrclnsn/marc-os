@@ -6,12 +6,12 @@ import { formatShort } from "@/lib/dates";
 type Row = { note: Note; clientName: string | null; projectName: string | null };
 
 export function NoteList({ rows, empty = "Nog geen notities.", showClient = true }: { rows: Row[]; empty?: string; showClient?: boolean }) {
-  if (!rows.length) return <p className="px-3 py-3 text-sm text-steen">{empty}</p>;
+  if (!rows.length) return <p className="px-5 py-3 text-sm text-steen">{empty}</p>;
   return (
     <ul className="divide-y divide-lijn">
       {rows.map(({ note, clientName, projectName }) => (
         <li key={note.id}>
-          <Link href={`/notities/${note.id}`} className="flex items-start gap-3 px-3 py-2 hover:bg-parel">
+          <Link href={`/notities/${note.id}`} className="flex items-start gap-3 px-5 py-3 hover:bg-parel">
             <span className="chip mt-0.5">{NOTE_TYPES[note.type]}</span>
             <div className="min-w-0 flex-1">
               <p className="text-sm">{note.title}</p>

@@ -91,7 +91,7 @@ export function PlanTask({
             await toggleTaskAction(task.id, !done);
           })
         }
-        className={`mt-[2px] grid h-4 w-4 shrink-0 place-items-center rounded-[3px] text-[10px] font-bold ${done ? "border-[1.5px] border-nacht bg-nacht text-op-nacht" : task.priority === 1 ? "border-2 border-nacht" : "border-[1.5px] border-nacht/35 hover:border-nacht"}`}
+        className={`mt-[2px] grid h-4 w-4 shrink-0 place-items-center rounded-[3px] text-[10px] font-bold ${done ? "border-[1.5px] border-diep bg-diep text-op-nacht" : task.priority === 1 ? "border-2 border-diep" : "border-[1.5px] border-steen hover:border-steen"}`}
       >
         {done ? "✓" : ""}
       </button>
@@ -102,7 +102,7 @@ export function PlanTask({
         </Link>
         {!compact && (
           <div className="mt-0.5 flex flex-wrap gap-x-2 text-[11px] text-steen">
-            <span className={`mt-[3px] inline-block h-1.5 w-1.5 rounded-full border border-nacht ${task.area === "prive" ? "" : "bg-nacht"}`} />
+            <span className={`mt-[3px] inline-block h-1.5 w-1.5 rounded-full border border-diep ${task.area === "prive" ? "" : "bg-diep"}`} />
             {meta.map((m) => <span key={m}>{m}</span>)}
             {task.estimateMin ? <span>{task.estimateMin} min</span> : null}
             {showDate && when && <span className={overdue ? "font-bold text-nacht" : ""}>{when === today ? "vandaag" : nlDate.format(new Date(`${when}T12:00:00`))}</span>}

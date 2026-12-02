@@ -36,7 +36,7 @@ export function ProjectMilestones({ projectId, items, today }: { projectId: stri
                     start(() => toggleProjectMilestoneAction(m.id, !m.done));
                   }}
                   className={`absolute -left-[9px] top-[11px] h-4 w-4 rotate-45 border-2 transition-colors ${
-                    m.done ? "border-diep bg-diep" : m.id === nextId ? "border-diep bg-vlak" : "border-steen bg-vlak hover:border-nacht"
+                    m.done ? "border-diep bg-diep" : m.id === nextId ? "border-diep bg-vlak" : "border-steen bg-vlak hover:border-steen"
                   }`}
                 />
                 <div className="min-w-0 flex-1">

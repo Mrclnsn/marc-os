@@ -270,7 +270,7 @@ function TrainingPlan({ plan, t }: { plan: Awaited<ReturnType<typeof trainingWee
                   {p.match && <span className="block text-xs text-steen">✓ {p.match.name}{p.match.durationMin ? `, ${p.match.durationMin} min` : ""}{p.match.source === "health" ? " (Apple Health)" : ""}</span>}
                 </span>
                 <span className="flex basis-full items-center gap-2 pl-[76px] sm:basis-auto sm:pl-0">
-                  <span className={`chip text-[11px] ${p.state === "done" ? "bg-nacht text-op-nacht" : p.state === "missed" ? "border-nacht text-nacht" : ""}`}>{STATE_LABEL[p.state]}</span>
+                  <span className={`chip text-[11px] ${p.state === "done" ? "bg-diep text-op-nacht" : p.state === "missed" ? "border-diep text-nacht" : ""}`}>{STATE_LABEL[p.state]}</span>
                   <PlanActions id={p.id} title={planLabel(p)} state={p.state} status={p.status} matched={!!p.match} />
                 </span>
               </li>
@@ -345,9 +345,9 @@ function DayDetail({ day, t, goals }: { day: HealthDay; t: string; goals: Awaite
                 <div className="space-y-1.5">
                   <Split
                     parts={[
-                      { label: "Diep", value: s.deepMin ?? 0, tone: "bg-nacht" },
-                      { label: "REM", value: s.remMin ?? 0, tone: "bg-nacht/60" },
-                      { label: "Kern", value: s.coreMin ?? 0, tone: "bg-nacht/30" },
+                      { label: "Diep", value: s.deepMin ?? 0, tone: "bg-diep" },
+                      { label: "REM", value: s.remMin ?? 0, tone: "bg-diep/60" },
+                      { label: "Kern", value: s.coreMin ?? 0, tone: "bg-diep/30" },
                       { label: "Wakker", value: s.awakeMin ?? 0, tone: "bg-lijn" },
                     ]}
                   />
@@ -375,9 +375,9 @@ function DayDetail({ day, t, goals }: { day: HealthDay; t: string; goals: Awaite
               </dl>
               <Split
                 parts={[
-                  { label: "Eiwit", value: macroKcal[0], tone: "bg-nacht" },
-                  { label: "Koolhydraten", value: macroKcal[1], tone: "bg-nacht/55" },
-                  { label: "Vet", value: macroKcal[2], tone: "bg-nacht/25" },
+                  { label: "Eiwit", value: macroKcal[0], tone: "bg-diep" },
+                  { label: "Koolhydraten", value: macroKcal[1], tone: "bg-diep/55" },
+                  { label: "Vet", value: macroKcal[2], tone: "bg-diep/25" },
                 ]}
               />
               {v(day, "water") != null && <p className="text-[11px] text-steen">Water {nf.format(v(day, "water")!)} ml</p>}

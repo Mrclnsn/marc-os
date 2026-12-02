@@ -92,7 +92,7 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
             {shownMs.map((m) => {
               const late = !m.done && m.dueDate < t;
               return (
-                <Link key={m.id} href={`/doelen/${m.goalId}`} className={`relative w-64 shrink-0 snap-start rounded-md border bg-vlak px-4 py-3 ${m.done ? "border-ok/70" : late ? "border-rood/80" : "border-steen/60"} hover:border-nacht`}>
+                <Link key={m.id} href={`/doelen/${m.goalId}`} className={`relative w-64 shrink-0 snap-start rounded-md border bg-vlak px-4 py-3 ${m.done ? "border-ok/70" : late ? "border-rood/80" : "border-steen/60"} hover:border-steen`}>
                   <p className={`text-xs uppercase tracking-[0.18em] ${late ? "text-rood" : m.done ? "text-ok" : "text-steen"}`}>
                     {m.done ? "klaar" : late ? `te laat · ${formatShort(m.dueDate)}` : formatShort(m.dueDate)}
                   </p>

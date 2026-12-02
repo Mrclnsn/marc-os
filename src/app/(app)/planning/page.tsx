@@ -126,7 +126,7 @@ async function DayView({ date, t }: { date: string; t: string }) {
                 it.kind === "event" ? (
                   <li key={`e-${it.event.start}-${it.event.title}`} className="flex gap-4 rounded-md border border-lijn bg-vlak px-5 py-3.5">
                     <span className="hud-mono w-12 shrink-0 pt-0.5 text-[12px] tabular-nums text-steen">{it.event.time}<br />{it.event.endTime}</span>
-                    <span className="min-w-0 flex-1 border-l-[3px] border-steen pl-2.5">
+                    <span className="min-w-0 flex-1 border-l-2 border-steen pl-2.5">
                       <span className="block truncate text-[14px] font-bold text-nacht">{it.event.title}</span>
                       <span className="block truncate text-xs text-steen">Agenda · {it.event.calendar}{it.event.location ? ` · ${it.event.location}` : ""}</span>
                     </span>
@@ -272,12 +272,12 @@ async function WeekView({ date, t }: { date: string; t: string }) {
             </Link>
             <div className="flex-1 space-y-2 px-2 py-2">
               {d.events.map((e, i) => (
-                <p key={i} className="truncate border-l-[3px] border-steen pl-2 text-[12px] text-grafiet" title={`${e.title} · ${e.calendar}`}>
+                <p key={i} className="truncate border-l-2 border-steen pl-2 text-[12px] text-grafiet" title={`${e.title} · ${e.calendar}`}>
                   <span className="hud-mono text-steen">{e.allDay ? "dag" : e.time}</span> {e.title}
                 </p>
               ))}
               {(workouts.get(d.date) ?? []).map((w) => (
-                <p key={w.id} className={`truncate border-l-[3px] pl-2 text-[12px] ${w.state === "done" ? "border-nacht font-bold text-nacht" : "border-dashed border-steen text-grafiet"}`} title={`Training · ${trainingText(w)}`}>
+                <p key={w.id} className={`truncate border-l-2 pl-2 text-[12px] ${w.state === "done" ? "border-diep font-bold text-nacht" : "border-dashed border-steen text-grafiet"}`} title={`Training · ${trainingText(w)}`}>
                   <span className="hud-mono text-steen">{w.time ?? "sport"}</span> {trainingText(w)}
                 </p>
               ))}

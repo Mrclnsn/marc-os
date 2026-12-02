@@ -146,7 +146,7 @@ export function CommandPalette() {
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-nacht/40 px-3 pt-[8vh] backdrop-blur-[2px] md:pt-[12vh]" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 px-3 pt-[8vh] backdrop-blur-[2px] md:pt-[12vh]" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div role="dialog" aria-modal="true" aria-label="Zoeken" className="w-full max-w-xl overflow-hidden rounded-sm border border-lijn bg-[var(--vlak)] shadow-2xl">
         <div className="flex items-center gap-2 border-b border-lijn px-4">
           <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-steen" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>

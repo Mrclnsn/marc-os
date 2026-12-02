@@ -43,7 +43,7 @@ export function CockpitStyleSwitch({ style }: { style: CockpitStyle }) {
           key={s}
           type="button"
           onClick={() => start(() => setCockpitStyleAction(s))}
-          className={`rounded-[2px] px-2.5 py-1 transition-colors ${s === style ? "bg-nacht font-bold text-op-nacht" : "text-steen hover:text-nacht"}`}
+          className={`rounded-[2px] px-2.5 py-1 transition-colors ${s === style ? "bg-diep font-bold text-op-nacht" : "text-steen hover:text-nacht"}`}
         >
           {s === "strak" ? "Strak" : "Iron Man"}
         </button>

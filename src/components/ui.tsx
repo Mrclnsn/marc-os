@@ -34,7 +34,7 @@ export function Panel({
       {(label || aside) && (
         <header className="flex items-center justify-between gap-3 border-b border-lijn px-5 py-3.5">
           {label ? <h2 className={cx("text-xs uppercase tracking-[0.18em]", accent ? "text-diep" : "text-steen")}>{label}</h2> : <span />}
-          {aside && <div className="shrink-0 text-xs text-steen">{aside}</div>}
+          {(aside || aside === 0) && <div className="shrink-0 text-xs text-steen">{aside}</div>}
         </header>
       )}
       <div className={cx("px-5 py-4", bodyClassName)}>{children}</div>

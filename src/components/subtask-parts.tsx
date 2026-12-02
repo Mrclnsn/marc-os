@@ -54,7 +54,7 @@ export function SubtaskChecklist({ parentId, items, editable = false }: { parent
           aria-label={done ? `Heropenen: ${x.title}` : `Afronden: ${x.title}`}
           onClick={() => toggle(x.id, !done)}
           className={`grid h-4 w-4 shrink-0 place-items-center rounded-[3px] text-[10px] font-bold transition-colors ${
-            done ? "border-[1.5px] border-nacht bg-nacht text-op-nacht" : "border-[1.5px] border-nacht/35 hover:border-nacht"
+            done ? "border-[1.5px] border-diep bg-diep text-op-nacht" : "border-[1.5px] border-steen hover:border-steen"
           }`}
         >
           {done ? "✓" : ""}

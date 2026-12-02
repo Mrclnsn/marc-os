@@ -168,7 +168,7 @@ function Column({ id, label, cards, today, onMove }: { id: BoardStatus; label: s
   const { setNodeRef, isOver } = useDroppable({ id });
   return (
     <section className="w-[78vw] shrink-0 snap-start md:w-auto">
-      <h3 className="mb-2 flex items-baseline gap-2 border-b-[3px] border-nacht pb-1.5 text-xs font-bold uppercase tracking-[0.12em] text-nacht">
+      <h3 className="mb-2 flex items-baseline gap-2 border-b border-lijn pb-1.5 text-xs font-bold uppercase tracking-[0.12em] text-nacht">
         {label}
         <span className="font-normal text-steen">{cards.length}</span>
       </h3>
@@ -197,7 +197,7 @@ function Card({ card, today, handle, overlay, onMove }: { card: BoardCard; today
   const late = card.status !== "done" && card.dueDate != null && card.dueDate < today;
   const total = card.openTasks + card.doneTasks;
   return (
-    <div className={`card relative p-3 ${overlay ? "rotate-1 shadow-xl ring-1 ring-nacht/30" : "hover:border-nacht/40"}`}>
+    <div className={`card relative p-3 ${overlay ? "rotate-1 shadow-xl ring-1 ring-nacht/30" : "hover:border-steen/40"}`}>
       {late && <span className="absolute inset-y-0 left-0 w-[3px] bg-rood" title="Deadline voorbij" />}
       <div className="flex items-start gap-2">
         {handle && <DragHandle handle={handle} label={`Verslepen: ${card.name}`} />}

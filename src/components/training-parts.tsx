@@ -142,7 +142,7 @@ export function ScheduleEditor({ items }: { items: ScheduleItemView[] }) {
           <legend className="label">Dagen</legend>
           <div className="flex flex-wrap gap-1.5">
             {WEEKDAYS.map((d, i) => (
-              <label key={d} className="chip cursor-pointer has-[:checked]:bg-nacht has-[:checked]:text-op-nacht">
+              <label key={d} className="chip cursor-pointer has-[:checked]:bg-diep has-[:checked]:text-op-nacht">
                 <input type="checkbox" name="weekday" value={i + 1} className="sr-only" />
                 {d}
               </label>

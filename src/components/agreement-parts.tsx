@@ -59,16 +59,16 @@ function statusDate(i: InstallmentRow) {
 }
 
 export function InstallmentRows({ rows, showClient = false, empty = "Geen termijnen." }: { rows: InstallmentRow[]; showClient?: boolean; empty?: string }) {
-  if (rows.length === 0) return <p className="px-3 py-3 text-sm text-steen">{empty}</p>;
+  if (rows.length === 0) return <p className="px-5 py-3 text-sm text-steen">{empty}</p>;
   return (
     <ul className="divide-y divide-lijn">
       {rows.map((i) => {
         const next = NEXT[i.status];
         return (
-          <li key={i.id} className={`px-3 py-2 text-sm ${i.status === "ready" ? "border-l-[3px] border-l-nacht" : ""}`}>
+          <li key={i.id} className="px-5 py-3 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
-                <p className={i.status === "paid" ? "text-steen" : "font-medium text-grafiet"}>{i.description}</p>
+                <p className={i.status === "paid" ? "text-steen" : "font-bold text-nacht"}>{i.description}</p>
                 <p className="text-xs text-steen">
                   {showClient && <><Link href={`/klanten/${i.clientId}`} className="hover:text-nacht">{i.clientName}</Link> · </>}
                   {INSTALLMENT_STATUS[i.status]} · {statusDate(i)}
@@ -79,7 +79,7 @@ export function InstallmentRows({ rows, showClient = false, empty = "Geen termij
                 <span className="tabular-nums font-bold text-nacht">{formatEuro(i.amountCents)}</span>
                 {next && (
                   <form action={setInstallmentStatusAction.bind(null, i.id, next.to)}>
-                    <button className="btn text-xs">{next.label}</button>
+                    <button className="btn btn-sm">{next.label}</button>
                   </form>
                 )}
               </div>
@@ -139,7 +139,7 @@ export function AgreementCard({ a, installments, websites, projects, showClient 
   const deliverable = a.pricing === "one_off" && a.status === "active" && installments.some((i) => i.trigger === "delivery" && i.status === "planned");
   const inactive = a.status === "ended" || a.status === "draft";
   return (
-    <div className={`card p-4 ${a.running ? "border-l-[3px] border-l-nacht" : ""}`}>
+    <div className={`card p-4 ${a.running ? "" : "opacity-80"}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className={`font-bold ${inactive ? "text-steen" : "text-nacht"}`}>{a.label}</p>
@@ -158,12 +158,12 @@ export function AgreementCard({ a, installments, websites, projects, showClient 
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="chip">{AGREEMENT_STATUS[a.status]}</span>
+          <span className={`badge ${a.running ? "border-ok text-ok" : a.status === "draft" ? "border-diep text-diep" : "border-lijn text-steen"}`}>{AGREEMENT_STATUS[a.status]}</span>
           {a.status === "draft" && (
-            <form action={setAgreementStatusAction.bind(null, a.id, "active")}><button className="btn text-xs">Akkoord</button></form>
+            <form action={setAgreementStatusAction.bind(null, a.id, "active")}><button className="btn btn-sm">Akkoord</button></form>
           )}
           {deliverable && (
-            <form action={deliverAgreementAction.bind(null, a.id)}><button className="btn text-xs">Opgeleverd</button></form>
+            <form action={deliverAgreementAction.bind(null, a.id)}><button className="btn btn-sm">Opgeleverd</button></form>
           )}
         </div>
       </div>

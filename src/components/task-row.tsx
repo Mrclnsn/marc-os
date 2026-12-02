@@ -69,10 +69,10 @@ export function TaskRow({ task, today, tomorrow, showClient = true, showProject 
               done
                 ? "border-[1.5px] border-diep bg-diep text-op-nacht"
                 : overdue
-                  ? "border-[1.5px] border-rood hover:border-nacht"
+                  ? "border-[1.5px] border-rood hover:border-steen"
                   : high
-                    ? "border-2 border-nacht"
-                    : "border-[1.5px] border-steen hover:border-nacht"
+                    ? "border-2 border-diep"
+                    : "border-[1.5px] border-steen hover:border-steen"
             }`}
           >
             {done ? "✓" : ""}

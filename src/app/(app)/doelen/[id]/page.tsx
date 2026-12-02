@@ -119,7 +119,7 @@ export default async function GoalPage({ params }: { params: Promise<{ id: strin
             })}
             {openTasks.map((x) => (
               <Link key={x.id} href={`/taken/${x.id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-parel/70">
-                <span className="h-[14px] w-[14px] shrink-0 rounded-[3px] border-[1.5px] border-nacht/35" />
+                <span className="h-[14px] w-[14px] shrink-0 rounded-[3px] border-[1.5px] border-steen" />
                 <span className="min-w-0 flex-1 truncate text-sm text-grafiet">{x.title}</span>
                 <span className="shrink-0 text-xs text-steen">{[x.projectName, (x.planDate ?? x.dueDate) && formatShort(x.planDate ?? x.dueDate)].filter(Boolean).join(" · ")}</span>
               </Link>

@@ -35,7 +35,7 @@ const STATE_TEXT: Record<FilingState, string | null> = {
 /** Statuschip; "te laat" en "deadline nadert" vallen op (Nacht), de rest is rustig. */
 export function FilingStatusChip({ f }: { f: Pick<FilingRow, "status" | "state"> }) {
   const strong = f.state === "overdue" || f.state === "due_soon";
-  return <span className={`chip ${strong ? "bg-nacht text-op-nacht" : ""}`}>{STATE_TEXT[f.state] ?? FILING_STATUS[f.status]}</span>;
+  return <span className={`chip ${strong ? "bg-diep text-op-nacht" : ""}`}>{STATE_TEXT[f.state] ?? FILING_STATUS[f.status]}</span>;
 }
 
 /** De logische volgende stap per status. */
@@ -66,7 +66,7 @@ function detailText(f: FilingRow) {
 
 /** Lijst met aangiftes: titel, klant, deadline, status en één knop voor de volgende stap. */
 export function FilingRows({ rows, showClient = true, empty = "Geen aangiftes." }: { rows: FilingRow[]; showClient?: boolean; empty?: string }) {
-  if (rows.length === 0) return <p className="px-3 py-3 text-sm text-steen">{empty}</p>;
+  if (rows.length === 0) return <p className="px-5 py-3 text-sm text-steen">{empty}</p>;
   return (
     <ul className="divide-y divide-lijn">
       {rows.map((f) => {
@@ -74,7 +74,7 @@ export function FilingRows({ rows, showClient = true, empty = "Geen aangiftes." 
         const urgent = f.state === "overdue" || f.state === "due_soon";
         const waiting = f.status === "waiting_docs";
         return (
-          <li key={f.id} className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm ${urgent ? "border-l-[3px] border-l-nacht" : ""}`}>
+          <li key={f.id} className={`flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm ${urgent ? "bg-parel" : ""}`}>
             <Link href={`/aangiftes/${f.id}`} className="min-w-0 flex-1 basis-64 hover:text-nacht">
               <p className={f.status === "done" ? "text-steen" : "font-medium text-grafiet"}>
                 {showClient && <span className="font-bold text-nacht">{f.clientName} · </span>}
@@ -146,7 +146,7 @@ export function ScheduleList({ clientId, schedules, agreements }: { clientId: st
       {schedules.length > 0 && (
         <div className="card divide-y divide-lijn">
           {schedules.map((s) => (
-            <div key={s.id} className={`px-3 py-2 text-sm ${s.active ? "" : "text-steen"}`}>
+            <div key={s.id} className={`px-5 py-3 text-sm ${s.active ? "" : "text-steen"}`}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p><span className={s.active ? "font-bold text-nacht" : "font-bold"}>{s.title}</span> <span className="text-xs text-steen">{scheduleText(s)}</span></p>
                 {!s.active && <span className="chip">Gepauzeerd</span>}
@@ -169,8 +169,8 @@ export function ScheduleList({ clientId, schedules, agreements }: { clientId: st
                     </select>
                   </Field>
                   <div className="flex flex-wrap items-center gap-4 md:col-span-4">
-                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="createTasks" defaultChecked={s.createTasks} className="h-4 w-4 accent-[var(--nacht)]" /> Taak per aangifte</label>
-                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={s.active} className="h-4 w-4 accent-[var(--nacht)]" /> Actief</label>
+                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="createTasks" defaultChecked={s.createTasks} className="h-4 w-4 accent-[var(--diep)]" /> Taak per aangifte</label>
+                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={s.active} className="h-4 w-4 accent-[var(--diep)]" /> Actief</label>
                     <input name="notes" defaultValue={s.notes ?? ""} placeholder="Notitie" className="input flex-1" />
                     <button className="btn">Opslaan</button>
                   </div>

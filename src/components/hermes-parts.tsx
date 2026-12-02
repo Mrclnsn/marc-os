@@ -85,7 +85,7 @@ export function ProposalCard({ proposal, via = "app", compact = false }: { propo
     });
 
   return (
-    <div className={`relative rounded-sm border ${open ? "border-nacht" : "border-lijn"} bg-vlak ${pending ? "opacity-70" : ""}`}>
+    <div className={`relative rounded-sm border ${open ? "border-diep" : "border-lijn"} bg-vlak ${pending ? "opacity-70" : ""}`}>
       {open && <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-diep" />}
       <div className={compact ? "px-3 py-2.5" : "px-4 py-3"}>
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -332,7 +332,7 @@ export function HermesChat({
     <div className={`flex min-h-0 flex-col ${compact ? "h-full" : "h-[min(72dvh,760px)]"}`}>
       <div className="flex items-center justify-between gap-3 border-b border-lijn pb-2">
         <span className="flex items-center gap-2 text-xs text-steen">
-          <span aria-hidden className={`h-2 w-2 rounded-full ${status.online ? "bg-nacht" : "border border-steen"}`} />
+          <span aria-hidden className={`h-2 w-2 rounded-full ${status.online ? "bg-diep" : "border border-steen"}`} />
           {status.online ? "Online" : status.configured ? "Offline" : "Niet ingesteld"}
         </span>
         <span className="flex items-center gap-2">
@@ -364,7 +364,7 @@ export function HermesChat({
         {messages.map((m) =>
           m.role === "user" ? (
             <div key={m.id} className="flex justify-end">
-              <p className="max-w-[85%] whitespace-pre-wrap rounded-sm bg-nacht px-3 py-2 text-[15px] text-op-nacht">{m.content}</p>
+              <p className="max-w-[85%] whitespace-pre-wrap rounded-sm bg-diep px-3 py-2 text-[15px] text-op-nacht">{m.content}</p>
             </div>
           ) : (
             <div key={m.id} className="space-y-2">
@@ -470,7 +470,7 @@ export function HermesLauncher({ pending, status, timer = false }: { pending: nu
       >
         <Beeldmerk className="w-6" color="currentColor" strokeWidth={24} />
         {pending > 0 && (
-          <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full border-2 border-achtergrond bg-nacht px-1 text-[11px] font-bold text-op-nacht">{pending}</span>
+          <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full border-2 border-achtergrond bg-diep px-1 text-[11px] font-bold text-op-nacht">{pending}</span>
         )}
       </button>
       {open && (
