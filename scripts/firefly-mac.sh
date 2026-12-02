@@ -32,6 +32,14 @@ if [[ "${1:-}" == "--alles" || ! -f "$STATE" ]]; then from="$FF_FROM"; else from
 run="r$(date +%s)"
 
 ff() { curl -fsS "${CA[@]}" --retry 2 -H "Authorization: Bearer $FF_TOKEN" -H "Accept: application/vnd.api+json" "$FF_URL/api/v1/$1"; }
+# Eerst controleren: bereikbaar en token goed? Geeft een duidelijke melding in plaats van een kale curl-fout
+code=$(curl -sS -o /dev/null -w '%{http_code}' "${CA[@]}" -H "Authorization: Bearer $FF_TOKEN" -H "Accept: application/vnd.api+json" "$FF_URL/api/v1/about/user" 2>/dev/null || true)
+case "$code" in
+  200) ;;
+  401|403) log "MISLUKT: Firefly weigert de token (FIREFLY_TOKEN, ${#FF_TOKEN} tekens). Afgekapt bij plakken of ingetrokken? Maak een nieuwe Personal Access Token."; exit 1 ;;
+  000|"") log "MISLUKT: Firefly niet bereikbaar op $FF_URL (draait het Huishoudboekje?)"; exit 1 ;;
+  *) log "MISLUKT: Firefly gaf $code op $FF_URL"; exit 1 ;;
+esac
 post() { curl -fsS --retry 3 --retry-delay 10 -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data-binary @- "$URL/api/finance/import?$1"; }
 pages() { grep -o '"total_pages":[0-9]*' | head -1 | cut -d: -f2; }
 
