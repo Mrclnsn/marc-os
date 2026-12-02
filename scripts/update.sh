@@ -24,6 +24,17 @@ if grep -qE '^COMPOSE_PROFILES=.*hermes' .env; then
 fi
 
 bold "3/5 Back-up vooraf"
+# Een container die steeds herstart (bijv. bij een volle schijf) eerst aanwijzen in plaats van vaag te falen
+waited=0
+while docker compose ps --status restarting --services | grep -q . && ((waited < 60)); do sleep 5; waited=$((waited + 5)); done
+if restarting=$(docker compose ps --status restarting --services) && [[ -n "$restarting" ]]; then
+  echo "  Deze container(s) blijven herstarten: $restarting" >&2
+  for s in $restarting; do echo "  --- laatste regels van $s ---" >&2; docker compose logs --tail 30 "$s" >&2 || true; done
+  echo "  Vrije schijfruimte:" >&2
+  df -h / >&2
+  echo "  Update gestopt; er is niets veranderd. Los dit eerst op en draai daarna update.sh opnieuw." >&2
+  exit 1
+fi
 if docker compose ps --status running --services | grep -qx db; then
   bash scripts/cron.sh backup && echo "  Back-up gemaakt: $(ls -t backups/marcos-*.sql.gz.enc | head -1)" || { echo "  Back-up mislukt, update gestopt. Zie logs/cron.log" >&2; exit 1; }
 else
