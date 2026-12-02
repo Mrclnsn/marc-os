@@ -16,6 +16,7 @@ import {
   createScheduleAction,
   deleteScheduleAction,
   filingDocsReceivedAction,
+  filingElsewhereAction,
   setFilingStatusAction,
   updateScheduleAction,
 } from "@/app/actions";
@@ -32,10 +33,24 @@ const STATE_TEXT: Record<FilingState, string | null> = {
   closed: null,
 };
 
+/** Statusnaam; een aangifte die buiten Marc OS om is ingediend heet "Elders ingediend". */
+export function filingStatusText(f: Pick<FilingRow, "status" | "filedElsewhere">) {
+  return f.filedElsewhere ? "Elders ingediend" : FILING_STATUS[f.status];
+}
+
 /** Statuschip; "te laat" en "deadline nadert" vallen op (Nacht), de rest is rustig. */
-export function FilingStatusChip({ f }: { f: Pick<FilingRow, "status" | "state"> }) {
+export function FilingStatusChip({ f }: { f: Pick<FilingRow, "status" | "state" | "filedElsewhere"> }) {
   const strong = f.state === "overdue" || f.state === "due_soon";
-  return <span className={`chip ${strong ? "bg-diep text-op-nacht" : ""}`}>{STATE_TEXT[f.state] ?? FILING_STATUS[f.status]}</span>;
+  return <span className={`chip ${strong ? "bg-diep text-op-nacht" : ""}`}>{STATE_TEXT[f.state] ?? filingStatusText(f)}</span>;
+}
+
+/** Knop: aangifte is al gedaan, maar niet via Marc OS. Telt daarna niet meer als open. */
+export function FilingElsewhereButton({ id, className = "btn-ghost text-xs" }: { id: string; className?: string }) {
+  return (
+    <form action={filingElsewhereAction.bind(null, id, true)}>
+      <button className={className} title="Al gedaan buiten Marc OS om; telt niet meer als open">Elders ingediend</button>
+    </form>
+  );
 }
 
 /** De logische volgende stap per status. */
@@ -54,6 +69,7 @@ export function amountText(cents: number | null | undefined) {
 }
 
 function detailText(f: FilingRow) {
+  if (f.filedElsewhere) return `gemarkeerd ${formatDate(f.doneAt)}`;
   if (f.status === "done") return `afgerond ${formatDate(f.doneAt)}`;
   if (f.status === "filed") return `ingediend ${formatDate(f.filedAt)}`;
   const parts = [];
@@ -73,6 +89,7 @@ export function FilingRows({ rows, showClient = true, empty = "Geen aangiftes." 
         const next = f.state === "running" ? undefined : FILING_NEXT[f.status];
         const urgent = f.state === "overdue" || f.state === "due_soon";
         const waiting = f.status === "waiting_docs";
+        const open = f.state !== "closed";
         return (
           <li key={f.id} className={`flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm ${urgent ? "bg-parel" : ""}`}>
             <Link href={`/aangiftes/${f.id}`} className="min-w-0 flex-1 basis-64 hover:text-nacht">
@@ -81,7 +98,7 @@ export function FilingRows({ rows, showClient = true, empty = "Geen aangiftes." 
                 {f.title}
               </p>
               <p className="text-xs text-steen">
-                {f.status === "done" || f.status === "filed" ? FILING_STATUS[f.status] : `${FILING_STATUS[f.status]} · deadline ${formatShort(f.deadline)}`}
+                {f.status === "done" || f.status === "filed" ? filingStatusText(f) : `${FILING_STATUS[f.status]} · deadline ${formatShort(f.deadline)}`}
                 {detailText(f) ? ` · ${detailText(f)}` : ""}
                 {amountText(f.amountCents) ? ` · ${amountText(f.amountCents)}` : ""}
               </p>
@@ -93,6 +110,7 @@ export function FilingRows({ rows, showClient = true, empty = "Geen aangiftes." 
               ) : next ? (
                 <form action={setFilingStatusAction.bind(null, f.id, next.to)}><button className="btn text-xs">{next.label}</button></form>
               ) : null}
+              {open && <FilingElsewhereButton id={f.id} />}
             </div>
           </li>
         );

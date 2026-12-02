@@ -670,6 +670,7 @@ export const filings = pgTable(
     status: filingStatusEnum("status").notNull().default("todo"),
     filedAt: date("filed_at"),
     doneAt: date("done_at"),
+    filedElsewhere: boolean("filed_elsewhere").notNull().default(false), // buiten Marc OS om ingediend: telt niet meer als open
     amountCents: integer("amount_cents"), // uitkomst: positief = te betalen, negatief = terug te ontvangen
     reference: text("reference"), // betalingskenmerk of kenmerk aangifte
     taskId: uuid("task_id").references(() => tasks.id, { onDelete: "set null" }),

@@ -1789,7 +1789,7 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
     {
       title: "Aangifte bijwerken",
       description:
-        "Status, datums, uitkomst of notitie van een aangifte. Ingediend/afgerond vult de datum met vandaag en rondt de taak af. docsRequestedAt zet 'te doen' op 'wacht op stukken'; docsReceivedAt zet 'wacht op stukken' terug op 'te doen'. Een gewijzigde deadline blijft staan. Alleen op verzoek van Marc.",
+        "Status, datums, uitkomst of notitie van een aangifte. Ingediend/afgerond vult de datum met vandaag en rondt de taak af. docsRequestedAt zet 'te doen' op 'wacht op stukken'; docsReceivedAt zet 'wacht op stukken' terug op 'te doen'. Een gewijzigde deadline blijft staan. filedElsewhere true = al gedaan buiten Marc OS om (wordt afgerond, telt niet meer als open); terug naar een open status haalt dat weg. Alleen op verzoek van Marc.",
       inputSchema: {
         id: z.string().uuid(),
         status: filingStatus.optional(),
@@ -1799,6 +1799,7 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
         docsReceivedAt: isoDate.nullable().optional(),
         filedAt: isoDate.nullable().optional(),
         doneAt: isoDate.nullable().optional(),
+        filedElsewhere: z.boolean().optional().describe("Al ingediend buiten Marc OS om"),
         amountCents: z.number().int().nullable().optional().describe("Uitkomst in centen: positief = te betalen, negatief = terug"),
         reference: optText,
         notes: optText,

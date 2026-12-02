@@ -878,6 +878,13 @@ export async function setFilingStatusAction(id: string, status: data.FilingPatch
   refresh();
 }
 
+/** Buiten Marc OS om ingediend (aan) of die markering terugdraaien (weer te doen). */
+export async function filingElsewhereAction(id: string, on: boolean) {
+  await requireSession();
+  await data.updateFiling(id, on ? { filedElsewhere: true } : { status: "todo", filedElsewhere: false });
+  refresh();
+}
+
 export async function filingDocsRequestedAction(id: string) {
   await requireSession();
   await data.updateFiling(id, { docsRequestedAt: today() });
