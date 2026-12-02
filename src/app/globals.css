@@ -92,7 +92,7 @@ body {
 @layer components {
   /* De lijn: terugkerend ankerpunt onder paginatitels */
   .rule {
-    @apply h-[3px] w-full bg-nacht;
+    @apply h-px w-full bg-lijn;
   }
 
   .eyebrow {
