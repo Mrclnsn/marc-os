@@ -51,20 +51,41 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
       sub: week.workouts ? `${week.workouts} ${week.workouts === 1 ? "training" : "trainingen"}, ${formatDuration(week.workoutMin)} uur` : "nog geen training",
       alert: false,
     },
-    { key: "stappen", label: "Stappen per dag", value: week.avgSteps == null ? "–" : nf.format(week.avgSteps), sub: g.stepsPerDay ? `${week.daysStepGoal} ${week.daysStepGoal === 1 ? "dag" : "dagen"} boven ${nf.format(g.stepsPerDay)}` : "gemiddeld" },
-    { key: "slaap", label: "Slaap per nacht", value: fmtSleep(week.avgSleepMin), sub: g.sleepHours ? `${week.daysSleepGoal} ${week.daysSleepGoal === 1 ? "nacht" : "nachten"} ${fmtSleep(g.sleepHours * 60)} of meer` : "gemiddeld" },
-    { key: "beweging", label: "Beweegminuten", value: week.avgExercise == null ? "–" : nf.format(week.avgExercise), sub: `per dag${g.exercisePerDay ? `, doel ${g.exercisePerDay}` : ""}` },
+    {
+      key: "stappen",
+      label: "Stappen per dag",
+      value: week.avgSteps == null ? "–" : nf.format(week.avgSteps),
+      sub: g.stepsPerDay ? `${week.daysStepGoal} ${week.daysStepGoal === 1 ? "dag" : "dagen"} boven ${nf.format(g.stepsPerDay)}` : "gemiddeld",
+    },
+    {
+      key: "slaap",
+      label: "Slaap per nacht",
+      value: fmtSleep(week.avgSleepMin),
+      sub: g.sleepHours ? `${week.daysSleepGoal} ${week.daysSleepGoal === 1 ? "nacht" : "nachten"} ${fmtSleep(g.sleepHours * 60)} of meer` : "gemiddeld",
+    },
+    {
+      key: "beweging",
+      label: "Beweegminuten",
+      value: week.avgExercise == null ? "–" : nf.format(week.avgExercise),
+      sub: `per dag${g.exercisePerDay ? `, doel ${g.exercisePerDay}` : ""}`,
+    },
     {
       key: "voeding",
       label: "Gegeten per dag",
       value: week.avgIntake == null ? "–" : `${nf.format(week.avgIntake)}`,
-      sub: week.avgIntake == null ? "geen voeding binnen" : `kcal · eiwit ${week.avgProtein == null ? "–" : nf.format(week.avgProtein)} g${g.kcalPerDay ? ` · doel ${nf.format(g.kcalPerDay)}` : ""}`,
+      sub:
+        week.avgIntake == null
+          ? "geen voeding binnen"
+          : `kcal · eiwit ${week.avgProtein == null ? "–" : nf.format(week.avgProtein)} g${g.kcalPerDay ? ` · doel ${nf.format(g.kcalPerDay)}` : ""}`,
     },
     {
       key: "gewicht",
       label: "Gewicht",
       value: week.weight == null ? "–" : `${nf1.format(week.weight)}`,
-      sub: week.weight == null ? "geen weging" : `kg${week.weightChange != null ? ` · ${week.weightChange > 0 ? "+" : week.weightChange < 0 ? "−" : "±"}${nf1.format(Math.abs(week.weightChange))} t.o.v. vorige week` : ""}`,
+      sub:
+        week.weight == null
+          ? "geen weging"
+          : `kg${week.weightChange != null ? ` · ${week.weightChange > 0 ? "+" : week.weightChange < 0 ? "−" : "±"}${nf1.format(Math.abs(week.weightChange))} t.o.v. vorige week` : ""}`,
     },
   ];
 
@@ -73,138 +94,173 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow="Leven" title="Gezondheid">
-        <Link href={`/gezondheid?week=${prev}`} className="btn-ghost text-sm">← Vorige</Link>
-        <span className="hud-mono text-sm text-steen">
-          Week {weekNo} · {shortFmt.format(d12(week.start))} tot {shortFmt.format(d12(week.end))}
-        </span>
-        {!isThisWeek && <Link href="/gezondheid" className="btn-ghost text-sm">Deze week</Link>}
-        {next <= addDaysIso(weekStart(t), 7) && <Link href={`/gezondheid?week=${next}`} className="btn-ghost text-sm">Volgende →</Link>}
+      <PageHeader eyebrow="Leven · Apple Health" title="Gezondheid" sub={`Week ${weekNo} · ${shortFmt.format(d12(week.start))} tot ${shortFmt.format(d12(week.end))}`}>
+        <div className="flex items-center gap-2">
+          <Link href={`/gezondheid?week=${prev}`} className="btn btn-sm" aria-label="Vorige week">
+            ‹
+          </Link>
+          <Link href="/gezondheid" className={`btn btn-sm ${isThisWeek ? "pointer-events-none opacity-60" : ""}`}>
+            Deze week
+          </Link>
+          {next <= addDaysIso(weekStart(t), 7) ? (
+            <Link href={`/gezondheid?week=${next}`} className="btn btn-sm" aria-label="Volgende week">
+              ›
+            </Link>
+          ) : (
+            <span className="btn btn-sm opacity-40">›</span>
+          )}
+        </div>
       </PageHeader>
 
       {!last ? (
-        <div className="card p-4 text-sm">
+        <div className="rounded-md border border-diep/70 bg-parel p-5 text-sm">
           <p className="font-bold text-nacht">Nog geen gegevens uit Apple Health</p>
           <p className="mt-1 text-grafiet">
             Zet Health Auto Export op je iPhone aan om stappen, trainingen, slaap, gewicht en voeding elke dag hierheen te sturen. De stappen staan op{" "}
-            <Link href="/instellingen#apple-health" className="underline">Instellingen → Apple Health</Link>. Een training die niet in Apple Health komt, voeg je hieronder met de hand toe.
+            <Link href="/instellingen#apple-health" className="underline">
+              Instellingen → Apple Health
+            </Link>
+            . Een training die niet in Apple Health komt, voeg je hieronder met de hand toe.
           </p>
         </div>
       ) : (
         <p className="text-xs text-steen">
           Laatst ontvangen uit Apple Health: {whenFmt.format(last.receivedAt)}
           {stale ? " · dat is meer dan een dag geleden, kijk of Health Auto Export nog draait" : ""} ·{" "}
-          <Link href="/instellingen#apple-health" className="underline">koppeling</Link>
+          <Link href="/instellingen#apple-health" className="underline">
+            koppeling
+          </Link>
         </p>
       )}
 
       <KpiTiles kpis={tiles} />
 
-      <Panel title="Per dag" aside={<span>klik een dag voor details</span>}>
-        {/* Telefoon: compacte lijst; Mac: de volledige tabel */}
-        <ul className="divide-y divide-lijn md:hidden">
-          {week.days
-            .filter((d) => d.date <= t)
-            .map((d) => {
-              const on = d.date === selected.date;
-              return (
-                <li key={d.date}>
-                  <Link href={`/gezondheid?dag=${d.date}`} className={`block px-4 py-2.5 ${on ? "bg-parel" : ""}`}>
-                    <span className="flex items-baseline justify-between gap-3">
-                      <span className={`text-sm ${on ? "font-bold text-nacht" : "text-grafiet"}`}>{d.date === t ? "Vandaag" : dayFmt.format(d12(d.date))}</span>
-                      <span className="hud-mono text-xs tabular-nums text-steen">
-                        {fmtMetric("steps", v(d, "steps"))} stappen · {fmtSleep(d.sleep?.totalMin)} slaap
-                        {v(d, "intake_kcal") != null ? ` · ${fmtMetric("intake_kcal", v(d, "intake_kcal"))} kcal` : ""}
-                      </span>
-                    </span>
-                    {d.workouts.length > 0 && <span className="mt-0.5 block truncate text-xs text-nacht">{d.workouts.map((w) => `${w.name} ${w.durationMin}′`).join(", ")}</span>}
-                  </Link>
-                </li>
-              );
-            })}
-        </ul>
-        <div className="hidden overflow-x-auto md:block">
-          <table className="w-full min-w-[720px] whitespace-nowrap text-sm tabular-nums">
-            <thead>
-              <tr className="text-left text-[11px] uppercase tracking-[0.1em] text-steen">
-                <th className="sticky left-0 bg-vlak px-4 py-2 font-normal">Dag</th>
-                <th className="px-3 py-2 text-right font-normal">Stappen</th>
-                <th className="px-3 py-2 text-right font-normal">Beweging</th>
-                <th className="px-3 py-2 text-right font-normal">Actief</th>
-                <th className="px-3 py-2 text-right font-normal">Slaap</th>
-                <th className="px-3 py-2 font-normal">Training</th>
-                <th className="px-3 py-2 text-right font-normal">Gegeten</th>
-                <th className="px-3 py-2 text-right font-normal">E / K / V</th>
-                <th className="px-4 py-2 text-right font-normal">Gewicht</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-lijn">
-              {week.days.map((d) => {
-                const future = d.date > t;
-                const on = d.date === selected.date;
-                const steps = v(d, "steps");
-                const sleepOk = d.sleep && g.sleepHours && d.sleep.totalMin >= g.sleepHours * 60;
-                return (
-                  <tr key={d.date} className={`${on ? "bg-parel" : ""} ${future ? "text-steen/60" : ""}`}>
-                    <td className={`sticky left-0 px-4 py-2 ${on ? "bg-parel" : "bg-vlak"}`}>
-                      {future ? (
-                        <span>{dayFmt.format(d12(d.date))}</span>
-                      ) : (
-                        <Link href={`/gezondheid?dag=${d.date}`} className={`whitespace-nowrap hover:underline ${on ? "font-bold text-nacht" : "text-grafiet"}`}>
-                          {d.date === t ? "Vandaag" : dayFmt.format(d12(d.date))}
-                        </Link>
-                      )}
-                    </td>
-                    <td className={`px-3 py-2 text-right ${steps != null && g.stepsPerDay && steps >= g.stepsPerDay ? "font-bold text-nacht" : ""}`}>{fmtMetric("steps", steps)}</td>
-                    <td className="px-3 py-2 text-right">{v(d, "exercise") == null ? "–" : `${fmtMetric("exercise", v(d, "exercise"))} min`}</td>
-                    <td className="px-3 py-2 text-right">{v(d, "active_energy") == null ? "–" : `${fmtMetric("active_energy", v(d, "active_energy"))} kcal`}</td>
-                    <td className={`px-3 py-2 text-right ${sleepOk ? "font-bold text-nacht" : ""}`}>{fmtSleep(d.sleep?.totalMin)}</td>
-                    <td className="max-w-[200px] truncate px-3 py-2">
-                      {d.workouts.length ? d.workouts.map((w) => `${w.name} ${w.durationMin}′`).join(", ") : <span className="text-steen">–</span>}
-                    </td>
-                    <td className="px-3 py-2 text-right">{fmtMetric("intake_kcal", v(d, "intake_kcal"))}</td>
-                    <td className="whitespace-nowrap px-3 py-2 text-right text-steen">
-                      {v(d, "protein") == null && v(d, "carbs") == null ? "–" : `${fmtMetric("protein", v(d, "protein"))} / ${fmtMetric("carbs", v(d, "carbs"))} / ${fmtMetric("fat", v(d, "fat"))}`}
-                    </td>
-                    <td className="px-4 py-2 text-right">{v(d, "weight") == null ? "" : fmtMetric("weight", v(d, "weight"))}</td>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0 space-y-6">
+          {week.start <= t && <DayDetail day={selected} t={t} goals={g} />}
+          <TrainingPlan plan={plan} t={t} />
+          <Panel title="Per dag" aside={<span>klik een dag voor details</span>}>
+            {/* Telefoon: compacte lijst; Mac: de volledige tabel */}
+            <ul className="divide-y divide-lijn md:hidden">
+              {week.days
+                .filter((d) => d.date <= t)
+                .map((d) => {
+                  const on = d.date === selected.date;
+                  return (
+                    <li key={d.date}>
+                      <Link href={`/gezondheid?dag=${d.date}`} className={`block px-4 py-2.5 ${on ? "bg-parel" : ""}`}>
+                        <span className="flex items-baseline justify-between gap-3">
+                          <span className={`text-sm ${on ? "font-bold text-nacht" : "text-grafiet"}`}>{d.date === t ? "Vandaag" : dayFmt.format(d12(d.date))}</span>
+                          <span className="hud-mono text-xs tabular-nums text-steen">
+                            {fmtMetric("steps", v(d, "steps"))} stappen · {fmtSleep(d.sleep?.totalMin)} slaap
+                            {v(d, "intake_kcal") != null ? ` · ${fmtMetric("intake_kcal", v(d, "intake_kcal"))} kcal` : ""}
+                          </span>
+                        </span>
+                        {d.workouts.length > 0 && (
+                          <span className="mt-0.5 block truncate text-xs text-nacht">{d.workouts.map((w) => `${w.name} ${w.durationMin}′`).join(", ")}</span>
+                        )}
+                      </Link>
+                    </li>
+                  );
+                })}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[720px] whitespace-nowrap text-sm tabular-nums">
+                <thead>
+                  <tr className="text-left text-[11px] uppercase tracking-[0.1em] text-steen">
+                    <th className="sticky left-0 bg-vlak px-4 py-2 font-normal">Dag</th>
+                    <th className="px-3 py-2 text-right font-normal">Stappen</th>
+                    <th className="px-3 py-2 text-right font-normal">Beweging</th>
+                    <th className="px-3 py-2 text-right font-normal">Actief</th>
+                    <th className="px-3 py-2 text-right font-normal">Slaap</th>
+                    <th className="px-3 py-2 font-normal">Training</th>
+                    <th className="px-3 py-2 text-right font-normal">Gegeten</th>
+                    <th className="px-3 py-2 text-right font-normal">E / K / V</th>
+                    <th className="px-4 py-2 text-right font-normal">Gewicht</th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                </thead>
+                <tbody className="divide-y divide-lijn">
+                  {week.days.map((d) => {
+                    const future = d.date > t;
+                    const on = d.date === selected.date;
+                    const steps = v(d, "steps");
+                    const sleepOk = d.sleep && g.sleepHours && d.sleep.totalMin >= g.sleepHours * 60;
+                    return (
+                      <tr key={d.date} className={`${on ? "bg-parel" : ""} ${future ? "text-steen/60" : ""}`}>
+                        <td className={`sticky left-0 px-4 py-2 ${on ? "bg-parel" : "bg-vlak"}`}>
+                          {future ? (
+                            <span>{dayFmt.format(d12(d.date))}</span>
+                          ) : (
+                            <Link href={`/gezondheid?dag=${d.date}`} className={`whitespace-nowrap hover:underline ${on ? "font-bold text-nacht" : "text-grafiet"}`}>
+                              {d.date === t ? "Vandaag" : dayFmt.format(d12(d.date))}
+                            </Link>
+                          )}
+                        </td>
+                        <td className={`px-3 py-2 text-right ${steps != null && g.stepsPerDay && steps >= g.stepsPerDay ? "font-bold text-nacht" : ""}`}>
+                          {fmtMetric("steps", steps)}
+                        </td>
+                        <td className="px-3 py-2 text-right">{v(d, "exercise") == null ? "–" : `${fmtMetric("exercise", v(d, "exercise"))} min`}</td>
+                        <td className="px-3 py-2 text-right">{v(d, "active_energy") == null ? "–" : `${fmtMetric("active_energy", v(d, "active_energy"))} kcal`}</td>
+                        <td className={`px-3 py-2 text-right ${sleepOk ? "font-bold text-nacht" : ""}`}>{fmtSleep(d.sleep?.totalMin)}</td>
+                        <td className="max-w-[200px] truncate px-3 py-2">
+                          {d.workouts.length ? d.workouts.map((w) => `${w.name} ${w.durationMin}′`).join(", ") : <span className="text-steen">–</span>}
+                        </td>
+                        <td className="px-3 py-2 text-right">{fmtMetric("intake_kcal", v(d, "intake_kcal"))}</td>
+                        <td className="whitespace-nowrap px-3 py-2 text-right text-steen">
+                          {v(d, "protein") == null && v(d, "carbs") == null
+                            ? "–"
+                            : `${fmtMetric("protein", v(d, "protein"))} / ${fmtMetric("carbs", v(d, "carbs"))} / ${fmtMetric("fat", v(d, "fat"))}`}
+                        </td>
+                        <td className="px-4 py-2 text-right">{v(d, "weight") == null ? "" : fmtMetric("weight", v(d, "weight"))}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <p className="hidden border-t border-lijn px-4 py-2 text-xs text-steen md:block">
+              Vet = doel gehaald. E / K / V = eiwit, koolhydraten en vet in gram. Gemiddelden bovenaan tellen vandaag pas mee als de dag voorbij is (behalve slaap).
+            </p>
+          </Panel>{" "}
         </div>
-        <p className="hidden border-t border-lijn px-4 py-2 text-xs text-steen md:block">
-          Vet = doel gehaald. E / K / V = eiwit, koolhydraten en vet in gram. Gemiddelden bovenaan tellen vandaag pas mee als de dag voorbij is (behalve slaap).
-        </p>
-      </Panel>
-
-      <TrainingPlan plan={plan} t={t} />
-
-      {week.start <= t && <DayDetail day={selected} t={t} goals={g} />}
-
-      <Panel title="Laatste 8 weken">
-        <div className="grid gap-6 p-4 sm:grid-cols-2 lg:grid-cols-4">
-          <TrendBars
-            title="Sportsessies"
-            points={trend.map((w) => ({ label: trendLabel(w.start), value: w.sessions, current: w.start === curStart }))}
-            goal={g.sessionsPerWeek || null}
-            format={(x) => nf.format(x)}
-          />
-          <TrendBars
-            title="Stappen per dag"
-            points={trend.map((w) => ({ label: trendLabel(w.start), value: w.avgSteps, current: w.start === curStart }))}
-            goal={g.stepsPerDay || null}
-            format={(x) => nf.format(x)}
-          />
-          <TrendBars
-            title="Slaap per nacht"
-            points={trend.map((w) => ({ label: trendLabel(w.start), value: w.avgSleepMin, current: w.start === curStart }))}
-            goal={g.sleepHours ? g.sleepHours * 60 : null}
-            format={(x) => fmtSleep(x)}
-          />
-          <TrendLine title="Gewicht (kg)" points={trend.map((w) => ({ label: trendLabel(w.start), value: w.weight }))} goal={g.weightKg} format={(x) => nf1.format(x)} />
+        <div className="min-w-0 space-y-6">
+          <Panel title="Laatste 8 weken">
+            <div className="grid gap-6 p-4 sm:grid-cols-2 xl:grid-cols-1">
+              <TrendBars
+                title="Sportsessies"
+                points={trend.map((w) => ({ label: trendLabel(w.start), value: w.sessions, current: w.start === curStart }))}
+                goal={g.sessionsPerWeek || null}
+                format={(x) => nf.format(x)}
+              />
+              <TrendBars
+                title="Stappen per dag"
+                points={trend.map((w) => ({ label: trendLabel(w.start), value: w.avgSteps, current: w.start === curStart }))}
+                goal={g.stepsPerDay || null}
+                format={(x) => nf.format(x)}
+              />
+              <TrendBars
+                title="Slaap per nacht"
+                points={trend.map((w) => ({ label: trendLabel(w.start), value: w.avgSleepMin, current: w.start === curStart }))}
+                goal={g.sleepHours ? g.sleepHours * 60 : null}
+                format={(x) => fmtSleep(x)}
+              />
+              <TrendLine title="Gewicht (kg)" points={trend.map((w) => ({ label: trendLabel(w.start), value: w.weight }))} goal={g.weightKg} format={(x) => nf1.format(x)} />
+            </div>
+          </Panel>{" "}
+          <Panel title="Weekschema" aside={<span>elke week, twee weken vooruit gepland</span>}>
+            <div className="p-4">
+              <ScheduleEditor
+                items={schedule.filter((x) => x.active).map((x) => ({ id: x.id, weekday: x.weekday, kind: x.kind, label: planLabel(x), durationMin: x.durationMin, time: x.time }))}
+              />
+            </div>
+          </Panel>
+          <Panel title="Doelen">
+            <div className="p-4">
+              <GoalsForm goals={g} />
+            </div>
+          </Panel>
         </div>
-      </Panel>
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title="Training plannen" aside={<span>een keer, vooruit</span>}>
@@ -212,29 +268,19 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
             <PlanWorkoutForm date={t} />
           </div>
         </Panel>
-        <Panel title="Weekschema" aside={<span>elke week, twee weken vooruit gepland</span>}>
-          <div className="p-4">
-            <ScheduleEditor items={schedule.filter((x) => x.active).map((x) => ({ id: x.id, weekday: x.weekday, kind: x.kind, label: planLabel(x), durationMin: x.durationMin, time: x.time }))} />
-          </div>
-        </Panel>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
         <Panel title="Training toevoegen" aside={<span>als hij niet via Apple Health komt</span>}>
           <div className="p-4">
             <WorkoutForm date={t} />
-          </div>
-        </Panel>
-        <Panel title="Doelen">
-          <div className="p-4">
-            <GoalsForm goals={g} />
           </div>
         </Panel>
       </div>
 
       <p className="text-xs text-steen">
         Gewoontes automatisch laten afvinken (bijv. &quot;Sporten&quot; bij een training, &quot;8.000 stappen&quot;): stel het in bij de gewoonte op{" "}
-        <Link href="/planning/gewoontes" className="underline">Planning → Gewoontes</Link>.
+        <Link href="/planning/gewoontes" className="underline">
+          Planning → Gewoontes
+        </Link>
+        .
       </p>
     </div>
   );
@@ -261,16 +307,30 @@ function TrainingPlan({ plan, t }: { plan: Awaited<ReturnType<typeof trainingWee
             if (!list.length) return null;
             return list.map((p, i) => (
               <li key={p.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm ${p.state === "skipped" ? "opacity-60" : ""}`}>
-                <span className={`w-16 shrink-0 text-xs sm:w-24 ${d === t ? "font-bold text-nacht" : "text-steen"}`}>{i === 0 ? (d === t ? "Vandaag" : dayFmt.format(d12(d))) : ""}</span>
+                <span className={`w-16 shrink-0 text-xs sm:w-24 ${d === t ? "font-bold text-nacht" : "text-steen"}`}>
+                  {i === 0 ? (d === t ? "Vandaag" : dayFmt.format(d12(d))) : ""}
+                </span>
                 <span className={`min-w-0 flex-1 ${p.state === "skipped" ? "line-through" : ""}`}>
                   <span className="font-bold text-nacht">{planLabel(p)}</span>
                   <span className="text-steen">
-                    {" "}· {p.time ? `${p.time}, ` : ""}{p.durationMin} min{p.scheduleId ? " · schema" : ""}
+                    {" "}
+                    · {p.time ? `${p.time}, ` : ""}
+                    {p.durationMin} min{p.scheduleId ? " · schema" : ""}
                   </span>
-                  {p.match && <span className="block text-xs text-steen">✓ {p.match.name}{p.match.durationMin ? `, ${p.match.durationMin} min` : ""}{p.match.source === "health" ? " (Apple Health)" : ""}</span>}
+                  {p.match && (
+                    <span className="block text-xs text-steen">
+                      ✓ {p.match.name}
+                      {p.match.durationMin ? `, ${p.match.durationMin} min` : ""}
+                      {p.match.source === "health" ? " (Apple Health)" : ""}
+                    </span>
+                  )}
                 </span>
                 <span className="flex basis-full items-center gap-2 pl-[76px] sm:basis-auto sm:pl-0">
-                  <span className={`chip text-[11px] ${p.state === "done" ? "bg-diep text-op-nacht" : p.state === "missed" ? "border-diep text-nacht" : ""}`}>{STATE_LABEL[p.state]}</span>
+                  <span
+                    className={`badge ${p.state === "done" ? "border-ok text-ok" : p.state === "missed" ? "border-rood text-rood" : p.state === "open" ? "border-diep text-diep" : "border-lijn text-steen"}`}
+                  >
+                    {STATE_LABEL[p.state]}
+                  </span>
                   <PlanActions id={p.id} title={planLabel(p)} state={p.state} status={p.status} matched={!!p.match} />
                 </span>
               </li>
@@ -303,9 +363,11 @@ function Split({ parts }: { parts: { label: string; value: number; tone: string 
   if (!total) return null;
   return (
     <div className="flex h-2 w-full gap-[2px] overflow-hidden rounded-[2px]" aria-hidden>
-      {parts.filter((p) => p.value > 0).map((p) => (
-        <span key={p.label} className={p.tone} style={{ width: `${(p.value / total) * 100}%` }} title={p.label} />
-      ))}
+      {parts
+        .filter((p) => p.value > 0)
+        .map((p) => (
+          <span key={p.label} className={p.tone} style={{ width: `${(p.value / total) * 100}%` }} title={p.label} />
+        ))}
     </div>
   );
 }
@@ -329,7 +391,13 @@ function DayDetail({ day, t, goals }: { day: HealthDay; t: string; goals: Awaite
             <Stat label="Actieve energie" value={v(day, "active_energy") == null ? "–" : `${fmtMetric("active_energy", v(day, "active_energy"))}`} sub="kcal" />
             <Stat label="Afstand lopen" value={v(day, "distance") == null ? "–" : fmtMetric("distance", v(day, "distance"))} sub="km" />
             {v(day, "resting_hr") != null && <Stat label="Rusthartslag" value={fmtMetric("resting_hr", v(day, "resting_hr"))} sub="slagen per minuut" />}
-            {v(day, "weight") != null && <Stat label="Gewicht" value={fmtMetric("weight", v(day, "weight"))} sub={`kg${v(day, "body_fat") != null ? ` · ${fmtMetric("body_fat", v(day, "body_fat"))}% vet` : ""}`} />}
+            {v(day, "weight") != null && (
+              <Stat
+                label="Gewicht"
+                value={fmtMetric("weight", v(day, "weight"))}
+                sub={`kg${v(day, "body_fat") != null ? ` · ${fmtMetric("body_fat", v(day, "body_fat"))}% vet` : ""}`}
+              />
+            )}
           </dl>
         </section>
 
@@ -339,7 +407,11 @@ function DayDetail({ day, t, goals }: { day: HealthDay; t: string; goals: Awaite
             <>
               <dl className="grid grid-cols-2 gap-3">
                 <Stat label="Geslapen" value={fmtSleep(s.totalMin)} sub={goals.sleepHours ? `doel ${fmtSleep(goals.sleepHours * 60)}` : undefined} />
-                <Stat label="Van tot" value={s.sleepStart && s.sleepEnd ? `${timeFmt.format(s.sleepStart)}–${timeFmt.format(s.sleepEnd)}` : "–"} sub={s.inBedMin ? `${fmtSleep(s.inBedMin)} in bed` : undefined} />
+                <Stat
+                  label="Van tot"
+                  value={s.sleepStart && s.sleepEnd ? `${timeFmt.format(s.sleepStart)}–${timeFmt.format(s.sleepEnd)}` : "–"}
+                  sub={s.inBedMin ? `${fmtSleep(s.inBedMin)} in bed` : undefined}
+                />
               </dl>
               {(s.deepMin || s.remMin || s.coreMin) && (
                 <div className="space-y-1.5">

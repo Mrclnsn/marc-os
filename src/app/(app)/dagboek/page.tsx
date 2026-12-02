@@ -8,7 +8,7 @@ import { MOODS, moodLabel } from "@/lib/journal-shared";
 export const metadata = { title: "Dagboek" };
 
 /** Kleur per stemming: tinten van Nacht (huisstijl), lege dag Parel. */
-const SHADE = ["", "color-mix(in srgb, var(--nacht) 18%, transparent)", "color-mix(in srgb, var(--nacht) 36%, transparent)", "color-mix(in srgb, var(--nacht) 55%, transparent)", "color-mix(in srgb, var(--nacht) 78%, transparent)", "var(--diep)"];
+const SHADE = ["", "color-mix(in srgb, var(--diep) 22%, transparent)", "color-mix(in srgb, var(--diep) 42%, transparent)", "color-mix(in srgb, var(--diep) 62%, transparent)", "color-mix(in srgb, var(--diep) 82%, transparent)", "var(--diep)"];
 
 /**
  * Dagboek en stemming (1 december): vandaag (of een gekozen dag) invullen, twaalf weken stemming in een raster,
