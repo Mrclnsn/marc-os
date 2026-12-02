@@ -23,10 +23,11 @@ cd /opt/marc-os
 mkdir -p geld/secrets
 [[ -f geld/secrets/enablebanking.pem ]] && cp geld/secrets/enablebanking.pem geld/secrets/enablebanking.pem.oud
 mv /root/enablebanking.pem.nieuw geld/secrets/enablebanking.pem
-chmod 644 geld/secrets/enablebanking.pem
+chmod 600 geld/secrets/enablebanking.pem # geld-rechten.sh geeft de app en de importer straks toegang
 sed -i '/^ENABLE_BANKING_APP_ID=/d' .env
 printf 'ENABLE_BANKING_APP_ID=%s\n' "$APP_ID" >>.env
 docker compose up -d app importer >/dev/null
+bash scripts/geld-rechten.sh </dev/null
 echo "Klaar op de VPS: app en importer herstart met de nieuwe sleutel"
 EOF
 echo
