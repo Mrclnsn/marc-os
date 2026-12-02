@@ -43,7 +43,17 @@ const GROUPS: Group[] = [
       { href: "/geld", label: "Geld zakelijk" },
     ],
   },
-  { key: "leven", label: "Gezondheid en leven", items: [{ href: "/gezondheid", label: "Gezondheid" }, { href: "/dagboek", label: "Dagboek" }] },
+  {
+    key: "leven",
+    label: "Gezondheid en leven",
+    items: [
+      { href: "/gezondheid", label: "Gezondheid" },
+      { href: "/planning/gewoontes", label: "Gewoontes" },
+      { href: "/leren", label: "Leren" },
+      { href: "/dagboek", label: "Dagboek" },
+      { href: "/media", label: "Media" },
+    ],
+  },
   {
     key: "thuis",
     label: "Thuis en geld",
@@ -54,7 +64,15 @@ const GROUPS: Group[] = [
       { href: "/verlanglijst", label: "Verlanglijst" },
     ],
   },
-  { key: "kennis", label: "Kennis", items: [{ href: "/notities", label: "Notities" }, { href: "/leren", label: "Leren" }, { href: "/media", label: "Media" }] },
+  {
+    key: "kennis",
+    label: "Kennis",
+    items: [
+      { href: "/notities", label: "Notities" },
+      { href: "/notities/bronnen", label: "Bronnen" },
+      { href: "/notities/grafiek", label: "Grafiek" },
+    ],
+  },
 ];
 
 /** Vaste plekken in de onderbalk op de telefoon; de vijfde is "Meer". */
@@ -133,32 +151,32 @@ export function Nav({ inbox, pending = 0, footer, modules }: { inbox: number; pe
   return (
     <>
       {/* Desktop: Nacht-zijbalk met groepen */}
-      <nav className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-white/5 bg-zijbalk text-white md:flex">
-        <Link href="/" className="flex items-center gap-3 px-6 pb-6 pt-7">
+      <nav className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-lijn/60 bg-zijbalk text-nacht md:flex">
+        <Link href="/" className="flex items-center gap-3 px-6 pb-5 pt-7">
           <Beeldmerk className="h-7 w-auto" color="#fff" strokeWidth={22} />
           <span className="leading-tight">
             <span className="block text-lg font-bold tracking-tight">Marc OS</span>
-            <span className="block text-[10px] uppercase tracking-[0.2em] text-white/50">Marc Lonsain Consultancy</span>
+            <span className="block text-[9px] uppercase tracking-[0.2em] text-steen">Marc Lonsain Consultancy</span>
           </span>
         </Link>
         <SidebarSearch />
-        <div className="flex flex-1 flex-col overflow-y-auto px-3 pb-2">
+        <div className="flex flex-1 flex-col overflow-y-auto px-4 pb-2">
           {groups.map((g) => {
             const hasActive = g.items.some((i) => active(i.href));
             const open = !g.label || hasActive || opened.includes(g.key);
             const count = g.items.reduce((n, i) => n + badge(i.href), 0);
             return (
-              <div key={g.key} className={g.label ? "mt-3" : "mt-1 first:mt-0"}>
+              <div key={g.key} className={g.label ? "mt-4" : "mt-1 first:mt-0"}>
                 {g.label && (
                   <button
                     type="button"
                     onClick={() => !hasActive && toggle(g.key)}
                     aria-expanded={open}
-                    className="flex w-full items-center justify-between px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white/40 transition-colors hover:text-white/70"
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-[11px] uppercase tracking-[0.2em] text-steen transition-colors hover:text-nacht"
                   >
                     <span>{g.label}</span>
                     <span className="flex items-center gap-2">
-                      {!open && count > 0 && <span className="rounded-sm bg-white px-1 text-[10px] text-zijbalk">{count}</span>}
+                      {!open && count > 0 && <span className="text-[11px] font-bold tracking-normal text-diep">{count}</span>}
                       <span aria-hidden className={`inline-block transition-transform ${open ? "rotate-90" : ""} ${hasActive ? "opacity-0" : ""}`}>›</span>
                     </span>
                   </button>
@@ -173,34 +191,36 @@ export function Nav({ inbox, pending = 0, footer, modules }: { inbox: number; pe
               </div>
             );
           })}
-          <div className="mt-auto pt-4">
-            <NavLink item={SETTINGS} on={active(SETTINGS.href)} badge={0} />
-          </div>
         </div>
-        <div className="border-t border-white/10 px-6 py-4">{footer}</div>
+        <div className="mx-4 flex items-center justify-between gap-3 border-t border-lijn py-4">
+          <Link href={SETTINGS.href} className={`px-2 text-sm transition-colors ${active(SETTINGS.href) ? "font-bold text-nacht" : "text-sub hover:text-nacht"}`}>
+            {SETTINGS.label}
+          </Link>
+          <div className="px-2">{footer}</div>
+        </div>
       </nav>
 
       {/* Mobiel: rustige kop, onderbalk met Meer */}
-      <div className="sticky top-0 z-10 flex items-center justify-between bg-zijbalk px-4 py-3 text-white md:hidden">
+      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-lijn/60 bg-zijbalk px-4 py-3 text-nacht md:hidden">
         <Link href="/" className="flex shrink-0 items-center gap-2">
           <Beeldmerk className="h-5 w-auto" color="#fff" strokeWidth={22} />
           <span className="whitespace-nowrap font-bold">Marc OS</span>
         </Link>
-        <SearchButton className="shrink-0 text-white/80 hover:text-white" />
+        <SearchButton className="shrink-0 text-sub hover:text-nacht" />
       </div>
 
       {sheet && (
-        <div className="fixed inset-0 z-[25] overflow-y-auto bg-zijbalk px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] pt-4 text-white md:hidden" role="dialog" aria-label="Menu">
+        <div className="fixed inset-0 z-[25] overflow-y-auto bg-zijbalk px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] pt-4 text-nacht md:hidden" role="dialog" aria-label="Menu">
           <div className="mb-4 flex items-center justify-between">
-            <span className="text-lg font-bold">Menu</span>
-            <button type="button" onClick={() => setSheet(false)} className="px-2 py-1 text-sm text-white/70" aria-label="Menu sluiten">
+            <span className="text-2xl font-bold">Meer</span>
+            <button type="button" onClick={() => setSheet(false)} className="px-2 py-1 text-sm text-sub" aria-label="Menu sluiten">
               Sluiten
             </button>
           </div>
           <div className="space-y-5">
             {groups.map((g) => (
               <section key={g.key}>
-                {g.label && <h2 className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">{g.label}</h2>}
+                {g.label && <h2 className="mb-2 text-[11px] uppercase tracking-[0.2em] text-steen">{g.label}</h2>}
                 <div className="grid grid-cols-2 gap-2">
                   {g.items.map((i) => (
                     <Link
@@ -208,38 +228,38 @@ export function Nav({ inbox, pending = 0, footer, modules }: { inbox: number; pe
                       href={i.href}
                       onClick={() => setSheet(false)}
                       className={`flex items-center justify-between rounded-sm border px-3 py-2.5 text-[15px] ${
-                        active(i.href) ? "border-white bg-white/10 font-bold" : "border-white/10 text-white/80"
+                        active(i.href) ? "border-diep bg-parel font-bold text-nacht" : "border-lijn bg-vlak text-grafiet"
                       }`}
                     >
                       <span className="truncate">{i.label}</span>
-                      {badge(i.href) > 0 && <span className="ml-2 rounded-sm bg-white px-1 text-[11px] font-bold text-zijbalk">{badge(i.href)}</span>}
+                      {badge(i.href) > 0 && <span className="ml-2 text-xs font-bold text-diep">{badge(i.href)}</span>}
                     </Link>
                   ))}
                 </div>
               </section>
             ))}
-            <Link href={SETTINGS.href} onClick={() => setSheet(false)} className="block rounded-sm border border-white/10 px-3 py-2.5 text-[15px] text-white/80">
+            <Link href={SETTINGS.href} onClick={() => setSheet(false)} className="block rounded-sm border border-lijn bg-vlak px-3 py-2.5 text-[15px] text-grafiet">
               Instellingen
             </Link>
           </div>
         </div>
       )}
 
-      <nav className="onderbalk fixed inset-x-0 bottom-0 z-[26] grid grid-cols-5 bg-zijbalk pb-[env(safe-area-inset-bottom)] text-white md:hidden">
+      <nav className="onderbalk fixed inset-x-0 bottom-0 z-[26] grid grid-cols-5 border-t border-lijn/60 bg-zijbalk pb-[env(safe-area-inset-bottom)] text-nacht md:hidden">
         {BOTTOM.map((i) => {
           const on = !sheet && active(i.href);
           return (
-            <Link key={i.href} href={i.href} onClick={() => setSheet(false)} className={`relative py-3 text-center text-[13px] ${on ? "font-bold text-white" : "text-white/60"}`}>
-              {on && <span className="absolute inset-x-4 top-0 h-[3px] bg-white" />}
+            <Link key={i.href} href={i.href} onClick={() => setSheet(false)} className={`relative py-3 text-center text-[13px] ${on ? "font-bold text-nacht" : "text-steen"}`}>
+              {on && <span className="absolute inset-x-4 top-0 h-[3px] bg-diep" />}
               {i.label}
-              {i.href === "/inbox" && inbox > 0 ? <span className="ml-1 rounded-sm bg-white px-1 text-[11px] font-bold text-zijbalk">{inbox}</span> : null}
+              {i.href === "/inbox" && inbox > 0 ? <span className="ml-1 text-[11px] font-bold text-diep">{inbox}</span> : null}
             </Link>
           );
         })}
-        <button type="button" onClick={() => setSheet((s) => !s)} aria-expanded={sheet} className={`relative py-3 text-center text-[13px] ${moreOn ? "font-bold text-white" : "text-white/60"}`}>
-          {moreOn && <span className="absolute inset-x-4 top-0 h-[3px] bg-white" />}
+        <button type="button" onClick={() => setSheet((s) => !s)} aria-expanded={sheet} className={`relative py-3 text-center text-[13px] ${moreOn ? "font-bold text-nacht" : "text-steen"}`}>
+          {moreOn && <span className="absolute inset-x-4 top-0 h-[3px] bg-diep" />}
           {sheet ? "Sluiten" : "Meer"}
-          {!sheet && pending > 0 ? <span className="ml-1 rounded-sm bg-white px-1 text-[11px] font-bold text-zijbalk">{pending}</span> : null}
+          {!sheet && pending > 0 ? <span className="ml-1 text-[11px] font-bold text-diep">{pending}</span> : null}
         </button>
       </nav>
     </>
@@ -250,13 +270,13 @@ function NavLink({ item, on, badge }: { item: Item; on: boolean; badge: number }
   return (
     <Link
       href={item.href}
-      className={`relative flex items-center justify-between rounded-sm px-3 py-1.5 text-[15px] transition-colors ${
-        on ? "bg-white/10 font-bold text-white" : "text-white/65 hover:bg-white/5 hover:text-white"
+      className={`relative flex items-center justify-between rounded-sm px-3 py-2 text-[15px] transition-colors ${
+        on ? "bg-parel font-bold text-nacht" : "text-grafiet hover:bg-parel/60 hover:text-nacht"
       }`}
     >
-      {on && <span className="absolute inset-y-1.5 left-0 w-[3px] bg-white" />}
+      {on && <span className="absolute inset-y-0 left-0 w-[3px] bg-diep" />}
       {item.label}
-      {badge > 0 && <span className="min-w-5 rounded-sm bg-white px-1.5 text-center text-xs font-bold text-zijbalk">{badge}</span>}
+      {badge > 0 && <span className="min-w-5 text-right text-xs font-bold text-diep">{badge}</span>}
     </Link>
   );
 }
@@ -266,10 +286,10 @@ function SidebarSearch() {
     <button
       type="button"
       onClick={() => window.dispatchEvent(new CustomEvent("marcos:zoeken", { detail: "" }))}
-      className="mx-3 mb-3 flex items-center justify-between rounded-sm border border-white/15 px-3 py-2 text-sm text-white/60 transition-colors hover:border-white/30 hover:text-white"
+      className="mx-4 mb-4 flex items-center justify-between rounded-sm border border-lijn bg-vlak px-3 py-2 text-sm text-steen transition-colors hover:border-steen hover:text-nacht"
     >
       <span>Zoeken</span>
-      <kbd className="text-[11px] text-white/40">⌘K</kbd>
+      <kbd className="font-sans text-[11px] text-steen">⌘K</kbd>
     </button>
   );
 }

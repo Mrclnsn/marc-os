@@ -2,88 +2,44 @@
 
 /*
  * MLC huisstijl: "een lijn, geen ruis."
- * Palet: Nacht, Grafiet, Steen, Parel + wit, met één accent: Diep (indigo, design v3).
- * Diep alleen voor wat nu telt: het huidige blok, diep werk, focus en het hoofddoel.
+ * Design 2 december: de hele app is donker. Achtergrond Nacht, panelen een tint lichter, tekst Parel en Steen,
+ * met één accent: Diep (indigo). Diep alleen voor wat nu telt: het huidige blok, focus, het hoofddoel en de hoofdknop.
  * Status klein in groen (ok) en rood (rood); verder geen kleur.
  * Lettertype: Calibri (Carlito als webfont-terugval, zelfde maten).
- */
-/*
- * Kleuren als rollen, zodat de donkere cockpitmodus dezelfde klassen kan gebruiken:
- * - nacht:    sterkste tekst, lijnen en accenten (licht: Nacht, donker: Parel)
+ *
+ * Kleuren als rollen (de namen bleven gelijk, zodat alle schermen meegaan):
+ * - nacht:    sterkste tekst, de lijn en actieve accenten (Parel)
  * - grafiet:  lopende tekst
  * - steen:    secundaire tekst
- * - parel:    zachte vulling (hover, panelen)
+ * - parel:    zachte vulling (hover, actieve tab, tweede paneel)
  * - lijn:     haarlijnen
- * - vlak:     kaarten en invoervelden (licht: wit, donker: Grafiet)
- * - op-nacht: tekst op een vlak in de kleur nacht (licht: wit, donker: Nacht)
- * - zijbalk:  navigatie, login en timerbalk; blijft altijd donker
+ * - vlak:     panelen en kaarten
+ * - veld:     invoervelden
+ * - op-nacht: tekst op een vlak in de kleur nacht of diep
+ * - zijbalk:  navigatie en login
  */
 :root {
-  --nacht: #16112b;
-  --grafiet: #2c2c2c;
-  --steen: #aaaaaa;
-  --parel: #f4f4f4;
-  --lijn: #e4e3e8; /* haarlijn: Parel net iets dieper, voor scheidingen */
-  --vlak: #ffffff;
-  --achtergrond: #ffffff;
-  --op-nacht: #ffffff;
-  --zijbalk: #16112b;
-  --balk: #2c2c2c;
-  --diep: #5a4bd1;
-  --diep-zacht: #5a4bd114;
-  --diep-vlak: #5a4bd10a;
-  --ok: #1f7a55;
-  --ok-zacht: #1f7a5514;
-  --rood: #b3261e;
-  --rood-zacht: #b3261e14;
-  color-scheme: light;
-}
-
-/* Donkere cockpitmodus (en .nachtstand: de telefoonschermen Mijn dag, Dagplan en Focus uit design v3): achtergrond Nacht, panelen Grafiet, tekst Parel en Steen */
-:root.donker,
-.hud,
-.nachtstand {
   --nacht: #f4f4f4;
-  --grafiet: #d6d5dc;
-  --steen: #9a98a8;
-  --parel: #36343f;
-  --lijn: #3a3846;
-  --vlak: #2c2c2c;
+  --grafiet: #e2e0ea;
+  --steen: #8c89a0;
+  --sub: #b9b6c8;
+  --parel: #251e45;
+  --lijn: #2f2856;
+  --vlak: #1e1838;
+  --veld: #16112b;
   --achtergrond: #16112b;
   --op-nacht: #16112b;
   --zijbalk: #0f0b1f;
-  --balk: #2c2c2c;
+  --balk: #251e45;
   --diep: #9d93ff;
+  --diep-donker: #5a4bd1;
   --diep-zacht: #9d93ff22;
   --diep-vlak: #9d93ff12;
   --ok: #5fc99a;
   --ok-zacht: #5fc99a1f;
-  --rood: #ff8a80;
-  --rood-zacht: #ff8a801f;
+  --rood: #f07b7b;
+  --rood-zacht: #f07b7b1f;
   color-scheme: dark;
-}
-@media (prefers-color-scheme: dark) {
-  :root.systeem,
-  .hud {
-    --nacht: #f4f4f4;
-    --grafiet: #d6d5dc;
-    --steen: #9a98a8;
-    --parel: #36343f;
-    --lijn: #3a3846;
-    --vlak: #2c2c2c;
-    --achtergrond: #16112b;
-    --op-nacht: #16112b;
-    --zijbalk: #0f0b1f;
-    --balk: #2c2c2c;
-    --diep: #9d93ff;
-    --diep-zacht: #9d93ff22;
-    --diep-vlak: #9d93ff12;
-    --ok: #5fc99a;
-    --ok-zacht: #5fc99a1f;
-    --rood: #ff8a80;
-    --rood-zacht: #ff8a801f;
-    color-scheme: dark;
-  }
 }
 
 @theme inline {
@@ -93,6 +49,10 @@
   --color-parel: var(--parel);
   --color-lijn: var(--lijn);
   --color-vlak: var(--vlak);
+  --color-veld: var(--veld);
+  --color-achtergrond: var(--achtergrond);
+  --color-sub: var(--sub);
+  --color-diep-donker: var(--diep-donker);
   --color-op-nacht: var(--op-nacht);
   --color-zijbalk: var(--zijbalk);
   --color-balk: var(--balk);
@@ -103,7 +63,8 @@
   --color-ok-zacht: var(--ok-zacht);
   --color-rood: var(--rood);
   --color-rood-zacht: var(--rood-zacht);
-  --radius-sm: 3px; /* design v3: 3px hoeken */
+  --radius-sm: 3px; /* knoppen en velden */
+  --radius-md: 4px; /* panelen */
   --font-sans: Calibri, Carlito, "Segoe UI", system-ui, sans-serif;
 }
 
@@ -119,8 +80,13 @@ body {
 }
 
 ::selection {
-  background: var(--nacht);
+  background: var(--diep);
   color: var(--op-nacht);
+}
+
+/* Rustige schuifbalken in het donker */
+* {
+  scrollbar-color: var(--lijn) transparent;
 }
 
 @layer components {
@@ -133,32 +99,39 @@ body {
     @apply text-xs font-normal uppercase tracking-[0.18em] text-steen;
   }
   .h1 {
-    @apply text-4xl font-bold leading-none tracking-tight text-nacht md:text-5xl;
+    @apply text-4xl font-bold leading-none tracking-tight text-nacht md:text-[44px];
   }
   .h2 {
     @apply text-lg font-bold text-nacht;
   }
 
   .input {
-    @apply min-w-0 rounded-sm border border-lijn bg-vlak px-3 py-2 text-[15px] text-grafiet outline-none transition-colors placeholder:text-steen focus:border-nacht;
+    @apply min-w-0 rounded-sm border border-lijn bg-veld px-3 py-2 text-[15px] text-nacht outline-none transition-colors placeholder:text-steen focus:border-diep;
   }
   .btn {
-    @apply inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-sm border border-nacht bg-vlak px-3.5 py-2 text-sm font-bold text-nacht transition-colors hover:bg-parel disabled:opacity-50;
+    @apply inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-sm border border-lijn bg-parel px-3.5 py-2 text-sm font-bold text-nacht transition-colors hover:border-steen disabled:opacity-50;
   }
   .btn-primary {
-    @apply inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-sm bg-nacht px-3.5 py-2 text-sm font-bold text-op-nacht transition-opacity hover:opacity-90 disabled:opacity-50;
+    @apply inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-sm bg-diep px-3.5 py-2 text-sm font-bold text-op-nacht transition-opacity hover:opacity-90 disabled:opacity-50;
   }
   .btn-ghost {
     @apply inline-flex items-center justify-center rounded-sm px-2 py-1 text-sm text-steen transition-colors hover:bg-parel hover:text-nacht;
   }
+  .btn-sm {
+    @apply px-2.5 py-1 text-[13px];
+  }
   .card {
-    @apply rounded-sm border border-lijn bg-vlak;
+    @apply rounded-md border border-lijn bg-vlak;
   }
   .panel {
-    @apply rounded-sm bg-parel;
+    @apply rounded-md bg-parel;
   }
   .chip {
     @apply inline-flex items-center whitespace-nowrap rounded-sm bg-parel px-1.5 py-0.5 text-xs text-grafiet;
+  }
+  /* Kleine status in hoofdletters: NU (diep), RISICO (rood), OK (groen) */
+  .badge {
+    @apply inline-flex items-center whitespace-nowrap rounded-sm border px-1.5 py-px text-[10px] font-bold uppercase tracking-[0.16em];
   }
   .label {
     @apply mb-1 block text-xs uppercase tracking-wider text-steen;
@@ -167,7 +140,7 @@ body {
     @apply border-b-2 border-transparent px-1 pb-1.5 text-sm text-steen transition-colors hover:text-nacht;
   }
   .tab-active {
-    @apply border-b-2 border-nacht px-1 pb-1.5 text-sm font-bold text-nacht;
+    @apply border-b-2 border-diep px-1 pb-1.5 text-sm font-bold text-nacht;
   }
 }
 
@@ -290,11 +263,6 @@ body {
 }
 .hud .genummerd li::before { color: var(--hud); text-shadow: 0 0 12px rgba(103, 232, 249, 0.5); }
 
-/* Telefoonschermen uit design v3 (Mijn dag, Dagplan, Focus): altijd de donkere stand */
-.nachtstand {
-  background: var(--achtergrond);
-  color: var(--grafiet);
-}
 
 /* Telefoon (2 dec): iOS zoomt in op tekstvakken met tekst kleiner dan 16px; daarna past de app niet meer.
    Op smalle schermen daarom altijd minstens 16px in invoervelden. */

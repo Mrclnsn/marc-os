@@ -8,7 +8,7 @@ export function PhoneShell({ children, tabs = true, active }: { children: React.
     { key: "focus", href: "/focus", label: "Focus" },
   ] as const;
   return (
-    <div className="nachtstand -mx-5 -mb-28 -mt-8 min-h-dvh px-5 pb-40 pt-5 md:-mx-12 md:-mb-16 md:-mt-12 md:px-8 md:pb-28 md:pt-10">
+    <div className="-mx-5 -mb-28 -mt-8 min-h-dvh px-5 pb-40 pt-5 md:-mx-12 md:-mb-16 md:-mt-12 md:px-8 md:pb-28 md:pt-10">
       <div className="mx-auto max-w-xl space-y-6">
         {tabs && (
           <nav className="flex gap-5 border-b border-lijn">
