@@ -39,6 +39,19 @@ Vanaf gesprek 7 betekent "live zetten" van nieuwe code: Marc draait op de VPS `b
 
 Schrijf voor Marc altijd in het Nederlands en gebruik nooit gedachtestreepjes.
 
+## Werkwijze doorontwikkeling (vanaf 2 december 2026)
+
+Afgesproken met Marc op 2 december. Geldt voor elke nieuwe wens of ronde na het afronden van de geplande extra's.
+
+1. **Wens en ontwerp.** Marc noemt wat hij wil; Claude zet het als scherm in Figma. Pas na Marc's akkoord op het ontwerp wordt er gebouwd.
+2. **Bouwen in een PR.** Eén kleine PR per onderdeel.
+3. **Lokaal testen.** Marc haalt de branch op zijn Mac op (`git pull`) en klikt het kort door in de lokale app (`npm run local`).
+4. **Mergen naar main.** Na Marc's check.
+5. **Deploy.** Marc draait op de VPS `bash /opt/marc-os/scripts/update.sh`, daarna een korte check op os.marclonsain.nl.
+6. **Bijwerken.** Projectcontext en dit werkplan aanpassen, in de repo en in het project.
+
+Verschil met de afronding van 1 december (zelf mergen zonder tussentijds akkoord): Marc keurt nu eerst het ontwerp goed en test lokaal vóór de merge en de deploy. Kleine reparaties aan iets wat al gebouwd is (bijvoorbeeld een script dat faalt) mogen zonder ontwerpstap, wel met Marc's lokale check vóór de deploy.
+
 ## Modules aan en uit (vanaf gesprek 6)
 
 Doel: tijdens de MVP ziet Marc alleen wat hij dagelijks nodig heeft. Uitschakelen is **verbergen, niet verwijderen**: code, database en gegevens blijven bestaan en alles is per module weer aan te zetten.
