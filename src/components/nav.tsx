@@ -11,11 +11,13 @@ type Item = { href: string; label: string; module?: ModuleKey };
 type Group = { key: string; label: string | null; items: Item[] };
 
 /**
- * Menu per onderdeel van Marc's leven (2 december). Bovenaan zonder kop wat elke dag nodig is;
- * daaronder groepen die je op de Mac kunt inklappen (onthouden per apparaat). Op de telefoon
+ * Menu per onderdeel van Marc's leven (2 december). Bovenaan de chief of staff (Hermes) en wat elke dag
+ * nodig is; daaronder groepen die op de Mac standaard ingeklapt zijn en die je zelf uitklapt (onthouden
+ * per apparaat; de groep van de open pagina staat altijd open). Op de telefoon
  * staan de groepen in één overzicht achter "Meer" in de onderbalk.
  */
 const GROUPS: Group[] = [
+  { key: "assistent", label: null, items: [{ href: "/hermes", label: "Chief of staff" }] },
   { key: "dag", label: null, items: [{ href: "/", label: "Vandaag" }, { href: "/dag", label: "Mijn dag" }, { href: "/inbox", label: "Inbox" }] },
   {
     key: "plannen",
@@ -53,7 +55,6 @@ const GROUPS: Group[] = [
     ],
   },
   { key: "kennis", label: "Kennis", items: [{ href: "/notities", label: "Notities" }, { href: "/leren", label: "Leren" }, { href: "/media", label: "Media" }] },
-  { key: "assistent", label: null, items: [{ href: "/hermes", label: "Hermes" }] },
 ];
 
 /** Vaste plekken in de onderbalk op de telefoon; de vijfde is "Meer". */
@@ -64,7 +65,7 @@ const BOTTOM: Item[] = [
   { href: "/inbox", label: "Inbox" },
 ];
 const SETTINGS: Item = { href: "/instellingen", label: "Instellingen" };
-const STORE = "marcos:menu-dicht";
+const STORE = "marcos:menu-open";
 
 export function Nav({ inbox, pending = 0, footer, modules }: { inbox: number; pending?: number; footer: React.ReactNode; modules: Modules }) {
   const path = usePathname();
@@ -77,7 +78,7 @@ export function Nav({ inbox, pending = 0, footer, modules }: { inbox: number; pe
   const active = (href: string) => href === match;
   const badge = (href: string) => (href === "/inbox" ? inbox : href === "/hermes" ? pending : 0);
 
-  const [closed, setClosed] = useState<string[]>([]);
+  const [opened, setOpened] = useState<string[]>([]);
   const [sheet, setSheet] = useState(false);
   const [shownPath, setShownPath] = useState(path);
   if (shownPath !== path) {
@@ -89,7 +90,7 @@ export function Nav({ inbox, pending = 0, footer, modules }: { inbox: number; pe
     try {
       const v = JSON.parse(localStorage.getItem(STORE) ?? "[]");
       // eslint-disable-next-line react-hooks/set-state-in-effect -- eenmalig de bewaarde keuze laden na de eerste weergave
-      if (Array.isArray(v)) setClosed(v.filter((x): x is string => typeof x === "string"));
+      if (Array.isArray(v)) setOpened(v.filter((x): x is string => typeof x === "string"));
     } catch {}
   }, []);
   useEffect(() => {
@@ -99,8 +100,8 @@ export function Nav({ inbox, pending = 0, footer, modules }: { inbox: number; pe
     };
   }, [sheet]);
   const toggle = (key: string) => {
-    const next = closed.includes(key) ? closed.filter((k) => k !== key) : [...closed, key];
-    setClosed(next);
+    const next = opened.includes(key) ? opened.filter((k) => k !== key) : [...opened, key];
+    setOpened(next);
     try {
       localStorage.setItem(STORE, JSON.stringify(next));
     } catch {}
@@ -122,7 +123,7 @@ export function Nav({ inbox, pending = 0, footer, modules }: { inbox: number; pe
         <div className="flex flex-1 flex-col overflow-y-auto px-3 pb-2">
           {groups.map((g) => {
             const hasActive = g.items.some((i) => active(i.href));
-            const open = !g.label || hasActive || !closed.includes(g.key);
+            const open = !g.label || hasActive || opened.includes(g.key);
             const count = g.items.reduce((n, i) => n + badge(i.href), 0);
             return (
               <div key={g.key} className={g.label ? "mt-3" : "mt-1 first:mt-0"}>

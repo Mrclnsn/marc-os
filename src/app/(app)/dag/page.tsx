@@ -44,7 +44,7 @@ export default async function DayPage() {
         <Beeldmerk className="pointer-events-none absolute -right-8 -top-6 h-36 w-auto opacity-[0.08]" color="#fff" strokeWidth={14} />
         <p className="relative flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-white/60">
           <Beeldmerk className="h-3 w-auto" color="#fff" strokeWidth={26} />
-          Hermes · {c.briefing ? `${(c.briefing.heading ?? "briefing").toLowerCase()}${c.briefingAt ? ` ${c.briefingAt}` : ""}` : "je dag in het kort"}
+          Chief of staff · {c.briefing ? `${(c.briefing.heading ?? "briefing").toLowerCase()}${c.briefingAt ? ` ${c.briefingAt}` : ""}` : "je dag in het kort"}
         </p>
         <p className="relative mt-3 whitespace-pre-wrap text-[16px] leading-relaxed text-white/90">{c.briefing?.body ?? c.autoBriefing}</p>
       </section>
@@ -111,7 +111,7 @@ export default async function DayPage() {
         {moves.length > 0 && (
           <Link href="/dag/plan" className="card flex items-center justify-between gap-3 border-diep/40 px-4 py-3">
             <span className="min-w-0">
-              <span className="block text-sm font-bold text-nacht">Dagplan van Hermes</span>
+              <span className="block text-sm font-bold text-nacht">Dagplan van je chief of staff</span>
               <span className="block truncate text-xs text-steen">{moves.length} {moves.length === 1 ? "taak" : "taken"} op een nieuwe plek: {moves.map((m) => m.title).join(", ")}</span>
             </span>
             <span className="shrink-0 text-sm font-bold text-diep">Bekijken →</span>

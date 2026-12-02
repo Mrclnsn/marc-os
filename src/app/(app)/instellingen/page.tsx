@@ -59,7 +59,7 @@ export default async function SettingsPage() {
         <div className="card flex flex-wrap items-center justify-between gap-4 p-4">
           <div>
             <p className="font-bold text-nacht">Cockpitstijl op Vandaag</p>
-            <p className="text-sm text-steen">Strak in MLC-stijl, of Iron Man: donker HUD met gloed, raster en een bewegende Hermes-bol. Geldt per apparaat; ook te wisselen bovenaan Vandaag.</p>
+            <p className="text-sm text-steen">Strak in MLC-stijl, of Iron Man: donker HUD met gloed, raster en een bewegende bol. Geldt per apparaat; ook te wisselen bovenaan Vandaag.</p>
           </div>
           <CockpitStyleSwitch style={cockpitStyle} />
         </div>
@@ -241,11 +241,11 @@ export default async function SettingsPage() {
       </section>
 
       <section id="hermes" className="scroll-mt-8 space-y-3">
-        <SectionTitle aside={<span className="text-xs text-steen">{hermes.online ? "online" : hermes.configured ? "offline" : "niet geïnstalleerd"}</span>}>Hermes</SectionTitle>
+        <SectionTitle aside={<span className="text-xs text-steen">{hermes.online ? "online" : hermes.configured ? "offline" : "niet geïnstalleerd"}</span>}>Chief of staff</SectionTitle>
         <div className="card space-y-2 p-4 text-sm">
           {!hermesCfg.configured ? (
             <p className="text-grafiet">
-              Hermes is nog niet geïnstalleerd. Op de VPS: <code className="chip">bash /opt/marc-os/scripts/hermes-setup.sh</code> (vraagt om een Anthropic API-sleutel).
+              Je chief of staff (Hermes) is nog niet geïnstalleerd. Op de VPS: <code className="chip">bash /opt/marc-os/scripts/hermes-setup.sh</code> (vraagt om een Anthropic API-sleutel).
             </p>
           ) : (
             <p className="text-grafiet">
@@ -261,15 +261,15 @@ export default async function SettingsPage() {
               </>
             ) : (
               <>
-                nog niet gekoppeld. Met een apart nummer voor Hermes: <code className="chip">bash /opt/marc-os/scripts/whatsapp-setup.sh</code>.
+                nog niet gekoppeld. Met een apart nummer voor je chief of staff: <code className="chip">bash /opt/marc-os/scripts/whatsapp-setup.sh</code>.
               </>
             )}{" "}
-            Vaste routines (briefing, dagafsluiting, weekreview): <Link href="/hermes?tab=routines" className="underline">Hermes → Routines</Link>.
+            Vaste routines (briefing, dagafsluiting, weekreview): <Link href="/hermes?tab=routines" className="underline">Chief of staff → Routines</Link>.
           </p>
-          <p className="text-xs text-steen">{process.env.HERMES_MCP_TOKEN ? "MCP-sleutel voor Hermes (HERMES_MCP_TOKEN) staat in .env." : "HERMES_MCP_TOKEN ontbreekt in .env (wordt aangemaakt door update.sh)."}</p>
+          <p className="text-xs text-steen">{process.env.HERMES_MCP_TOKEN ? "MCP-sleutel voor je chief of staff (HERMES_MCP_TOKEN) staat in .env." : "HERMES_MCP_TOKEN ontbreekt in .env (wordt aangemaakt door update.sh)."}</p>
         </div>
         <p className="max-w-2xl pt-2 text-sm text-steen">
-          Wat Hermes zonder akkoord mag doen. Uit = eerst een voorstel dat je goedkeurt. Verwijderen, offertes, factureren en klantgegevens gaan altijd via akkoord.
+          Wat je chief of staff zonder akkoord mag doen. Uit = eerst een voorstel dat je goedkeurt. Verwijderen, offertes, factureren en klantgegevens gaan altijd via akkoord.
         </p>
         <ul className="card divide-y divide-lijn">
           {tools.map((t) => (

@@ -25,7 +25,7 @@ export function HermesStrip({ briefing, auto, at, pending }: { briefing: Cockpit
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-[11px] uppercase tracking-[0.18em] text-white/55">
-            Hermes · {briefing ? `${(briefing.heading ?? "briefing").toLowerCase()}${at ? ` ${at}` : ""}` : "je dag in het kort"}
+            Chief of staff · {briefing ? `${(briefing.heading ?? "briefing").toLowerCase()}${at ? ` ${at}` : ""}` : "je dag in het kort"}
           </p>
           <p className="mt-1 line-clamp-2 text-[15px] leading-snug text-white/90 md:text-base">{first}</p>
         </div>
@@ -39,14 +39,14 @@ export function HermesStrip({ briefing, auto, at, pending }: { briefing: Cockpit
             </Link>
           ) : (
             <Link href="/hermes" className="inline-flex items-center rounded-sm bg-white px-3.5 py-2 text-sm font-bold text-[#16112b] transition-opacity hover:opacity-90">
-              Vraag Hermes
+              Vraag je chief of staff
             </Link>
           )}
         </div>
       </div>
       <div id="briefing" className="relative hidden scroll-mt-24 border-t border-white/10 px-5 py-4 target:block md:px-6">
         <p className="max-w-3xl whitespace-pre-wrap text-[15px] leading-relaxed text-white/85">{body}</p>
-        {!briefing && <p className="mt-2 text-xs text-white/50">Automatisch samengesteld. Op werkdagen schrijft Hermes hier om 07:30 je ochtendbriefing.</p>}
+        {!briefing && <p className="mt-2 text-xs text-white/50">Automatisch samengesteld. Op werkdagen schrijft je chief of staff hier om 07:30 je ochtendbriefing.</p>}
         <a href="#" className="mt-3 inline-block text-xs text-white/60 hover:text-white">Inklappen</a>
       </div>
     </section>

@@ -97,7 +97,7 @@ export default async function WishlistPage({ searchParams }: { searchParams: Pro
             <Panel title="Prijzen volgen">
               <div className="space-y-3 p-4 text-sm text-grafiet">
                 <p>Elke ochtend leest Marc OS de prijs bij elke winkel. Zakt een prijs minstens 5% en is het de goedkoopste, of komt hij onder je doelprijs, dan krijg je een melding.</p>
-                <p>Goedkoper zoeken: open een wens voor links naar Tweakers, Kieskeurig en Google Shopping, en voeg een andere winkel toe met zijn link. Hermes kan dat ook voor je doen.</p>
+                <p>Goedkoper zoeken: open een wens voor links naar Tweakers, Kieskeurig en Google Shopping, en voeg een andere winkel toe met zijn link. Je chief of staff kan dat ook voor je doen.</p>
                 <CheckPricesButton />
               </div>
             </Panel>
