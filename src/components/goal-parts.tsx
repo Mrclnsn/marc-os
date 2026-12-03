@@ -8,7 +8,6 @@ import {
   createGoalAction,
   createGoalFromTemplateAction,
   deleteGoalAction,
-  deleteGoalEntryAction,
   deleteMilestoneAction,
   featureGoalAction,
   logGoalValueAction,
@@ -18,6 +17,8 @@ import {
 } from "@/app/goal-actions";
 import { GOAL_AREAS, GOAL_CURVES, GOAL_MEASURES, GOAL_PERIODS, GOAL_SOURCES, type GoalMeasure, type GoalSource, type GoalTemplate } from "@/lib/goals-shared";
 import type { Modules } from "@/lib/modules";
+import { DeleteButton } from "./delete-button";
+import { Swipe } from "./swipe";
 
 export function FormMessage({ state }: { state: ActionResult | null }) {
   if (!state) return null;
@@ -358,15 +359,6 @@ export function GoalEntryForm({ goalId, today, unit }: { goalId: string; today: 
   );
 }
 
-export function DeleteEntry({ id }: { id: string }) {
-  const [pending, start] = useTransition();
-  return (
-    <button type="button" className={`btn-ghost text-xs ${pending ? "opacity-50" : ""}`} onClick={() => start(() => deleteGoalEntryAction(id))} aria-label="Meting verwijderen">
-      ×
-    </button>
-  );
-}
-
 export function MilestoneForm({ goalId, projects }: { goalId: string; projects: Opt[] }) {
   const [state, formAction, pending] = useActionState(addMilestoneAction.bind(null, goalId), null);
   const ref = useRef<HTMLFormElement>(null);
@@ -402,32 +394,34 @@ export function MilestoneRow({ m }: { m: { id: string; title: string; dueDate: s
   const [pending, start] = useTransition();
   const viaProject = !!m.projectId;
   return (
-    <li className={`flex items-center gap-3 px-4 py-2.5 ${pending ? "opacity-60" : ""}`}>
-      <button
-        type="button"
-        disabled={viaProject}
-        aria-pressed={m.isDone}
-        aria-label={m.isDone ? `${m.title}: weer open zetten` : `${m.title}: afvinken`}
-        onClick={() => start(() => toggleMilestoneAction(m.id, !m.isDone))}
-        className={`grid h-[22px] w-[22px] shrink-0 place-items-center rounded-sm border-[1.5px] text-[12px] font-bold ${m.isDone ? "border-diep bg-diep text-op-nacht" : "border-steen hover:border-steen"} ${viaProject ? "cursor-default" : ""}`}
-        title={viaProject ? "Klaar zodra het project is afgerond" : undefined}
-      >
-        {m.isDone ? "✓" : ""}
-      </button>
-      <span className="min-w-0 flex-1">
-        <span className={`block text-[14px] ${m.isDone ? "text-steen line-through" : "text-grafiet"}`}>{m.title}</span>
-        <span className="block text-[11px] text-steen">
-          {m.projectName ? (
-            <a href={`/projecten/${m.projectId}`} className="hover:underline">project {m.projectName}</a>
-          ) : null}
-          {m.projectName && m.dueDate ? " · " : ""}
-          {m.dueDate ? `uiterlijk ${fmtDate(m.dueDate)}` : ""}
-          {m.isDone && m.doneAt ? ` · klaar ${fmtDate(m.doneAt)}` : ""}
-        </span>
-      </span>
-      <button type="button" className="btn-ghost text-xs" onClick={() => start(() => deleteMilestoneAction(m.id))} aria-label="Mijlpaal verwijderen">
-        ×
-      </button>
+    <li className={pending ? "opacity-60" : ""}>
+      <Swipe label={m.title} onDelete={() => deleteMilestoneAction(m.id)}>
+        <div className="group flex items-center gap-3 px-4 py-2.5">
+          <button
+            type="button"
+            disabled={viaProject}
+            aria-pressed={m.isDone}
+            aria-label={m.isDone ? `${m.title}: weer open zetten` : `${m.title}: afvinken`}
+            onClick={() => start(() => toggleMilestoneAction(m.id, !m.isDone))}
+            className={`grid h-[22px] w-[22px] shrink-0 place-items-center rounded-sm border-[1.5px] text-[12px] font-bold ${m.isDone ? "border-diep bg-diep text-op-nacht" : "border-steen hover:border-steen"} ${viaProject ? "cursor-default" : ""}`}
+            title={viaProject ? "Klaar zodra het project is afgerond" : undefined}
+          >
+            {m.isDone ? "✓" : ""}
+          </button>
+          <span className="min-w-0 flex-1">
+            <span className={`block text-[14px] ${m.isDone ? "text-steen line-through" : "text-grafiet"}`}>{m.title}</span>
+            <span className="block text-[11px] text-steen">
+              {m.projectName ? (
+                <a href={`/projecten/${m.projectId}`} className="hover:underline">project {m.projectName}</a>
+              ) : null}
+              {m.projectName && m.dueDate ? " · " : ""}
+              {m.dueDate ? `uiterlijk ${fmtDate(m.dueDate)}` : ""}
+              {m.isDone && m.doneAt ? ` · klaar ${fmtDate(m.doneAt)}` : ""}
+            </span>
+          </span>
+          <DeleteButton label={m.title} disabled={pending} onDelete={() => start(() => deleteMilestoneAction(m.id))} />
+      </div>
+      </Swipe>
     </li>
   );
 }

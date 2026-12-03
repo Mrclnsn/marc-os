@@ -14,6 +14,8 @@ import {
   updateContactAction,
   updateWebsiteAction,
 } from "@/app/actions";
+import { DeleteButton } from "./delete-button";
+import { Swipe } from "./swipe";
 import { Checkbox, ClientStatusSelect, DocumentKindSelect, DpaStatusSelect, Field, SuggestInput } from "./forms";
 
 /* ---------------- Hulpjes ---------------- */
@@ -54,7 +56,6 @@ export function domainState(expires: string | null): { label: string; warn: bool
   return { label: `verloopt ${formatDate(expires)}`, warn: false };
 }
 
-const trash = "btn-ghost text-xs";
 
 /* ---------------- Klantgegevens ---------------- */
 
@@ -197,38 +198,42 @@ export function ContactList({ clientId, contacts }: { clientId: string; contacts
       {contacts.length === 0 && <p className="text-sm text-steen">Nog geen contactpersonen.</p>}
       <div className="grid gap-3 md:grid-cols-2">
         {contacts.map((c) => (
-          <div key={c.id} className={`card p-4 ${c.isPrimary ? "border-l-2 border-l-diep" : ""}`}>
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="font-bold text-nacht">{c.name}</p>
-                {c.role && <p className="text-sm text-steen">{c.role}</p>}
-              </div>
-              {c.isPrimary ? (
-                <span className="chip">Primair</span>
-              ) : (
-                <form action={makePrimaryContactAction.bind(null, c.id)}>
-                  <button className="btn-ghost text-xs">Maak primair</button>
-                </form>
-              )}
-            </div>
-            <div className="mt-2 space-y-0.5 text-sm">
-              {c.email && <a href={`mailto:${c.email}`} className="block truncate hover:text-nacht">{c.email}</a>}
-              {c.phone && <a href={`tel:${c.phone.replace(/\s/g, "")}`} className="block hover:text-nacht">{c.phone}</a>}
-              {c.notes && <p className="whitespace-pre-line pt-1 text-steen">{c.notes}</p>}
-            </div>
-            <details className="mt-2">
-              <summary className="cursor-pointer text-xs text-steen hover:text-nacht">Bewerken</summary>
-              <form action={updateContactAction.bind(null, c.id)} className="mt-2 space-y-2">
-                <ContactFields contact={c} />
-                <textarea name="notes" rows={2} defaultValue={c.notes ?? ""} placeholder="Notitie (bereikbaarheid, voorkeur...)" className="input w-full" />
-                <div className="flex justify-between">
-                  <button className="btn">Opslaan</button>
+          <div key={c.id} className={`card overflow-hidden ${c.isPrimary ? "border-l-2 border-l-diep" : ""}`}>
+            <Swipe label={c.name} onDelete={deleteContactAction.bind(null, c.id)}>
+              <div className="group p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-bold text-nacht">{c.name}</p>
+                    {c.role && <p className="text-sm text-steen">{c.role}</p>}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    {c.isPrimary ? (
+                      <span className="chip">Primair</span>
+                    ) : (
+                      <form action={makePrimaryContactAction.bind(null, c.id)}>
+                        <button className="btn-ghost text-xs">Maak primair</button>
+                      </form>
+                    )}
+                    <DeleteButton label={c.name} confirm={`Contactpersoon ${c.name} verwijderen?`} onDelete={deleteContactAction.bind(null, c.id)} />
+                  </div>
                 </div>
-              </form>
-              <form action={deleteContactAction.bind(null, c.id)} className="mt-1">
-                <button className={trash}>Contactpersoon verwijderen</button>
-              </form>
-            </details>
+                <div className="mt-2 space-y-0.5 text-sm">
+                  {c.email && <a href={`mailto:${c.email}`} className="block truncate hover:text-nacht">{c.email}</a>}
+                  {c.phone && <a href={`tel:${c.phone.replace(/\s/g, "")}`} className="block hover:text-nacht">{c.phone}</a>}
+                  {c.notes && <p className="whitespace-pre-line pt-1 text-steen">{c.notes}</p>}
+                </div>
+                <details className="mt-2">
+                  <summary className="cursor-pointer text-xs text-steen hover:text-nacht">Bewerken</summary>
+                  <form action={updateContactAction.bind(null, c.id)} className="mt-2 space-y-2">
+                    <ContactFields contact={c} />
+                    <textarea name="notes" rows={2} defaultValue={c.notes ?? ""} placeholder="Notitie (bereikbaarheid, voorkeur...)" className="input w-full" />
+                    <div className="flex justify-between">
+                      <button className="btn">Opslaan</button>
+                    </div>
+                  </form>
+                </details>
+              </div>
+            </Swipe>
           </div>
         ))}
       </div>
@@ -271,33 +276,35 @@ export function WebsiteCard({ site, clientName }: { site: Website; clientName?: 
   const state = domainState(site.domainExpiresAt);
   const meta = [site.cms, site.hostingLocation && `hosting: ${site.hostingLocation}`, site.registrar && `registrar: ${site.registrar}`].filter(Boolean);
   return (
-    <div className={`card p-4 ${state?.warn ? "border-l-2 border-l-diep" : ""}`}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <a href={`https://${site.domain}`} target="_blank" rel="noreferrer" className="font-bold text-nacht hover:underline">{site.domain}</a>
-          {clientName && <Link href={`/klanten/${site.clientId}`} className="block text-sm text-steen hover:text-nacht">{clientName}</Link>}
-          {meta.length > 0 && <p className="text-sm text-steen">{meta.join(" · ")}</p>}
+    <div className={`card overflow-hidden ${state?.warn ? "border-l-2 border-l-diep" : ""}`}>
+      <Swipe label={site.domain} onDelete={deleteWebsiteAction.bind(null, site.id)}>
+        <div className="group p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <a href={`https://${site.domain}`} target="_blank" rel="noreferrer" className="font-bold text-nacht hover:underline">{site.domain}</a>
+              {clientName && <Link href={`/klanten/${site.clientId}`} className="block text-sm text-steen hover:text-nacht">{clientName}</Link>}
+              {meta.length > 0 && <p className="text-sm text-steen">{meta.join(" · ")}</p>}
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              {site.hostingByUs && <span className="chip">Hosting</span>}
+              {site.maintenanceByUs && <span className="chip">Beheer</span>}
+              <DeleteButton label={site.domain} confirm={`Website ${site.domain} verwijderen?`} onDelete={deleteWebsiteAction.bind(null, site.id)} />
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-steen">
+            {state ? <span className={state.warn ? "font-bold text-nacht" : ""}>Domein {state.label}</span> : "Verloopdatum domein onbekend"}
+            {site.liveDate ? ` · live sinds ${formatDate(site.liveDate)}` : ""}
+          </p>
+          {site.notes && <p className="mt-2 whitespace-pre-line text-sm text-steen">{site.notes}</p>}
+          <details className="mt-2">
+            <summary className="cursor-pointer text-xs text-steen hover:text-nacht">Bewerken</summary>
+            <form action={updateWebsiteAction.bind(null, site.id)} className="mt-2 space-y-2">
+              <WebsiteFields site={site} />
+              <button className="btn">Opslaan</button>
+            </form>
+          </details>
         </div>
-        <div className="flex flex-wrap gap-1">
-          {site.hostingByUs && <span className="chip">Hosting</span>}
-          {site.maintenanceByUs && <span className="chip">Beheer</span>}
-        </div>
-      </div>
-      <p className="mt-2 text-xs text-steen">
-        {state ? <span className={state.warn ? "font-bold text-nacht" : ""}>Domein {state.label}</span> : "Verloopdatum domein onbekend"}
-        {site.liveDate ? ` · live sinds ${formatDate(site.liveDate)}` : ""}
-      </p>
-      {site.notes && <p className="mt-2 whitespace-pre-line text-sm text-steen">{site.notes}</p>}
-      <details className="mt-2">
-        <summary className="cursor-pointer text-xs text-steen hover:text-nacht">Bewerken</summary>
-        <form action={updateWebsiteAction.bind(null, site.id)} className="mt-2 space-y-2">
-          <WebsiteFields site={site} />
-          <button className="btn">Opslaan</button>
-        </form>
-        <form action={deleteWebsiteAction.bind(null, site.id)} className="mt-1">
-          <button className={trash}>Website verwijderen</button>
-        </form>
-      </details>
+      </Swipe>
     </div>
   );
 }
@@ -330,22 +337,22 @@ export function DocumentList({ clientId, documents }: { clientId: string; docume
       <div className="card divide-y divide-lijn">
         {documents.length === 0 && <p className="px-5 py-3 text-sm text-steen">Nog geen documenten.</p>}
         {documents.map((d) => (
-          <div key={d.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-            <div className="min-w-0">
-              {d.url ? (
-                <a href={d.url} target="_blank" rel="noreferrer" className="font-medium hover:underline">{d.title}</a>
-              ) : (
-                <span className="font-medium">{d.title}</span>
-              )}
-              <span className="ml-2 text-xs text-steen">
-                {DOCUMENT_KIND[d.kind]}
-                {d.docDate ? ` · ${formatDate(d.docDate)}` : ""}
-              </span>
+          <Swipe key={d.id} label={d.title} onDelete={deleteDocumentAction.bind(null, d.id)}>
+            <div className="group flex items-center justify-between gap-3 px-3 py-2 text-sm">
+              <div className="min-w-0">
+                {d.url ? (
+                  <a href={d.url} target="_blank" rel="noreferrer" className="font-medium hover:underline">{d.title}</a>
+                ) : (
+                  <span className="font-medium">{d.title}</span>
+                )}
+                <span className="ml-2 text-xs text-steen">
+                  {DOCUMENT_KIND[d.kind]}
+                  {d.docDate ? ` · ${formatDate(d.docDate)}` : ""}
+                </span>
+              </div>
+              <DeleteButton label={d.title} onDelete={deleteDocumentAction.bind(null, d.id)} />
             </div>
-            <form action={deleteDocumentAction.bind(null, d.id)}>
-              <button className={trash} aria-label={`${d.title} verwijderen`}>Verwijderen</button>
-            </form>
-          </div>
+          </Swipe>
         ))}
       </div>
       <form action={createDocumentAction.bind(null, clientId)} className="grid gap-2 md:grid-cols-[auto_1.5fr_2fr_auto_auto]">

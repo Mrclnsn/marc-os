@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useTransition } from "react";
-import { applyTemplateAction, deleteTemplateAction, saveTemplateAction, type TemplateResult } from "@/app/template-actions";
+import { useActionState, useEffect, useRef } from "react";
+import { applyTemplateAction, saveTemplateAction, type TemplateResult } from "@/app/template-actions";
 import { ClientSelect, ProjectSelect, type Option } from "./forms";
 
 /* Taaksjablonen (1 december): maken, aanpassen en gebruiken. */
@@ -76,21 +76,5 @@ export function TemplateUse({ id, clients, projects, today }: { id: string; clie
       </div>
       <Msg state={state} />
     </form>
-  );
-}
-
-export function DeleteTemplateButton({ id, name }: { id: string; name: string }) {
-  const [pending, start] = useTransition();
-  return (
-    <button
-      type="button"
-      className="btn-ghost text-xs"
-      disabled={pending}
-      onClick={() => {
-        if (confirm(`Sjabloon "${name}" weghalen? Taken die je ermee maakte, blijven staan.`)) start(() => void deleteTemplateAction(id));
-      }}
-    >
-      Weghalen
-    </button>
   );
 }

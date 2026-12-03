@@ -3,6 +3,8 @@
 import { useState, useTransition } from "react";
 import { addProjectMilestoneAction, deleteProjectMilestoneAction, toggleProjectMilestoneAction } from "@/app/actions";
 import type { ProjectMilestone } from "@/db/schema";
+import { DeleteButton } from "./delete-button";
+import { Swipe } from "./swipe";
 
 const nlDate = new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "short", year: "numeric" });
 const fmt = (iso: string) => nlDate.format(new Date(`${iso}T12:00:00`));
@@ -17,6 +19,10 @@ export function ProjectMilestones({ projectId, items, today }: { projectId: stri
   }
   const [pending, start] = useTransition();
   const nextId = list.find((m) => !m.done)?.id;
+  const remove = (id: string) => {
+    setList((l) => l.filter((x) => x.id !== id));
+    start(() => deleteProjectMilestoneAction(id));
+  };
 
   return (
     <div className="card px-4 py-3">
@@ -27,7 +33,7 @@ export function ProjectMilestones({ projectId, items, today }: { projectId: stri
           {list.map((m) => {
             const late = !m.done && m.dueDate != null && m.dueDate < today;
             return (
-              <li key={m.id} className="group/ms relative flex items-start gap-3 py-2 pl-5">
+              <li key={m.id} className="group relative flex items-start gap-3 py-2 pl-5">
                 <button
                   type="button"
                   aria-label={m.done ? `Heropenen: ${m.title}` : `Afvinken: ${m.title}`}
@@ -39,26 +45,18 @@ export function ProjectMilestones({ projectId, items, today }: { projectId: stri
                     m.done ? "border-diep bg-diep" : m.id === nextId ? "border-diep bg-vlak" : "border-steen bg-vlak hover:border-steen"
                   }`}
                 />
-                <div className="min-w-0 flex-1">
-                  <p className={`text-sm ${m.done ? "text-steen line-through" : m.id === nextId ? "font-bold text-nacht" : "text-grafiet"}`}>{m.title}</p>
-                  {m.dueDate && (
-                    <p className={`text-xs ${late ? "font-bold text-nacht" : "text-steen"}`}>
-                      {late ? "Te laat: " : ""}
-                      {fmt(m.dueDate)}
-                    </p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setList((l) => l.filter((x) => x.id !== m.id));
-                    start(() => deleteProjectMilestoneAction(m.id));
-                  }}
-                  aria-label={`Verwijderen: ${m.title}`}
-                  className="btn-ghost px-1.5 py-0 text-xs md:opacity-0 md:group-hover/ms:opacity-100"
-                >
-                  ✕
-                </button>
+                <Swipe label={m.title} onDelete={async () => remove(m.id)} className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1">
+                    <p className={`text-sm ${m.done ? "text-steen line-through" : m.id === nextId ? "font-bold text-nacht" : "text-grafiet"}`}>{m.title}</p>
+                    {m.dueDate && (
+                      <p className={`text-xs ${late ? "font-bold text-nacht" : "text-steen"}`}>
+                        {late ? "Te laat: " : ""}
+                        {fmt(m.dueDate)}
+                      </p>
+                    )}
+                  </div>
+                </Swipe>
+                <DeleteButton label={m.title} onDelete={() => remove(m.id)} />
               </li>
             );
           })}

@@ -3,7 +3,10 @@ import { notFound } from "next/navigation";
 import { BacklinksPanel, MentionsPanel } from "@/components/brain-parts";
 import { PageHeader, SectionTitle } from "@/components/brand";
 import { GoalProgress } from "@/components/goal-view";
-import { DeleteLearning, DeleteSession, LearningForm, LogLearningForm, NotesEditor, ProgressForm, SourceForm, StatusButtons, StepForm } from "@/components/learning-parts";
+import { DeleteButton } from "@/components/delete-button";
+import { Swipe } from "@/components/swipe";
+import { deleteLearningSessionAction } from "@/app/goal-actions";
+import { DeleteLearning, LearningForm, LogLearningForm, NotesEditor, ProgressForm, SourceForm, StatusButtons, StepForm } from "@/components/learning-parts";
 import { Markdown } from "@/components/markdown";
 import { TaskList } from "@/components/task-row";
 import { getBacklinks, getLearning, getUnlinkedMentions, linkSuggestions, listGoals, resolveLinksIn, type TaskWithRefs } from "@/lib/data";
@@ -66,11 +69,15 @@ export default async function LearningTopicPage({ params, searchParams }: { para
         {x.sessions.length > 0 && (
           <ul className="card divide-y divide-lijn">
             {x.sessions.slice(0, 20).map((s) => (
-              <li key={s.id} className="flex items-center gap-3 px-4 py-2">
-                <span className="hud-mono w-28 text-xs text-steen">{formatDate(s.date)}</span>
-                <span className="hud-mono w-14 font-bold tabular-nums text-nacht">{formatDuration(s.minutes)}</span>
-                <span className="min-w-0 flex-1 truncate text-sm text-steen">{[s.note, s.source !== "app" ? `via ${s.source}` : null].filter(Boolean).join(" · ")}</span>
-                <DeleteSession id={s.id} />
+              <li key={s.id}>
+                <Swipe label={`Tijd ${formatDate(s.date)}`} onDelete={deleteLearningSessionAction.bind(null, s.id)}>
+                  <div className="group flex items-center gap-3 px-4 py-2">
+                    <span className="hud-mono w-28 text-xs text-steen">{formatDate(s.date)}</span>
+                    <span className="hud-mono w-14 font-bold tabular-nums text-nacht">{formatDuration(s.minutes)}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm text-steen">{[s.note, s.source !== "app" ? `via ${s.source}` : null].filter(Boolean).join(" · ")}</span>
+                    <DeleteButton label={`Tijd ${formatDate(s.date)}`} onDelete={deleteLearningSessionAction.bind(null, s.id)} />
+                  </div>
+                </Swipe>
               </li>
             ))}
           </ul>

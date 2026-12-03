@@ -5,7 +5,8 @@ import { AreaSelect, ClientSelect, NoteTypeSelect, ProjectSelect } from "@/compo
 import { attachmentsFor, listNotes } from "@/lib/data";
 import { getOptions } from "@/lib/options";
 import { today } from "@/lib/dates";
-import { deleteNoteAction, inboxToNoteAction, inboxToSourceAction, inboxToTaskAction, inboxToTodayAction, removeNoteAction } from "../../actions";
+import { inboxToNoteAction, inboxToSourceAction, inboxToTaskAction, inboxToTodayAction, removeNoteAction } from "../../actions";
+import { DeleteButton } from "@/components/delete-button";
 import { Swipe } from "@/components/swipe";
 import { firstUrl } from "@/lib/data";
 
@@ -36,13 +37,17 @@ export default async function InboxPage() {
 
       <ul className="space-y-4">
         {items.map(({ note }) => (
-          <li key={note.id} className="overflow-hidden rounded-md border border-lijn">
+          <li key={note.id} className="group overflow-hidden rounded-md border border-lijn">
             <Swipe label={note.title} onToday={inboxToTodayAction.bind(null, note.id)} onDelete={removeNoteAction.bind(null, note.id)}>
               <div className="space-y-4 p-5">
                 <div className="space-y-1.5">
                   <div className="flex items-baseline justify-between gap-3">
                     <p className="text-[17px] font-bold text-nacht">{note.title}</p>
-                    <span className="shrink-0 text-xs text-steen">{ago(note.createdAt)}</span>
+                    <span className="flex shrink-0 items-center gap-1 text-xs text-steen">
+                      {ago(note.createdAt)}
+                      {/* Weggooien: prullenbakje op de Mac, vegen op de telefoon */}
+                      <DeleteButton label={note.title} onDelete={removeNoteAction.bind(null, note.id)} />
+                    </span>
                   </div>
                   {note.body && <Markdown text={note.body} className="text-sm text-sub" />}
                   <AttachmentList items={files.get(note.id) ?? []} />
@@ -76,9 +81,6 @@ export default async function InboxPage() {
                   </details>
                   <form action={inboxToSourceAction.bind(null, note.id)}>
                     <button className="btn">{firstUrl(`${note.title}\n${note.body ?? ""}`) ? "Bewaar als bron" : "Bewaar als idee"}</button>
-                  </form>
-                  <form action={deleteNoteAction.bind(null, note.id, "/inbox")}>
-                    <button className="px-2 py-2 text-sm font-bold text-diep hover:underline">Weggooien</button>
                   </form>
                 </div>
               </div>

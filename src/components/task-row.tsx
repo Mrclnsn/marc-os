@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
 import { deleteTaskAction, planTaskAction, reorderTasksAction, toggleTaskAction } from "@/app/actions";
+import { DeleteButton } from "./delete-button";
 import { Swipe } from "./swipe";
 import type { TaskWithRefs } from "@/lib/data";
 import { StartTimerButton } from "./timer";
@@ -132,21 +133,21 @@ export function TaskRow({ task, today, tomorrow, showClient = true, showProject 
             )}
           </div>
 
-          {!done && (
-            <div className="flex shrink-0 items-center gap-1.5">
-              {modules.uren && <StartTimerButton taskId={task.id} />}
-              {when !== today && (
-                <button className="btn btn-sm border-diep text-diep" onClick={() => start(() => planTaskAction(task.id, today))}>
-                  Vandaag
-                </button>
-              )}
-              {when !== tomorrow && (
-                <button className="btn btn-sm hidden md:inline-flex" onClick={() => start(() => planTaskAction(task.id, tomorrow))}>
-                  Morgen
-                </button>
-              )}
-            </div>
-          )}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {!done && modules.uren && <StartTimerButton taskId={task.id} />}
+            {!done && when !== today && (
+              <button className="btn btn-sm border-diep text-diep" onClick={() => start(() => planTaskAction(task.id, today))}>
+                Vandaag
+              </button>
+            )}
+            {!done && when !== tomorrow && (
+              <button className="btn btn-sm hidden md:inline-flex" onClick={() => start(() => planTaskAction(task.id, tomorrow))}>
+                Morgen
+              </button>
+            )}
+            {/* Verwijderen: prullenbakje op de Mac, vegen op de telefoon */}
+            <DeleteButton label={task.title} disabled={pending} onDelete={() => start(() => deleteTaskAction(task.id))} />
+          </div>
         </div>
       </Swipe>
     </Tag>

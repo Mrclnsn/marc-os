@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { addSubtasksAction, deleteTaskAction, reorderTasksAction, toggleTaskAction } from "@/app/actions";
 import type { SubtaskItem } from "@/lib/data";
+import { DeleteButton } from "./delete-button";
 import { DragHandle, SortableList } from "./sortable";
+import { Swipe } from "./swipe";
 
 /** Teller "2/5" met een dun balkje, voor in een takenrij. */
 export function SubtaskCount({ items }: { items: SubtaskItem[] }) {
@@ -47,7 +49,8 @@ export function SubtaskChecklist({ parentId, items, editable = false }: { parent
   const row = (x: SubtaskItem, handle?: Parameters<typeof DragHandle>[0]["handle"]) => {
     const done = x.status === "done";
     return (
-      <div className="group/sub flex items-center gap-3 py-1.5">
+      <Swipe label={x.title} onDelete={editable ? async () => remove(x.id) : undefined}>
+      <div className="group flex items-center gap-3 py-1.5">
         {handle && <DragHandle handle={handle} label={`Verslepen: ${x.title}`} />}
         <button
           type="button"
@@ -62,17 +65,9 @@ export function SubtaskChecklist({ parentId, items, editable = false }: { parent
         <Link href={`/taken/${x.id}`} className={`min-w-0 flex-1 truncate text-sm ${done ? "text-steen line-through" : "text-grafiet hover:text-nacht"}`}>
           {x.title}
         </Link>
-        {editable && (
-          <button
-            type="button"
-            onClick={() => remove(x.id)}
-            aria-label={`Verwijderen: ${x.title}`}
-            className="btn-ghost px-1.5 py-0 text-xs md:opacity-0 md:group-hover/sub:opacity-100"
-          >
-            ✕
-          </button>
-        )}
+        {editable && <DeleteButton label={x.title} onDelete={() => remove(x.id)} />}
       </div>
+      </Swipe>
     );
   };
 

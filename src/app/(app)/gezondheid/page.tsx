@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { getISOWeek, parseISO } from "date-fns";
 import { PageHeader } from "@/components/brand";
+import { deleteWorkoutPlanAction } from "@/app/training-actions";
+import { deleteWorkoutAction } from "@/app/health-actions";
+import { Swipe } from "@/components/swipe";
 import { KpiTiles, Panel, type Tile } from "@/components/cockpit";
 import { TrendBars, TrendLine } from "@/components/health-charts";
 import { GoalsForm, WorkoutActions, WorkoutForm } from "@/components/health-parts";
@@ -306,33 +309,37 @@ function TrainingPlan({ plan, t }: { plan: Awaited<ReturnType<typeof trainingWee
             const list = plan.plans.filter((p) => p.date === d);
             if (!list.length) return null;
             return list.map((p, i) => (
-              <li key={p.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm ${p.state === "skipped" ? "opacity-60" : ""}`}>
-                <span className={`w-16 shrink-0 text-xs sm:w-24 ${d === t ? "font-bold text-nacht" : "text-steen"}`}>
-                  {i === 0 ? (d === t ? "Vandaag" : dayFmt.format(d12(d))) : ""}
-                </span>
-                <span className={`min-w-0 flex-1 ${p.state === "skipped" ? "line-through" : ""}`}>
-                  <span className="font-bold text-nacht">{planLabel(p)}</span>
-                  <span className="text-steen">
-                    {" "}
-                    · {p.time ? `${p.time}, ` : ""}
-                    {p.durationMin} min{p.scheduleId ? " · schema" : ""}
-                  </span>
-                  {p.match && (
-                    <span className="block text-xs text-steen">
-                      ✓ {p.match.name}
-                      {p.match.durationMin ? `, ${p.match.durationMin} min` : ""}
-                      {p.match.source === "health" ? " (Apple Health)" : ""}
+              <li key={p.id}>
+                <Swipe label={planLabel(p)} onDelete={deleteWorkoutPlanAction.bind(null, p.id)}>
+                  <div className={`group flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm ${p.state === "skipped" ? "opacity-60" : ""}`}>
+                    <span className={`w-16 shrink-0 text-xs sm:w-24 ${d === t ? "font-bold text-nacht" : "text-steen"}`}>
+                      {i === 0 ? (d === t ? "Vandaag" : dayFmt.format(d12(d))) : ""}
                     </span>
-                  )}
-                </span>
-                <span className="flex basis-full items-center gap-2 pl-[76px] sm:basis-auto sm:pl-0">
-                  <span
-                    className={`badge ${p.state === "done" ? "border-ok text-ok" : p.state === "missed" ? "border-rood text-rood" : p.state === "open" ? "border-diep text-diep" : "border-lijn text-steen"}`}
-                  >
-                    {STATE_LABEL[p.state]}
-                  </span>
-                  <PlanActions id={p.id} title={planLabel(p)} state={p.state} status={p.status} matched={!!p.match} />
-                </span>
+                    <span className={`min-w-0 flex-1 ${p.state === "skipped" ? "line-through" : ""}`}>
+                      <span className="font-bold text-nacht">{planLabel(p)}</span>
+                      <span className="text-steen">
+                        {" "}
+                        · {p.time ? `${p.time}, ` : ""}
+                        {p.durationMin} min{p.scheduleId ? " · schema" : ""}
+                      </span>
+                      {p.match && (
+                        <span className="block text-xs text-steen">
+                          ✓ {p.match.name}
+                          {p.match.durationMin ? `, ${p.match.durationMin} min` : ""}
+                          {p.match.source === "health" ? " (Apple Health)" : ""}
+                        </span>
+                      )}
+                    </span>
+                    <span className="flex basis-full items-center gap-2 pl-[76px] sm:basis-auto sm:pl-0">
+                      <span
+                        className={`badge ${p.state === "done" ? "border-ok text-ok" : p.state === "missed" ? "border-rood text-rood" : p.state === "open" ? "border-diep text-diep" : "border-lijn text-steen"}`}
+                      >
+                        {STATE_LABEL[p.state]}
+                      </span>
+                      <PlanActions id={p.id} title={planLabel(p)} state={p.state} status={p.status} matched={!!p.match} />
+                    </span>
+                  </div>
+                </Swipe>
               </li>
             ));
           })}
@@ -465,27 +472,31 @@ function DayDetail({ day, t, goals }: { day: HealthDay; t: string; goals: Awaite
         {day.workouts.length ? (
           <ul className="divide-y divide-lijn">
             {day.workouts.map((w) => (
-              <li key={w.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5">
-                <div className="min-w-0">
-                  <p className="font-bold text-nacht">
-                    {w.name}
-                    {!countsAsSession(w) && <span className="ml-2 text-[11px] font-normal text-steen">telt niet als sportsessie</span>}
-                  </p>
-                  <p className="text-xs text-steen">
-                    {[
-                      w.startAt ? timeFmt.format(w.startAt) : null,
-                      `${w.durationMin} min`,
-                      w.activeKcal ? `${nf.format(w.activeKcal)} kcal` : null,
-                      w.distanceKm ? `${nf1.format(w.distanceKm)} km` : null,
-                      w.avgHr ? `gem. ${w.avgHr} bpm` : null,
-                      WORKOUT_KINDS[w.kind as WorkoutKind] ?? w.kind,
-                      w.source === "health" ? `Apple Health${w.device ? ` (${w.device})` : ""}` : "met de hand",
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-                </div>
-                <WorkoutActions id={w.id} kind={w.kind} name={w.name} fromHealth={w.source === "health"} />
+              <li key={w.id}>
+                <Swipe label={w.name} onDelete={deleteWorkoutAction.bind(null, w.id)}>
+                  <div className="group flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5">
+                    <div className="min-w-0">
+                      <p className="font-bold text-nacht">
+                        {w.name}
+                        {!countsAsSession(w) && <span className="ml-2 text-[11px] font-normal text-steen">telt niet als sportsessie</span>}
+                      </p>
+                      <p className="text-xs text-steen">
+                        {[
+                          w.startAt ? timeFmt.format(w.startAt) : null,
+                          `${w.durationMin} min`,
+                          w.activeKcal ? `${nf.format(w.activeKcal)} kcal` : null,
+                          w.distanceKm ? `${nf1.format(w.distanceKm)} km` : null,
+                          w.avgHr ? `gem. ${w.avgHr} bpm` : null,
+                          WORKOUT_KINDS[w.kind as WorkoutKind] ?? w.kind,
+                          w.source === "health" ? `Apple Health${w.device ? ` (${w.device})` : ""}` : "met de hand",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    </div>
+                    <WorkoutActions id={w.id} kind={w.kind} name={w.name} fromHealth={w.source === "health"} />
+                  </div>
+                </Swipe>
               </li>
             ))}
           </ul>

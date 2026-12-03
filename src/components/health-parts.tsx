@@ -1,5 +1,6 @@
 "use client";
 
+import { DeleteButton } from "./delete-button";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { addWorkoutAction, deleteWorkoutAction, regenerateHealthTokenAction, saveHealthGoalsAction, setWorkoutKindAction, type ActionResult } from "@/app/health-actions";
 import { WORKOUT_KINDS, type HealthGoals } from "@/lib/health-shared";
@@ -78,16 +79,11 @@ export function WorkoutActions({ id, kind, name, fromHealth }: { id: string; kin
           <option key={k} value={k}>{v}</option>
         ))}
       </select>
-      <button
-        type="button"
-        className="btn-ghost text-xs"
-        onClick={() => {
-          const extra = fromHealth ? "\n\nDeze training komt uit Apple Health en komt terug bij de volgende zending als hij daar nog staat." : "";
-          if (confirm(`"${name}" verwijderen?${extra}`)) start(() => deleteWorkoutAction(id));
-        }}
-      >
-        Verwijderen
-      </button>
+      <DeleteButton
+        label={name}
+        confirm={`"${name}" verwijderen?${fromHealth ? "\n\nDeze training komt uit Apple Health en komt terug bij de volgende zending als hij daar nog staat." : ""}`}
+        onDelete={() => start(() => deleteWorkoutAction(id))}
+      />
     </span>
   );
 }

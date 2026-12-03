@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { AgreementRow, InstallmentRow } from "@/lib/agreements";
 import { formatDate } from "@/lib/dates";
+import { DeleteButton } from "./delete-button";
+import { Swipe } from "./swipe";
 import { AGREEMENT_STATUS, INSTALLMENT_STATUS, INSTALLMENT_TRIGGER, PERIOD_SHORT, type InstallmentStatus } from "@/lib/labels";
 import { centsToInput, formatEuro } from "@/lib/money";
 import {
@@ -65,46 +67,48 @@ export function InstallmentRows({ rows, showClient = false, empty = "Geen termij
       {rows.map((i) => {
         const next = NEXT[i.status];
         return (
-          <li key={i.id} className="px-5 py-3 text-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="min-w-0">
-                <p className={i.status === "paid" ? "text-steen" : "font-bold text-nacht"}>{i.description}</p>
-                <p className="text-xs text-steen">
-                  {showClient && <><Link href={`/klanten/${i.clientId}`} className="hover:text-nacht">{i.clientName}</Link> · </>}
-                  {INSTALLMENT_STATUS[i.status]} · {statusDate(i)}
-                  {i.moneybirdInvoiceId ? ` · factuur ${i.moneybirdInvoiceId}` : ""}
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="tabular-nums font-bold text-nacht">{formatEuro(i.amountCents)}</span>
-                {next && (
-                  <form action={setInstallmentStatusAction.bind(null, i.id, next.to)}>
-                    <button className="btn btn-sm">{next.label}</button>
+          <li key={i.id}>
+            <Swipe label={i.description} onDelete={deleteInstallmentAction.bind(null, i.id)}>
+              <div className="group px-5 py-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className={i.status === "paid" ? "text-steen" : "font-bold text-nacht"}>{i.description}</p>
+                    <p className="text-xs text-steen">
+                      {showClient && <><Link href={`/klanten/${i.clientId}`} className="hover:text-nacht">{i.clientName}</Link> · </>}
+                      {INSTALLMENT_STATUS[i.status]} · {statusDate(i)}
+                      {i.moneybirdInvoiceId ? ` · factuur ${i.moneybirdInvoiceId}` : ""}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="tabular-nums font-bold text-nacht">{formatEuro(i.amountCents)}</span>
+                    {next && (
+                      <form action={setInstallmentStatusAction.bind(null, i.id, next.to)}>
+                        <button className="btn btn-sm">{next.label}</button>
+                      </form>
+                    )}
+                    <DeleteButton label={i.description} confirm={`Termijn "${i.description}" verwijderen?`} onDelete={deleteInstallmentAction.bind(null, i.id)} />
+                  </div>
+                </div>
+                <details className="mt-1">
+                  <summary className="cursor-pointer text-xs text-steen hover:text-nacht">Bewerken</summary>
+                  <form action={updateInstallmentAction.bind(null, i.id)} className="mt-2 grid gap-2 md:grid-cols-4">
+                    <input name="description" required defaultValue={i.description} className="input md:col-span-2" />
+                    <input name="amount" required inputMode="decimal" defaultValue={centsToInput(i.amountCents)} className="input" aria-label="Bedrag" />
+                    <select name="status" defaultValue={i.status} className="input">
+                      {Object.entries(INSTALLMENT_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                    </select>
+                    <select name="trigger" defaultValue={i.trigger} className="input">
+                      {Object.entries(INSTALLMENT_TRIGGER).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                    </select>
+                    <label className="block"><span className="label">Datum</span><input type="date" name="dueDate" defaultValue={i.dueDate ?? ""} className="input w-full" /></label>
+                    <label className="block"><span className="label">Gefactureerd op</span><input type="date" name="invoicedAt" defaultValue={i.invoicedAt ?? ""} className="input w-full" /></label>
+                    <label className="block"><span className="label">Betaald op</span><input type="date" name="paidAt" defaultValue={i.paidAt ?? ""} className="input w-full" /></label>
+                    <input name="moneybirdInvoiceId" defaultValue={i.moneybirdInvoiceId ?? ""} placeholder="Moneybird-factuurnummer" className="input md:col-span-2" />
+                    <div className="md:col-span-2"><button className="btn">Opslaan</button></div>
                   </form>
-                )}
+                </details>
               </div>
-            </div>
-            <details className="mt-1">
-              <summary className="cursor-pointer text-xs text-steen hover:text-nacht">Bewerken</summary>
-              <form action={updateInstallmentAction.bind(null, i.id)} className="mt-2 grid gap-2 md:grid-cols-4">
-                <input name="description" required defaultValue={i.description} className="input md:col-span-2" />
-                <input name="amount" required inputMode="decimal" defaultValue={centsToInput(i.amountCents)} className="input" aria-label="Bedrag" />
-                <select name="status" defaultValue={i.status} className="input">
-                  {Object.entries(INSTALLMENT_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </select>
-                <select name="trigger" defaultValue={i.trigger} className="input">
-                  {Object.entries(INSTALLMENT_TRIGGER).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </select>
-                <label className="block"><span className="label">Datum</span><input type="date" name="dueDate" defaultValue={i.dueDate ?? ""} className="input w-full" /></label>
-                <label className="block"><span className="label">Gefactureerd op</span><input type="date" name="invoicedAt" defaultValue={i.invoicedAt ?? ""} className="input w-full" /></label>
-                <label className="block"><span className="label">Betaald op</span><input type="date" name="paidAt" defaultValue={i.paidAt ?? ""} className="input w-full" /></label>
-                <input name="moneybirdInvoiceId" defaultValue={i.moneybirdInvoiceId ?? ""} placeholder="Moneybird-factuurnummer" className="input md:col-span-2" />
-                <div className="md:col-span-2"><button className="btn">Opslaan</button></div>
-              </form>
-              <form action={deleteInstallmentAction.bind(null, i.id)} className="mt-1">
-                <button className={trash}>Termijn verwijderen</button>
-              </form>
-            </details>
+            </Swipe>
           </li>
         );
       })}
@@ -139,67 +143,73 @@ export function AgreementCard({ a, installments, websites, projects, showClient 
   const deliverable = a.pricing === "one_off" && a.status === "active" && installments.some((i) => i.trigger === "delivery" && i.status === "planned");
   const inactive = a.status === "ended" || a.status === "draft";
   return (
-    <div className={`card p-4 ${a.running ? "" : "opacity-80"}`}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className={`font-bold ${inactive ? "text-steen" : "text-nacht"}`}>{a.label}</p>
-          {showClient && <Link href={`/klanten/${a.clientId}`} className="block text-sm text-steen hover:text-nacht">{a.clientName}</Link>}
-          <p className="text-sm text-grafiet tabular-nums">
-            {priceText(a)}
-            {a.pricing === "recurring" && a.period !== "month" && <span className="text-steen"> · {formatEuro(Math.round(a.monthlyCents))} / mnd</span>}
-          </p>
-          {periodText(a) && <p className="text-xs text-steen">{periodText(a)}</p>}
-          {((a.title && a.domain) || a.projectName) && (
-            <p className="text-xs text-steen">
-              {[a.title ? a.domain : null, a.projectName && (a.projectId ? <Link key="p" href={`/projecten/${a.projectId}`} className="hover:text-nacht">project: {a.projectName}</Link> : null)]
-                .filter(Boolean)
-                .map((x, n) => <span key={n}>{n > 0 ? " · " : ""}{x}</span>)}
-            </p>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className={`badge ${a.running ? "border-ok text-ok" : a.status === "draft" ? "border-diep text-diep" : "border-lijn text-steen"}`}>{AGREEMENT_STATUS[a.status]}</span>
-          {a.status === "draft" && (
-            <form action={setAgreementStatusAction.bind(null, a.id, "active")}><button className="btn btn-sm">Akkoord</button></form>
-          )}
-          {deliverable && (
-            <form action={deliverAgreementAction.bind(null, a.id)}><button className="btn btn-sm">Opgeleverd</button></form>
-          )}
-        </div>
-      </div>
-      {a.notes && <p className="mt-2 whitespace-pre-line text-sm text-steen">{a.notes}</p>}
-      {budget && (budget.minutes > 0 || budget.budgetCents) ? (
-        <div className="mt-2 border-t border-lijn">
-          <BudgetLine b={{ ...budget, label: "Uren" }} />
-        </div>
-      ) : null}
+    <div className={`card overflow-hidden ${a.running ? "" : "opacity-80"}`}>
+      <Swipe label={a.label} onDelete={deleteAgreementAction.bind(null, a.id)}>
+        <div className="group p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className={`font-bold ${inactive ? "text-steen" : "text-nacht"}`}>{a.label}</p>
+              {showClient && <Link href={`/klanten/${a.clientId}`} className="block text-sm text-steen hover:text-nacht">{a.clientName}</Link>}
+              <p className="text-sm text-grafiet tabular-nums">
+                {priceText(a)}
+                {a.pricing === "recurring" && a.period !== "month" && <span className="text-steen"> · {formatEuro(Math.round(a.monthlyCents))} / mnd</span>}
+              </p>
+              {periodText(a) && <p className="text-xs text-steen">{periodText(a)}</p>}
+              {((a.title && a.domain) || a.projectName) && (
+                <p className="text-xs text-steen">
+                  {[a.title ? a.domain : null, a.projectName && (a.projectId ? <Link key="p" href={`/projecten/${a.projectId}`} className="hover:text-nacht">project: {a.projectName}</Link> : null)]
+                    .filter(Boolean)
+                    .map((x, n) => <span key={n}>{n > 0 ? " · " : ""}{x}</span>)}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`badge ${a.running ? "border-ok text-ok" : a.status === "draft" ? "border-diep text-diep" : "border-lijn text-steen"}`}>{AGREEMENT_STATUS[a.status]}</span>
+              {a.status === "draft" && (
+                <form action={setAgreementStatusAction.bind(null, a.id, "active")}><button className="btn btn-sm">Akkoord</button></form>
+              )}
+              {deliverable && (
+                <form action={deliverAgreementAction.bind(null, a.id)}><button className="btn btn-sm">Opgeleverd</button></form>
+              )}
+              <DeleteButton
+                label={a.label}
+                confirm={`Afspraak "${a.label}" verwijderen? Gefactureerde termijnen blijven bewaard.`}
+                onDelete={deleteAgreementAction.bind(null, a.id)}
+              />
+            </div>
+          </div>
+          {a.notes && <p className="mt-2 whitespace-pre-line text-sm text-steen">{a.notes}</p>}
+          {budget && (budget.minutes > 0 || budget.budgetCents) ? (
+            <div className="mt-2 border-t border-lijn">
+              <BudgetLine b={{ ...budget, label: "Uren" }} />
+            </div>
+          ) : null}
 
-      {installments.length > 0 && (
-        <div className="mt-3 rounded-sm border border-lijn">
-          <InstallmentRows rows={installments} />
-        </div>
-      )}
+          {installments.length > 0 && (
+            <div className="mt-3 rounded-sm border border-lijn">
+              <InstallmentRows rows={installments} />
+            </div>
+          )}
 
-      <details className="mt-2">
-        <summary className="cursor-pointer text-xs text-steen hover:text-nacht">Bewerken</summary>
-        <form action={updateAgreementAction.bind(null, a.id)} className="mt-2 space-y-2">
-          <AgreementFields value={a} websites={websites} projects={projects} />
-          <button className="btn">Opslaan</button>
-        </form>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {a.status === "active" && a.pricing !== "one_off" && (
-            <form action={setAgreementStatusAction.bind(null, a.id, "cancelled")}>
-              <button className={trash}>Opzeggen (einddatum volgt uit de opzegtermijn als die leeg is)</button>
+          <details className="mt-2">
+            <summary className="cursor-pointer text-xs text-steen hover:text-nacht">Bewerken</summary>
+            <form action={updateAgreementAction.bind(null, a.id)} className="mt-2 space-y-2">
+              <AgreementFields value={a} websites={websites} projects={projects} />
+              <button className="btn">Opslaan</button>
             </form>
-          )}
-          {a.status !== "ended" && (
-            <form action={setAgreementStatusAction.bind(null, a.id, "ended")}><button className={trash}>Beëindigen</button></form>
-          )}
-          <form action={deleteAgreementAction.bind(null, a.id)}>
-            <button className={trash}>Afspraak verwijderen (gefactureerde termijnen blijven bewaard)</button>
-          </form>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {a.status === "active" && a.pricing !== "one_off" && (
+                <form action={setAgreementStatusAction.bind(null, a.id, "cancelled")}>
+                  <button className={trash}>Opzeggen (einddatum volgt uit de opzegtermijn als die leeg is)</button>
+                </form>
+              )}
+              {a.status !== "ended" && (
+                <form action={setAgreementStatusAction.bind(null, a.id, "ended")}><button className={trash}>Beëindigen</button></form>
+              )}
+            </div>
+          </details>
         </div>
-      </details>
+      </Swipe>
     </div>
   );
 }

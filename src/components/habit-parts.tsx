@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useOptimistic, useRef, useState, useTransition } from "react";
-import { archiveHabitAction, createHabitAction, deleteHabitAction, setHabitDayAction, toggleHabitAction, updateHabitAction, type ActionResult } from "@/app/leven-actions";
+import { archiveHabitAction, createHabitAction, setHabitDayAction, toggleHabitAction, updateHabitAction, type ActionResult } from "@/app/leven-actions";
 import { dayChoices, type HabitDay, type HabitDayChoice, type HabitDayState } from "@/lib/habit-stats";
 import { HABIT_MOMENT_KEYS, HABIT_MOMENTS, habitWhenLabel, WEEKDAYS, type HabitMoment, type Weekday } from "@/lib/rhythm-shared";
 import { HEALTH_RULE_METRICS, WORKOUT_KINDS, type HealthRuleMetric } from "@/lib/health-shared";
@@ -561,21 +561,12 @@ export function WeekdayPicker({ value, name = "weekdays" }: { value: number[]; n
   );
 }
 
-export function HabitAdmin({ id, archived, title }: { id: string; archived: boolean; title: string }) {
+export function HabitAdmin({ id, archived }: { id: string; archived: boolean }) {
   const [pending, start] = useTransition();
   return (
     <div className={`flex flex-wrap gap-2 ${pending ? "opacity-60" : ""}`}>
       <button type="button" className="btn-ghost text-xs" onClick={() => start(() => archiveHabitAction(id, !archived))}>
         {archived ? "Weer actief maken" : "Stoppen (historie blijft)"}
-      </button>
-      <button
-        type="button"
-        className="btn-ghost text-xs text-nacht"
-        onClick={() => {
-          if (confirm(`"${title}" en alle vinkjes verwijderen?`)) start(() => deleteHabitAction(id));
-        }}
-      >
-        Verwijderen
       </button>
     </div>
   );

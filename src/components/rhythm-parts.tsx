@@ -1,5 +1,7 @@
 "use client";
 
+import { DeleteButton } from "./delete-button";
+import { Swipe } from "./swipe";
 import { useActionState, useEffect, useRef, useTransition } from "react";
 import { copyBlockAction, createBlockAction, createRhythmAction, deleteBlockAction, deleteRhythmAction, updateBlockAction, updateRhythmAction, type ActionResult } from "@/app/leven-actions";
 import { BLOCK_KINDS } from "@/lib/rhythm-shared";
@@ -75,26 +77,32 @@ export function BlockRow({ block, rhythms, rhythmId }: { block: BlockValues; rhy
   const [busy, start] = useTransition();
   const others = rhythms.filter((r) => r.id !== rhythmId);
   return (
-    <li className={`px-4 py-3 ${busy ? "opacity-50" : ""}`}>
-      <form action={formAction} className="flex flex-wrap items-center gap-2">
-        <BlockFields block={block} />
-        <button className="btn ml-auto py-1.5" disabled={pending}>Opslaan</button>
-      </form>
-      <div className="mt-1 flex flex-wrap items-center gap-3">
-        <FormMessage state={state} />
-        <button type="button" className="btn-ghost text-xs text-nacht" onClick={() => confirm(`Blok "${block.title}" verwijderen? Taken erin blijven op hun dag staan.`) && start(() => deleteBlockAction(block.id))}>
-          Verwijderen
-        </button>
-        {others.length > 0 && (
-          <form action={(fd) => start(() => copyBlockAction(block.id, fd))} className="flex items-center gap-1.5 text-xs text-steen">
-            <span>Kopieer naar</span>
-            <select name="rhythmId" className="input py-0.5 text-xs" aria-label="Kopieer naar ritme">
-              {others.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-            </select>
-            <button className="btn-ghost text-xs">Kopieer</button>
+    <li className={busy ? "opacity-50" : ""}>
+      <Swipe label={block.title} onDelete={() => deleteBlockAction(block.id)}>
+        <div className="group px-4 py-3">
+          <form action={formAction} className="flex flex-wrap items-center gap-2">
+            <BlockFields block={block} />
+            <button className="btn ml-auto py-1.5" disabled={pending}>Opslaan</button>
+            <DeleteButton
+              label={block.title}
+              confirm={`Blok "${block.title}" verwijderen? Taken erin blijven op hun dag staan.`}
+              onDelete={() => start(() => deleteBlockAction(block.id))}
+            />
           </form>
-        )}
-      </div>
+          <div className="mt-1 flex flex-wrap items-center gap-3">
+            <FormMessage state={state} />
+            {others.length > 0 && (
+              <form action={(fd) => start(() => copyBlockAction(block.id, fd))} className="flex items-center gap-1.5 text-xs text-steen">
+                <span>Kopieer naar</span>
+                <select name="rhythmId" className="input py-0.5 text-xs" aria-label="Kopieer naar ritme">
+                  {others.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                </select>
+                <button className="btn-ghost text-xs">Kopieer</button>
+              </form>
+            )}
+          </div>
+        </div>
+      </Swipe>
     </li>
   );
 }
