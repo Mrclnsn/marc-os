@@ -1,8 +1,10 @@
 import { after } from "next/server";
 import { PageHeader } from "@/components/brand";
 import { Panel } from "@/components/cockpit";
+import Link from "next/link";
 import { AddItemsForm, ClearCheckedButton, ShoppingRow, SyncPricesButton, type ShopKey, type SlimRow } from "@/components/grocery-parts";
-import { catalogStatus, compareList, listRecipes, searchProducts, SHOPS, syncCatalog, UNIT_LABEL } from "@/lib/groceries";
+import { EarlierListActions, ListSettings, NewListButton } from "@/components/grocery-list-parts";
+import { catalogStatus, compareList, listLists, listRecipes, longDate, matchList, searchProducts, shortDate, SHOPS, syncCatalog, UNIT_LABEL } from "@/lib/groceries";
 import { formatEuro } from "@/lib/money";
 import { GroceryTabs, slim } from "./shared";
 
@@ -15,9 +17,16 @@ const whenFmt = new Intl.DateTimeFormat("nl-NL", { weekday: "short", day: "numer
  * Boodschappen (1 december): de lijst met per regel de prijs bij AH, Jumbo en Lidl, totaal per winkel,
  * slim gesplitst, ruilvoorstellen en los een prijs opzoeken (?q=).
  */
-export default async function GroceriesPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const q = ((await searchParams).q ?? "").trim();
-  const [cmp, status, recipes, found] = await Promise.all([compareList(), catalogStatus(), listRecipes(), q.length >= 2 ? searchProducts(q, 6) : Promise.resolve(null)]);
+export default async function GroceriesPage({ searchParams }: { searchParams: Promise<{ q?: string; lijst?: string; eerder?: string }> }) {
+  const sp = await searchParams;
+  const q = (sp.q ?? "").trim();
+  const all = await listLists({ includeClosed: true });
+  const lists = all.filter((l) => !l.closedAt);
+  const earlier = all.filter((l) => l.closedAt).sort((a, b) => b.closedAt!.getTime() - a.closedAt!.getTime());
+  // Alleen een open lijst op id; een onbekende of afgesloten lijst valt terug op de vaste lijst
+  const list = matchList(lists, sp.lijst && /^[0-9a-f-]{36}$/i.test(sp.lijst) ? sp.lijst : null) ?? lists[0]!;
+  const showEarlier = sp.eerder === "1";
+  const [cmp, status, recipes, found] = await Promise.all([compareList(list.id), catalogStatus(), listRecipes(), q.length >= 2 ? searchProducts(q, 6) : Promise.resolve(null)]);
   if (status.stale) after(() => syncCatalog());
   const recipeName = new Map(recipes.map((r) => [r.id, r.title]));
 
@@ -32,7 +41,7 @@ export default async function GroceriesPage({ searchParams }: { searchParams: Pr
     shops: Object.fromEntries(
       (Object.keys(SHOPS) as ShopKey[]).map((s) => {
         const p = i.shops[s];
-        return [s, p ? { product: slim(p.product), chosen: p.chosen, alternatives: p.alternatives.map(slim) } : null];
+        return [s, p ? { product: slim(p.product), chosen: p.chosen, sameFormat: p.sameFormat, alternatives: p.alternatives.map(slim) } : null];
       }),
     ) as SlimRow["shops"],
   }));
@@ -43,9 +52,64 @@ export default async function GroceriesPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow="Leven" title="Boodschappen">
+      <PageHeader
+        eyebrow="Leven"
+        title="Boodschappen"
+        sub={[list.name, list.forDate ? `voor ${longDate(list.forDate)}` : null, `${open.length} op de lijst${checked.length ? ` · ${checked.length} afgevinkt` : ""}`].filter(Boolean).join(" · ")}
+      >
         <GroceryTabs active="lijst" />
       </PageHeader>
+
+      <nav aria-label="Boodschappenlijsten" className="-mt-4 flex items-center gap-2 overflow-x-auto pb-1">
+        {lists.map((l) => {
+          const active = l.id === list.id;
+          return (
+            <Link
+              key={l.id}
+              href={l.isDefault ? "/boodschappen" : `/boodschappen?lijst=${l.id}`}
+              aria-current={active ? "page" : undefined}
+              className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-sm border px-3.5 py-2 text-sm ${active ? "border-diep bg-parel font-bold text-nacht" : "border-lijn bg-vlak text-grafiet hover:border-steen"}`}
+            >
+              {l.name}
+              {l.forDate && <span className="hidden text-xs font-normal text-steen md:inline">{shortDate(l.forDate)}</span>}
+              <span className={`rounded-full px-1.5 text-xs font-bold tabular-nums ${active ? "bg-diep text-op-nacht" : "bg-parel text-grafiet"}`}>{l.open}</span>
+            </Link>
+          );
+        })}
+        <NewListButton
+          earlier={[...earlier, ...lists].map((l) => ({ id: l.id, name: l.name, count: l.open + l.checked }))}
+          recipes={recipes.map((r) => ({ id: r.id, title: r.title }))}
+        />
+        {earlier.length > 0 && (
+          <Link href={showEarlier ? (list.isDefault ? "/boodschappen" : `/boodschappen?lijst=${list.id}`) : `/boodschappen?${list.isDefault ? "" : `lijst=${list.id}&`}eerder=1`} className="ml-auto shrink-0 whitespace-nowrap pl-2 text-sm text-steen hover:text-nacht">
+            Eerdere lijsten ({earlier.length})
+          </Link>
+        )}
+      </nav>
+
+      {showEarlier && earlier.length > 0 && (
+        <Panel title="Eerdere lijsten">
+          <ul className="divide-y divide-lijn">
+            {earlier.map((l) => (
+              <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-bold text-nacht">{l.name}</span>
+                  <span className="block text-xs text-steen">
+                    {[l.forDate ? longDate(l.forDate) : null, `${l.open + l.checked} ${l.open + l.checked === 1 ? "product" : "producten"}`].filter(Boolean).join(" · ")}
+                  </span>
+                </span>
+                <EarlierListActions id={l.id} name={l.name} />
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+
+      {!list.isDefault && (
+        <Panel title="Deze lijst">
+          <ListSettings list={{ id: list.id, name: list.name, forDate: list.forDate, remind: list.remind, dateLabel: list.forDate ? longDate(list.forDate) : null }} />
+        </Panel>
+      )}
 
       {cmp.catalogEmpty && (
         <section className="card border-diep/40 p-4">
@@ -62,7 +126,9 @@ export default async function GroceriesPage({ searchParams }: { searchParams: Pr
               <div key={t.shop} className={`card relative overflow-hidden px-4 pb-3 pt-4 ${best ? "border-ok" : ""}`}>
                 <p className="text-[11px] uppercase tracking-[0.14em] text-steen">{t.label}{best ? " · goedkoopst" : ""}</p>
                 <p className={`mt-2 text-3xl font-bold leading-none tabular-nums ${best ? "text-ok" : "text-nacht"}`}>{formatEuro(t.cents)}</p>
-                <p className="mt-1.5 truncate text-xs text-steen">{t.missing ? `${t.missing} niet gevonden` : "alles gevonden"}</p>
+                <p className="mt-1.5 truncate text-xs text-steen">
+                  {t.missing ? [t.missing - t.otherFormat ? `${t.missing - t.otherFormat} niet gevonden` : null, t.otherFormat ? `${t.otherFormat} alleen in ander formaat` : null].filter(Boolean).join(", ") : "alles gevonden"}
+                </p>
               </div>
             );
           })}
@@ -94,9 +160,9 @@ export default async function GroceriesPage({ searchParams }: { searchParams: Pr
         </Panel>
       )}
 
-      <Panel title="Lijst" aside={<ClearCheckedButton count={checked.length} />}>
+      <Panel title={list.name} aside={<ClearCheckedButton count={checked.length} listId={list.id} />}>
         <div className="border-b border-lijn p-3">
-          <AddItemsForm />
+          <AddItemsForm key={list.id} listId={list.id} placeholder={list.isDefault ? undefined : `Wat moet er op ${list.name}?`} />
         </div>
         {rows.length === 0 ? (
           <p className="px-4 py-4 text-sm text-steen">De lijst is leeg. Zet er iets op, of kies een recept.</p>
