@@ -1,0 +1,101 @@
+import { z } from "zod";
+import { norm } from "./grocery-match";
+
+/*
+ * Meerdere boodschappenlijsten (3 december): regels zonder database, ook te testen in
+ * src/lib/test/grocery-lists.test.ts. Weekboodschappen is de vaste lijst; extra lijsten hebben
+ * een naam, een datum en een herinnering de dag ervoor om 17:00.
+ */
+
+export const DEFAULT_LIST_NAME = "Weekboodschappen";
+/** Herinnering de dag ervoor om 17:00 (minuten na middernacht). */
+export const REMIND_AT_MIN = 17 * 60;
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Datum als JJJJ-MM-DD.");
+
+export const listInput = z.object({
+  name: z.string().trim().min(1, "Geef de lijst een naam.").max(80),
+  forDate: isoDate.nullable().optional(),
+  remind: z.boolean().optional(),
+});
+export type ListInput = z.infer<typeof listInput>;
+
+export type ListLike = { id: string; name: string; isDefault: boolean; closedAt: Date | null; forDate: string | null };
+
+/**
+ * Lijst op id of naam ("verjaardag" vindt "Verjaardag Marc"); zonder verwijzing de vaste lijst.
+ * Alleen open lijsten, tenzij er geen open lijst past.
+ */
+export function matchList<T extends ListLike>(lists: T[], ref?: string | null): T | null {
+  const fallback = lists.find((l) => l.isDefault) ?? null;
+  const r = ref?.trim();
+  if (!r) return fallback;
+  const byId = lists.find((l) => l.id === r);
+  if (byId) return byId;
+  // "de verjaardagslijst", "lijst voor de verjaardag": alleen het onderscheidende woord telt
+  const q = norm(r.replace(/\b(de|het|lijst(je)?|voor)\b/gi, " ").trim().replace(/s?lijst(je)?$/i, ""));
+  if (!q) return fallback;
+  const pools = [lists.filter((l) => !l.closedAt), lists];
+  for (const pool of pools) {
+    const exact = pool.find((l) => norm(l.name) === q);
+    if (exact) return exact;
+    const starts = pool.find((l) => norm(l.name).startsWith(q));
+    if (starts) return starts;
+    const has = pool.find((l) => norm(l.name).split(" ").some((w) => w.startsWith(q)) || norm(l.name).includes(q));
+    if (has) return has;
+  }
+  return null;
+}
+
+/** Herinnering versturen: lijst open, met datum morgen, herinnering aan, nog niet verstuurd, 17:00 voorbij en nog iets open. */
+export function reminderDue(
+  list: { forDate: string | null; remind: boolean; remindedAt: Date | null; closedAt: Date | null },
+  tomorrow: string,
+  nowMin: number,
+  openCount: number,
+): boolean {
+  return !!list.forDate && list.remind && !list.remindedAt && !list.closedAt && list.forDate === tomorrow && nowMin >= REMIND_AT_MIN && openCount > 0;
+}
+
+const shortFmt = new Intl.DateTimeFormat("nl-NL", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const longFmt = new Intl.DateTimeFormat("nl-NL", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
+/** "za 13 dec" */
+export function shortDate(iso: string): string {
+  return shortFmt.format(new Date(`${iso}T12:00:00Z`)).replace(/\./g, "");
+}
+
+/** "zaterdag 13 december" */
+export function longDate(iso: string): string {
+  return longFmt.format(new Date(`${iso}T12:00:00Z`));
+}
+
+/** Volgorde in de kiezer: vaste lijst eerst, dan op datum (zonder datum achteraan), dan op naam. */
+export function sortLists<T extends ListLike>(lists: T[]): T[] {
+  return [...lists].sort(
+    (a, b) =>
+      Number(b.isDefault) - Number(a.isDefault) ||
+      (a.forDate ?? "9999").localeCompare(b.forDate ?? "9999") ||
+      a.name.localeCompare(b.name, "nl"),
+  );
+}
+
+/** Naam voor een kopie: "Verjaardag 2025" wordt "Verjaardag 2026" als het jaar erin staat, anders "... (kopie)". */
+export function copyName(name: string, year: number): string {
+  const m = /\b(20\d\d)\b/.exec(name);
+  if (m && Number(m[1]) < year) return name.replace(m[1]!, String(year));
+  return `${name} (kopie)`;
+}
+
+/** "melk, 2x brood; chips x3" → regels met aantal. */
+export function splitItems(text: string): { name: string; qty?: number }[] {
+  return text
+    .split(/\n|,|;/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((p) => {
+      const m = /^(\d{1,2})\s*x\s+(.+)$/i.exec(p) ?? /^(.+?)\s+x\s*(\d{1,2})$/i.exec(p);
+      if (!m) return { name: p };
+      return /^\d/.test(m[1]!) ? { name: m[2]!, qty: Number(m[1]) } : { name: m[1]!, qty: Number(m[2]) };
+    });
+}

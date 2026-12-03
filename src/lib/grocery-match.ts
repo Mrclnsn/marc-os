@@ -244,7 +244,8 @@ export function swapSuggestion(byShop: Record<string, Product[]>, query: string,
   let best: Product | null = null;
   for (const shop of SHOP_KEYS) {
     for (const c of candidates(byShop[shop] ?? [], generic, 12)) {
-      if (c.tier > 0 || !c.head || c.words[0] === brand || c.size?.unit !== chosen.size.unit || c.perUnitCents == null) continue;
+      // Alleen in hetzelfde soort verpakking: geen zak van 3,6 kilo als ruil voor een zak van 250 gram
+      if (c.tier > 0 || !c.head || c.words[0] === brand || c.size?.unit !== chosen.size.unit || c.perUnitCents == null || !sameFormat(chosen, c)) continue;
       if (!best || c.perUnitCents < best.perUnitCents!) best = c;
     }
   }

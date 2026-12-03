@@ -3,17 +3,25 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth";
+import { z } from "zod";
 import {
   addItems,
   addRecipeToList,
   clearChecked,
   clearChoice,
+  closeList,
+  copyList,
+  createList,
+  deleteList,
   deleteRecipe,
+  getList,
   removeItem,
+  reopenList,
   saveRecipe,
   setChoice,
   syncCatalog,
   updateItem,
+  updateList,
   type RecipeInput,
   type Shop,
 } from "@/lib/groceries";
@@ -43,11 +51,15 @@ async function attempt(fn: () => Promise<string | void>): Promise<GroceryResult>
   }
 }
 
+const uuid = z.string().uuid();
+/** Lijst-id uit een formulier of aanroep: geldig uuid of de vaste lijst (null). */
+const listIdOf = (v: unknown) => (v == null || v === "" ? null : uuid.parse(v));
+
 export async function addItemsAction(_: GroceryResult | null, fd: FormData): Promise<GroceryResult> {
   return attempt(async () => {
     const text = s(fd, "q");
     if (!text) throw new Error("Typ wat je nodig hebt.");
-    const added = await addItems(text);
+    const added = await addItems(text, listIdOf(fd.get("listId")));
     return added.length === 1 ? `${added[0]!.name} staat erop.` : `${added.length} dingen op de lijst.`;
   });
 }
@@ -70,9 +82,65 @@ export async function removeItemAction(id: string) {
   refresh();
 }
 
-export async function clearCheckedAction() {
+export async function clearCheckedAction(listId: string | null) {
   await requireSession();
-  await clearChecked();
+  await clearChecked(listIdOf(listId));
+  refresh();
+}
+
+/* ---- Lijsten (3 december) ---- */
+
+function listFromForm(fd: FormData) {
+  return { name: s(fd, "name") ?? "", forDate: s(fd, "forDate"), remind: fd.get("remind") === "on" };
+}
+
+export async function createListAction(_: GroceryResult | null, fd: FormData): Promise<GroceryResult> {
+  let newId: string | null = null;
+  const r = await attempt(async () => {
+    const start = s(fd, "start") ?? "leeg";
+    const copyFrom = start === "kopie" ? listIdOf(fd.get("copyFrom")) : null;
+    if (start === "kopie" && !copyFrom) throw new Error("Kies de lijst om te kopiëren.");
+    const recipeIds = start === "recept" ? fd.getAll("recipeIds").map((v) => uuid.parse(v)) : [];
+    if (start === "recept" && !recipeIds.length) throw new Error("Kies een of meer recepten.");
+    const list = await createList({ ...listFromForm(fd), copyFrom, recipeIds });
+    newId = list.id;
+  });
+  if (newId) redirect(`/boodschappen?lijst=${newId}`);
+  return r;
+}
+
+export async function updateListAction(id: string, _: GroceryResult | null, fd: FormData): Promise<GroceryResult> {
+  return attempt(async () => {
+    await updateList(uuid.parse(id), listFromForm(fd));
+    return "Opgeslagen";
+  });
+}
+
+export async function closeListAction(id: string) {
+  await requireSession();
+  await closeList(uuid.parse(id));
+  refresh();
+  redirect("/boodschappen");
+}
+
+export async function reopenListAction(id: string) {
+  await requireSession();
+  const list = await reopenList(uuid.parse(id));
+  refresh();
+  redirect(`/boodschappen?lijst=${list.id}`);
+}
+
+export async function copyListAction(id: string) {
+  await requireSession();
+  const list = await copyList(uuid.parse(id));
+  refresh();
+  redirect(`/boodschappen?lijst=${list.id}`);
+}
+
+export async function deleteListAction(id: string) {
+  await requireSession();
+  const list = await getList(uuid.parse(id));
+  if (list) await deleteList(list.id);
   refresh();
 }
 
@@ -132,9 +200,9 @@ export async function deleteRecipeAction(id: string) {
   redirect("/boodschappen/recepten");
 }
 
-export async function recipeToListAction(id: string, servings: number): Promise<GroceryResult> {
+export async function recipeToListAction(id: string, servings: number, listId: string | null = null): Promise<GroceryResult> {
   return attempt(async () => {
-    const r = await addRecipeToList(id, servings);
+    const r = await addRecipeToList(id, servings, listIdOf(listId));
     return `${r.added.length} ingrediënten op de lijst${r.skipped.length ? ` (${r.skipped.join(", ")} overgeslagen)` : ""}.`;
   });
 }

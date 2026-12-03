@@ -43,7 +43,7 @@ function Msg({ state }: { state: GroceryResult | null }) {
   return <p className={`text-sm ${state.ok ? "text-steen" : "font-bold text-rood"}`} role="status">{state.ok ? state.message : state.error}</p>;
 }
 
-export function AddItemsForm() {
+export function AddItemsForm({ listId = null, placeholder = "Halfvolle melk, 2x brood, Amstel pils" }: { listId?: string | null; placeholder?: string }) {
   const [state, action, pending] = useActionState(addItemsAction, null);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
@@ -55,7 +55,8 @@ export function AddItemsForm() {
   return (
     <form ref={ref} action={action} className="space-y-2">
       <div className="flex gap-2">
-        <input name="q" placeholder="Halfvolle melk, 2x brood, Amstel pils" aria-label="Op de lijst zetten" autoComplete="off" className="input w-full" />
+        {listId && <input type="hidden" name="listId" value={listId} />}
+        <input name="q" placeholder={placeholder} aria-label="Op de lijst zetten" autoComplete="off" className="input w-full" />
         <button className="btn-primary shrink-0" disabled={pending}>{pending ? "…" : "Erop"}</button>
       </div>
       <Msg state={state} />
@@ -102,7 +103,11 @@ export function ShoppingRow({ row }: { row: SlimRow }) {
         {SHOPS.map((s) => {
           const p = row.shops[s];
           return (
-            <span key={s} className={`hidden text-right text-sm tabular-nums md:block ${!p ? "text-lijn" : s === row.cheapest ? "font-bold text-ok" : "text-grafiet"}`}>
+            <span
+              key={s}
+              title={p && !p.sameFormat ? "Ander formaat dan bij de andere winkels" : undefined}
+              className={`hidden text-right text-sm tabular-nums md:block ${!p ? "text-lijn" : s === row.cheapest ? "font-bold text-ok" : p.sameFormat ? "text-grafiet" : "text-steen line-through decoration-lijn"}`}
+            >
               {p ? eur(p.product.priceCents * row.qty) : "–"}
             </span>
           );
@@ -178,11 +183,11 @@ function ShopChoice({ shop, query, pick, cheapest }: { shop: ShopKey; query: str
   );
 }
 
-export function ClearCheckedButton({ count }: { count: number }) {
+export function ClearCheckedButton({ count, listId = null }: { count: number; listId?: string | null }) {
   const [pending, start] = useTransition();
   if (!count) return null;
   return (
-    <button type="button" className="btn-ghost text-xs" disabled={pending} onClick={() => start(() => clearCheckedAction())}>
+    <button type="button" className="btn-ghost text-xs" disabled={pending} onClick={() => start(() => clearCheckedAction(listId))}>
       {pending ? "Bezig…" : `${count} afgevinkt weghalen`}
     </button>
   );
@@ -276,9 +281,10 @@ export function RecipeForm({ recipe }: { recipe?: RecipeFormValue }) {
   );
 }
 
-export function RecipeToList({ id, servings }: { id: string; servings: number }) {
+export function RecipeToList({ id, servings, lists = [] }: { id: string; servings: number; lists?: { id: string; name: string }[] }) {
   const [n, setN] = useState(servings);
-  const [state, action, pending] = useActionState(async () => recipeToListAction(id, n), null as GroceryResult | null);
+  const [listId, setListId] = useState(lists[0]?.id ?? "");
+  const [state, action, pending] = useActionState(async () => recipeToListAction(id, n, listId || null), null as GroceryResult | null);
   return (
     <form action={action} className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -287,10 +293,20 @@ export function RecipeToList({ id, servings }: { id: string; servings: number })
           <input type="number" min={1} max={50} value={n} onChange={(e) => setN(Number(e.target.value) || 1)} className="input w-16" />
           personen
         </label>
+        {lists.length > 1 && (
+          <label className="flex items-center gap-2 text-sm text-grafiet">
+            op
+            <select value={listId} onChange={(e) => setListId(e.target.value)} className="input" aria-label="Lijst">
+              {lists.map((l) => (
+                <option key={l.id} value={l.id}>{l.name}</option>
+              ))}
+            </select>
+          </label>
+        )}
         <button className="btn-primary" disabled={pending}>{pending ? "Bezig…" : "Op de boodschappenlijst"}</button>
       </div>
       <Msg state={state} />
-      {state?.ok && <Link href="/boodschappen" className="text-sm font-bold text-diep hover:underline">Naar de lijst →</Link>}
+      {state?.ok && <Link href={listId ? `/boodschappen?lijst=${listId}` : "/boodschappen"} className="text-sm font-bold text-diep hover:underline">Naar de lijst →</Link>}
     </form>
   );
 }

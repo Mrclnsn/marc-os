@@ -9,6 +9,8 @@ import {
   packOf,
   parseSize,
   sameFormat,
+  SHOPS,
+  swapSuggestion,
   toProduct,
   type Candidate,
   type Product,
@@ -114,5 +116,17 @@ describe("appels met appels", () => {
     const a = alignFormats({ ah: [], jumbo: [], lidl: [] }, "bier");
     expect(a).toEqual({ ah: null, jumbo: null, lidl: null });
     expect(cheapestOf(a)).toBeNull();
+  });
+});
+
+describe("ruilvoorstel in hetzelfde formaat", () => {
+  it("stelt geen grootverpakking voor als ruil voor een gewone zak", () => {
+    const shops = {
+      ah: mk("ah", [{ n: "Smiths Chips paprika", l: "c1", p: 2.19, s: "225 g" }]),
+      jumbo: mk("jumbo", [{ n: "Jumbo Chips paprika", l: "c2", p: 0.99, s: "250 g" }]),
+      lidl: mk("lidl", [{ n: "Chips paprika", l: "c3", p: 1.39, s: "3600 g" }]),
+    };
+    const swap = swapSuggestion(shops, "Smiths chips paprika", shops.ah[0]!);
+    expect(swap?.to.link).toBe(`${SHOPS.jumbo.base}c2`);
   });
 });

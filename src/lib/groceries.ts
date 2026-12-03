@@ -1,9 +1,11 @@
 import "server-only";
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { groceryCatalog, groceryChoices, recipes, shoppingItems, type Recipe, type ShoppingItem } from "@/db/schema";
-import { today } from "./dates";
+import { groceryCatalog, groceryChoices, recipes, shoppingItems, shoppingLists, type Recipe, type ShoppingItem, type ShoppingList } from "@/db/schema";
+import { addDaysIso, today } from "./dates";
+import { copyName, DEFAULT_LIST_NAME, listInput, matchList, reminderDue, sortLists, splitItems, type ListInput } from "./grocery-lists";
+import { nowMinutes } from "./rhythm";
 import {
   alignFormats,
   candidates,
@@ -24,6 +26,7 @@ import {
 } from "./grocery-match";
 
 export * from "./grocery-match";
+export * from "./grocery-lists";
 
 /*
  * Recepten en boodschappen (1 december). Prijzen van AH, Jumbo en Lidl komen uit Checkjebon (open data,
@@ -82,7 +85,119 @@ export async function loadCatalog(): Promise<Record<Shop, Product[]>> {
   return byShop;
 }
 
-/* ---------------- Lijst ---------------- */
+/* ---------------- Lijsten (3 december) ---------------- */
+
+export type ListSummary = ShoppingList & { open: number; checked: number };
+
+/** De vaste lijst; bestaat hij (nog) niet, dan wordt hij gemaakt. */
+export async function defaultList(): Promise<ShoppingList> {
+  const [row] = await db.select().from(shoppingLists).where(eq(shoppingLists.isDefault, true));
+  if (row) return row;
+  const [made] = await db.insert(shoppingLists).values({ name: DEFAULT_LIST_NAME, isDefault: true }).onConflictDoNothing().returning();
+  return made ?? (await defaultList());
+}
+
+/** Alle lijsten met het aantal open en afgevinkte regels; afgesloten lijsten alleen met includeClosed. */
+export async function listLists({ includeClosed = false } = {}): Promise<ListSummary[]> {
+  await defaultList();
+  const rows = await db
+    .select({
+      list: shoppingLists,
+      open: sql<number>`count(${shoppingItems.id}) filter (where not ${shoppingItems.checked})::int`,
+      checked: sql<number>`count(${shoppingItems.id}) filter (where ${shoppingItems.checked})::int`,
+    })
+    .from(shoppingLists)
+    .leftJoin(shoppingItems, eq(shoppingItems.listId, shoppingLists.id))
+    .where(includeClosed ? undefined : isNull(shoppingLists.closedAt))
+    .groupBy(shoppingLists.id);
+  return sortLists(rows.map((r) => ({ ...r.list, open: r.open, checked: r.checked })));
+}
+
+/** Lijst op id of naam ("verjaardag"); zonder verwijzing de vaste lijst. */
+export async function resolveList(ref?: string | null): Promise<ShoppingList> {
+  if (!ref?.trim()) return defaultList();
+  const hit = matchList(await listLists({ includeClosed: true }), ref);
+  if (!hit) throw new Error(`Geen boodschappenlijst gevonden voor "${ref}".`);
+  return hit;
+}
+
+export async function getList(id: string) {
+  const [row] = await db.select().from(shoppingLists).where(eq(shoppingLists.id, id));
+  return row ?? null;
+}
+
+/** Nieuwe lijst: leeg, als kopie van een andere lijst (copyFrom) of met de ingrediënten van recepten. */
+export async function createList(input: ListInput & { copyFrom?: string | null; recipeIds?: string[] }) {
+  const v = listInput.parse(input);
+  const [list] = await db.insert(shoppingLists).values({ name: v.name, forDate: v.forDate ?? null, remind: !!v.remind && !!v.forDate }).returning();
+  if (input.copyFrom) {
+    const from = await listItems(input.copyFrom);
+    let order = 0;
+    for (const i of from) await db.insert(shoppingItems).values({ listId: list!.id, name: i.name, amount: i.amount, qty: i.qty, recipeId: i.recipeId, sortOrder: ++order });
+  }
+  for (const r of input.recipeIds ?? []) await addRecipeToList(r, undefined, list!.id);
+  return list!;
+}
+
+export async function updateList(id: string, patch: Partial<ListInput>) {
+  const v = listInput.partial().parse(patch);
+  const set: Partial<typeof shoppingLists.$inferInsert> = {};
+  if (v.name !== undefined) set.name = v.name;
+  if (v.forDate !== undefined) set.forDate = v.forDate;
+  if (v.remind !== undefined) set.remind = v.remind;
+  // Andere datum of herinnering: opnieuw herinneren
+  if (v.forDate !== undefined || v.remind !== undefined) set.remindedAt = null;
+  const [row] = await db.update(shoppingLists).set(set).where(eq(shoppingLists.id, id)).returning();
+  if (!row) throw new Error("Lijst niet gevonden.");
+  return row;
+}
+
+/** Afsluiten: naar Eerdere lijsten. De vaste lijst blijft altijd open. */
+export async function closeList(id: string) {
+  const list = await getList(id);
+  if (!list) throw new Error("Lijst niet gevonden.");
+  if (list.isDefault) throw new Error(`${list.name} is de vaste lijst en blijft open.`);
+  await db.update(shoppingLists).set({ closedAt: new Date() }).where(eq(shoppingLists.id, id));
+  return list;
+}
+
+export async function reopenList(id: string) {
+  const [row] = await db.update(shoppingLists).set({ closedAt: null }).where(eq(shoppingLists.id, id)).returning();
+  if (!row) throw new Error("Lijst niet gevonden.");
+  return row;
+}
+
+/** Een afgesloten lijst echt weghalen, met de regels erop. */
+export async function deleteList(id: string) {
+  const list = await getList(id);
+  if (!list) throw new Error("Lijst niet gevonden.");
+  if (list.isDefault) throw new Error("De vaste lijst kan niet weg.");
+  if (!list.closedAt) throw new Error("Sluit de lijst eerst af.");
+  await db.delete(shoppingLists).where(eq(shoppingLists.id, id));
+  return list;
+}
+
+/** Kopie van een lijst om opnieuw te gebruiken ("Verjaardag 2025" wordt "Verjaardag 2026"). */
+export async function copyList(id: string, input?: Partial<ListInput>) {
+  const from = await getList(id);
+  if (!from) throw new Error("Lijst niet gevonden.");
+  return createList({ name: input?.name ?? copyName(from.name, Number(today().slice(0, 4))), forDate: input?.forDate ?? null, remind: input?.remind ?? false, copyFrom: id });
+}
+
+/** Pushmelding de dag voor een lijst met datum (cron "blocks", elke 5 minuten). */
+export async function listReminderMessages(): Promise<{ title: string; body: string; url: string; tag: string }[]> {
+  const tomorrow = addDaysIso(today(), 1);
+  const now = nowMinutes();
+  const out: { title: string; body: string; url: string; tag: string }[] = [];
+  for (const l of await listLists()) {
+    if (!reminderDue(l, tomorrow, now, l.open)) continue;
+    await db.update(shoppingLists).set({ remindedAt: new Date() }).where(eq(shoppingLists.id, l.id));
+    out.push({ title: `Morgen: ${l.name}`, body: `Nog ${l.open} ${l.open === 1 ? "ding" : "dingen"} op de lijst.`, url: `/boodschappen?lijst=${l.id}`, tag: `lijst-${l.id}` });
+  }
+  return out;
+}
+
+/* ---------------- Regels ---------------- */
 
 const itemInput = z.object({
   name: z.string().trim().min(1).max(200),
@@ -91,38 +206,35 @@ const itemInput = z.object({
   recipeId: z.string().uuid().nullable().optional(),
 });
 
-export async function listItems() {
-  return db.select().from(shoppingItems).orderBy(asc(shoppingItems.checked), asc(shoppingItems.sortOrder), asc(shoppingItems.createdAt));
+async function listIdOf(listId?: string | null) {
+  return listId ?? (await defaultList()).id;
+}
+
+export async function listItems(listId?: string | null) {
+  const id = await listIdOf(listId);
+  return db.select().from(shoppingItems).where(eq(shoppingItems.listId, id)).orderBy(asc(shoppingItems.checked), asc(shoppingItems.sortOrder), asc(shoppingItems.createdAt));
 }
 
 /** Toevoegen; staat dezelfde naam er al (niet afgevinkt), dan gaat het aantal omhoog. */
-export async function addItem(input: z.infer<typeof itemInput>) {
+export async function addItem(input: z.infer<typeof itemInput>, listId?: string | null) {
   const v = itemInput.parse(input);
-  const open = (await listItems()).filter((i) => !i.checked);
-  const same = open.find((i) => norm(i.name) === norm(v.name) && !v.amount && !i.amount);
+  const id = await listIdOf(listId);
+  const items = await listItems(id);
+  const same = items.filter((i) => !i.checked).find((i) => norm(i.name) === norm(v.name) && !v.amount && !i.amount);
   if (same) {
-    const [row] = await db.update(shoppingItems).set({ qty: same.qty + (v.qty ?? 1) }).where(eq(shoppingItems.id, same.id)).returning();
+    const [row] = await db.update(shoppingItems).set({ qty: Math.min(99, same.qty + (v.qty ?? 1)) }).where(eq(shoppingItems.id, same.id)).returning();
     return row!;
   }
-  const [{ max }] = (await db.select({ max: sql<number>`coalesce(max(${shoppingItems.sortOrder}), 0)::int` }).from(shoppingItems)) as [{ max: number }];
-  const [row] = await db.insert(shoppingItems).values({ name: v.name, amount: v.amount ?? null, qty: v.qty ?? 1, recipeId: v.recipeId ?? null, sortOrder: max + 1 }).returning();
+  const max = items.reduce((n, i) => Math.max(n, i.sortOrder), 0);
+  const [row] = await db.insert(shoppingItems).values({ listId: id, name: v.name, amount: v.amount ?? null, qty: v.qty ?? 1, recipeId: v.recipeId ?? null, sortOrder: max + 1 }).returning();
   return row!;
 }
 
 /** Meerdere regels in één keer ("melk, eieren, 2x brood" of één per regel). */
-export async function addItems(text: string) {
-  const parts = text
-    .split(/\n|,|;/)
-    .map((s) => s.trim())
-    .filter(Boolean);
+export async function addItems(text: string, listId?: string | null) {
+  const id = await listIdOf(listId);
   const added: ShoppingItem[] = [];
-  for (const p of parts) {
-    const m = /^(\d{1,2})\s*x\s+(.+)$/i.exec(p) ?? /^(.+?)\s+x\s*(\d{1,2})$/i.exec(p);
-    if (m) {
-      const [qty, name] = /^\d/.test(m[1]!) ? [Number(m[1]), m[2]!] : [Number(m[2]), m[1]!];
-      added.push(await addItem({ name, qty }));
-    } else added.push(await addItem({ name: p }));
-  }
+  for (const p of splitItems(text)) added.push(await addItem(p, id));
   return added;
 }
 
@@ -136,14 +248,15 @@ export async function removeItem(id: string) {
   await db.delete(shoppingItems).where(eq(shoppingItems.id, id));
 }
 
-export async function clearChecked() {
-  const rows = await db.delete(shoppingItems).where(eq(shoppingItems.checked, true)).returning({ id: shoppingItems.id });
+export async function clearChecked(listId?: string | null) {
+  const id = await listIdOf(listId);
+  const rows = await db.delete(shoppingItems).where(and(eq(shoppingItems.checked, true), eq(shoppingItems.listId, id))).returning({ id: shoppingItems.id });
   return rows.length;
 }
 
 /** Op id of naam, voor de assistent. */
-export async function findItem(ref: string) {
-  const all = await listItems();
+export async function findItem(ref: string, listId?: string | null) {
+  const all = await listItems(listId);
   const hit = all.find((i) => i.id === ref) ?? all.find((i) => norm(i.name) === norm(ref)) ?? all.find((i) => norm(i.name).includes(norm(ref)));
   if (!hit) throw new Error(`"${ref}" staat niet op de lijst.`);
   return hit;
@@ -205,14 +318,17 @@ export async function compareNames(names: { id: string; name: string; amount: st
     return { item, shops, cheapestShop, swap: ref ? swapSuggestion(byShop, item.name, ref) : null };
   });
   const open = items.filter((i) => !i.item.checked);
+  // Appels met appels: een winkel die een product alleen in een ander formaat heeft (los blik waar de rest een
+  // krat heeft) telt in het totaal als ontbrekend, anders lijkt die winkel onterecht goedkoper
   const totals = SHOP_KEYS.map((shop) => {
-    const have = open.filter((i) => i.shops[shop]);
+    const have = open.filter((i) => i.shops[shop]?.sameFormat);
     return {
       shop,
       label: SHOPS[shop].label,
       cents: have.reduce((n, i) => n + i.shops[shop]!.product.priceCents * i.item.qty, 0),
       found: have.length,
       missing: open.length - have.length,
+      otherFormat: open.filter((i) => i.shops[shop] && !i.shops[shop]!.sameFormat).length,
     };
   });
   const split = open.reduce((n, i) => n + (i.cheapestShop ? i.shops[i.cheapestShop]!.product.priceCents * i.item.qty : 0), 0);
@@ -222,8 +338,8 @@ export async function compareNames(names: { id: string; name: string; amount: st
   return { items, totals, split, bestShop, catalogEmpty };
 }
 
-export async function compareList() {
-  return compareNames(await listItems());
+export async function compareList(listId?: string | null) {
+  return compareNames(await listItems(listId));
 }
 
 /**
@@ -301,8 +417,8 @@ export async function deleteRecipe(id: string) {
 /** Wat iedereen in huis heeft: niet op de lijst zetten. */
 const PANTRY = new Set(["zout", "peper", "zout en peper", "peper en zout", "water", "kraanwater"]);
 
-/** Ingrediënten van een recept op de lijst, geschaald naar het aantal personen. */
-export async function addRecipeToList(id: string, servings?: number) {
+/** Ingrediënten van een recept op een lijst (standaard de vaste lijst), geschaald naar het aantal personen. */
+export async function addRecipeToList(id: string, servings?: number, listId?: string | null) {
   const r = await getRecipe(id);
   if (!r) throw new Error("Recept niet gevonden.");
   const factor = servings ? servings / r.servings : 1;
@@ -315,7 +431,7 @@ export async function addRecipeToList(id: string, servings?: number) {
       skipped.push(name);
       continue;
     }
-    await addItem({ name: name.slice(0, 200), amount, recipeId: r.id });
+    await addItem({ name: name.slice(0, 200), amount, recipeId: r.id }, listId);
     added.push(amount ? `${amount} ${name}` : name);
   }
   await db.update(recipes).set({ lastCookedAt: today() }).where(eq(recipes.id, id));
