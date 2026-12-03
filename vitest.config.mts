@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   test: {
-    include: ["src/lib/hb/test/**/*.test.ts", "src/lib/*.test.ts"],
+    include: ["src/lib/hb/test/**/*.test.ts", "src/lib/test/**/*.test.ts"],
     environment: "node",
     testTimeout: 60_000,
     hookTimeout: 60_000,

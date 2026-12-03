@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Beeldmerk } from "./brand";
 import { SearchButton } from "./command-palette";
 import type { ModuleKey, Modules } from "@/lib/modules";
+import { isGroupOpen, parseOpened, toggleGroup, type MenuState } from "@/lib/nav-groups";
 
 type Item = { href: string; label: string; module?: ModuleKey };
 type Group = { key: string; label: string | null; items: Item[] };
@@ -13,7 +14,7 @@ type Group = { key: string; label: string | null; items: Item[] };
 /**
  * Menu per onderdeel van Marc's leven (2 december). Bovenaan de chief of staff (Hermes) en wat elke dag
  * nodig is; daaronder groepen die op de Mac standaard ingeklapt zijn en die je zelf uitklapt (onthouden
- * per apparaat; de groep van de open pagina staat altijd open). Op de telefoon
+ * per apparaat; de groep van de open pagina staat open, maar kun je ook inklappen tot je verder navigeert). Op de telefoon
  * staan de groepen in één overzicht achter "Meer" in de onderbalk.
  */
 const GROUPS: Group[] = [
@@ -96,20 +97,23 @@ export function Nav({ inbox, pending = 0, footer, modules }: { inbox: number; pe
   const active = (href: string) => href === match;
   const badge = (href: string) => (href === "/inbox" ? inbox : href === "/hermes" ? pending : 0);
 
-  const [opened, setOpened] = useState<string[]>([]);
+  const [menu, setMenu] = useState<MenuState>({ opened: [], collapsedActive: null });
   const [sheet, setSheet] = useState(false);
   const [shownPath, setShownPath] = useState(path);
   if (shownPath !== path) {
-    // Na navigeren het telefoonmenu sluiten
+    // Na navigeren het telefoonmenu sluiten en de groep van de nieuwe pagina weer tonen
     setShownPath(path);
     setSheet(false);
+    setMenu((m) => ({ ...m, collapsedActive: null }));
   }
   useEffect(() => {
+    let stored: string | null = null;
     try {
-      const v = JSON.parse(localStorage.getItem(STORE) ?? "[]");
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- eenmalig de bewaarde keuze laden na de eerste weergave
-      if (Array.isArray(v)) setOpened(v.filter((x): x is string => typeof x === "string"));
+      stored = localStorage.getItem(STORE);
     } catch {}
+    const opened = parseOpened(stored);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- eenmalig de bewaarde keuze laden na de eerste weergave
+    setMenu((m) => ({ ...m, opened }));
   }, []);
   useEffect(() => {
     document.body.style.overflow = sheet ? "hidden" : "";
@@ -117,11 +121,11 @@ export function Nav({ inbox, pending = 0, footer, modules }: { inbox: number; pe
       document.body.style.overflow = "";
     };
   }, [sheet]);
-  const toggle = (key: string) => {
-    const next = opened.includes(key) ? opened.filter((k) => k !== key) : [...opened, key];
-    setOpened(next);
+  const toggle = (key: string, hasActive: boolean) => {
+    const next = toggleGroup(key, hasActive, menu);
+    setMenu(next);
     try {
-      localStorage.setItem(STORE, JSON.stringify(next));
+      localStorage.setItem(STORE, JSON.stringify(next.opened));
     } catch {}
   };
   // iOS: met het toetsenbord open schuift een vaste onderbalk mee omhoog en blijft soms hangen.
@@ -163,21 +167,21 @@ export function Nav({ inbox, pending = 0, footer, modules }: { inbox: number; pe
         <div className="flex flex-1 flex-col overflow-y-auto px-4 pb-2">
           {groups.map((g) => {
             const hasActive = g.items.some((i) => active(i.href));
-            const open = !g.label || hasActive || opened.includes(g.key);
+            const open = isGroupOpen(g.key, !!g.label, hasActive, menu);
             const count = g.items.reduce((n, i) => n + badge(i.href), 0);
             return (
               <div key={g.key} className={g.label ? "mt-4" : "mt-1 first:mt-0"}>
                 {g.label && (
                   <button
                     type="button"
-                    onClick={() => !hasActive && toggle(g.key)}
+                    onClick={() => toggle(g.key, hasActive)}
                     aria-expanded={open}
                     className="flex w-full items-center justify-between px-3 py-1.5 text-[11px] uppercase tracking-[0.2em] text-steen transition-colors hover:text-nacht"
                   >
                     <span>{g.label}</span>
                     <span className="flex items-center gap-2">
                       {!open && count > 0 && <span className="text-[11px] font-bold tracking-normal text-diep">{count}</span>}
-                      <span aria-hidden className={`inline-block transition-transform ${open ? "rotate-90" : ""} ${hasActive ? "opacity-0" : ""}`}>›</span>
+                      <span aria-hidden className={`inline-block transition-transform ${open ? "rotate-90" : ""}`}>›</span>
                     </span>
                   </button>
                 )}

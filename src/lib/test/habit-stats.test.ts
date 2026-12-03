@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countsAsDue, dayState, habitCoreStats, habitHistory, periodPct, startAfterUnmark, weeklyTarget, type HabitMarks, type HabitRule } from "./habit-stats";
+import { countsAsDue, dayState, habitCoreStats, habitHistory, periodPct, startAfterUnmark, weeklyTarget, type HabitMarks, type HabitRule } from "../habit-stats";
 
 const marks = (checked: string[] = [], skipped: string[] = []): HabitMarks => ({ checked: new Set(checked), skipped: new Set(skipped) });
 const daily = (startDate: string): HabitRule => ({ frequency: "daily", weekdays: [], timesPerWeek: null, startDate });
