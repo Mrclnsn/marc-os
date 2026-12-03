@@ -1493,9 +1493,32 @@ export const groceryCatalog = pgTable("grocery_catalog", {
   fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Boodschappenlijsten (3 december): Weekboodschappen is de vaste lijst (isDefault); daarnaast lijsten voor een
+ * feest of weekend weg, met een datum en een herinnering de dag ervoor. Afgesloten lijsten (closedAt) staan bij
+ * Eerdere lijsten en kunnen als kopie opnieuw gebruikt worden.
+ */
+export const shoppingLists = pgTable(
+  "shopping_lists",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    forDate: date("for_date"),
+    remind: boolean("remind").notNull().default(false),
+    remindedAt: timestamp("reminded_at", { withTimezone: true }),
+    isDefault: boolean("is_default").notNull().default(false),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("shopping_lists_one_default").on(t.isDefault).where(sql`${t.isDefault}`)],
+);
+
 /** Regel op de boodschappenlijst. name = wat Marc typt ("halfvolle melk"), amount = hoeveelheid uit een recept. */
 export const shoppingItems = pgTable("shopping_items", {
   id: uuid("id").primaryKey().defaultRandom(),
+  listId: uuid("list_id")
+    .notNull()
+    .references(() => shoppingLists.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   amount: text("amount"),
   /** Aantal verpakkingen */
@@ -1538,6 +1561,7 @@ export const recipes = pgTable("recipes", {
 
 export type Recipe = typeof recipes.$inferSelect;
 export type ShoppingItem = typeof shoppingItems.$inferSelect;
+export type ShoppingList = typeof shoppingLists.$inferSelect;
 
 /* ------------------------------------------------------------------ */
 /* Privéfinanciën (1 december, fase 1 van het samenvoegen met het       */

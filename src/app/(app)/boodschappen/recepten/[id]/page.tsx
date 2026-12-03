@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/brand";
 import { Panel } from "@/components/cockpit";
 import { RecipeForm, RecipeToList } from "@/components/grocery-parts";
-import { compareNames, getRecipe, parseIngredient } from "@/lib/groceries";
+import { compareNames, getRecipe, listLists, parseIngredient } from "@/lib/groceries";
 import { formatEuro } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
   const lines = r.ingredients.split("\n").map((l) => l.trim()).filter(Boolean);
   const parsed = lines.map((l) => parseIngredient(l));
   // Indicatie van de kosten: per ingrediënt de goedkoopste verpakking, per winkel opgeteld
-  const cmp = await compareNames(parsed.map((p, i) => ({ id: String(i), name: p.name, amount: p.amount, qty: 1, checked: false, recipeId: null })));
+  const [cmp, lists] = await Promise.all([compareNames(parsed.map((p, i) => ({ id: String(i), name: p.name, amount: p.amount, qty: 1, checked: false, recipeId: null }))), listLists()]);
 
   return (
     <div className="space-y-8">
@@ -41,7 +41,7 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
                 ))}
               </ul>
               <div className="border-t border-lijn p-4">
-                <RecipeToList id={r.id} servings={r.servings} />
+                <RecipeToList id={r.id} servings={r.servings} lists={lists.map((l) => ({ id: l.id, name: l.name }))} />
               </div>
             </Panel>
             {!cmp.catalogEmpty && (
