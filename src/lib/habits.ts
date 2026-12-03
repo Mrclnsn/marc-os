@@ -2,9 +2,10 @@ import "server-only";
 import { and, asc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { habitChecks, habits, rhythmBlocks, type Habit } from "@/db/schema";
-import { addDaysIso, today, weekStart } from "./dates";
-import { frequencyLabel, habitMoment, habitWhenLabel, HABIT_MOMENT_KEYS, isoWeekday, momentOfTime, type HabitMoment } from "./rhythm-shared";
+import { habitChecks, habitSkips, habits, rhythmBlocks, type Habit } from "@/db/schema";
+import { addDaysIso, TIMEZONE, today } from "./dates";
+import { habitCoreStats, periodPct, startAfterUnmark, weeklyExpected, type HabitCoreStats, type HabitDayChoice, type HabitMarks } from "./habit-stats";
+import { frequencyLabel, habitMoment, habitWhenLabel, HABIT_MOMENT_KEYS, momentOfTime, type HabitMoment } from "./rhythm-shared";
 
 /*
  * Gewoontes (gesprek 8): afvinken per dag, met reeks (streak) en percentage per week en maand.
@@ -18,8 +19,9 @@ import { frequencyLabel, habitMoment, habitWhenLabel, HABIT_MOMENT_KEYS, isoWeek
  * weekly telt opeenvolgende weken waarin het weekdoel is gehaald.
  * Vandaag (of deze week) breekt de reeks nog niet zolang de dag (week) loopt.
  *
- * Percentage: gedaan / verwacht tot en met vandaag. Vandaag telt alleen mee als hij al is afgevinkt,
+ * Percentage: gedaan / verwacht tot en met vandaag. Vandaag en de startdag tellen alleen mee als ze zijn afgevinkt,
  * zodat je 's ochtends niet op 0% staat. Bij weekly: aantal keer tegenover het weekdoel (naar rato in de maand).
+ * Dagen die Marc op "hoefde niet" zet (habit_skips) tellen niet mee. Het rekenwerk staat in habit-stats.ts.
  */
 
 export const habitInput = z.object({
@@ -106,15 +108,45 @@ export async function deleteHabit(id: string) {
   await db.delete(habits).where(eq(habits.id, id));
 }
 
-/** Afvinken (done=true) of het vinkje weghalen voor een dag. */
-export async function checkHabit(id: string, date: string, done = true, source = "app") {
-  const [h] = await db.select({ id: habits.id, startDate: habits.startDate }).from(habits).where(eq(habits.id, id));
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Datum als JJJJ-MM-DD");
+const dayChoice = z.enum(["done", "open", "skip"]);
+
+/** Dag (YYYY-MM-DD) waarop een tijdstip valt, in de ingestelde tijdzone. */
+const dayOf = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TIMEZONE }).format(d);
+
+/**
+ * Een dag van een gewoonte zetten: gedaan, open (niet gedaan) of "hoefde niet".
+ * Een vinkje vóór de startdatum schuift de start mee; haal je dat weer weg, dan gaat de start terug.
+ */
+export async function setHabitDay(id: string, date: string, choice: HabitDayChoice, source = "app") {
+  isoDate.parse(date);
+  dayChoice.parse(choice);
+  const [h] = await db.select({ id: habits.id, startDate: habits.startDate, createdAt: habits.createdAt }).from(habits).where(eq(habits.id, id));
   if (!h) throw new Error("Gewoonte niet gevonden");
   if (date > today()) throw new Error("Je kunt een gewoonte niet vooruit afvinken.");
-  // Een vinkje van vóór de startdatum (bijv. de eerste dagen nog bijwerken) schuift de start mee
-  if (done && date < h.startDate) await db.update(habits).set({ startDate: date }).where(eq(habits.id, id));
-  if (done) await db.insert(habitChecks).values({ habitId: id, date, source }).onConflictDoNothing();
-  else await db.delete(habitChecks).where(and(eq(habitChecks.habitId, id), eq(habitChecks.date, date)));
+  if (choice === "skip" && date < h.startDate) throw new Error("Deze dag valt voor de start van de gewoonte.");
+
+  const removeCheck = () => db.delete(habitChecks).where(and(eq(habitChecks.habitId, id), eq(habitChecks.date, date)));
+  const removeSkip = () => db.delete(habitSkips).where(and(eq(habitSkips.habitId, id), eq(habitSkips.date, date)));
+
+  if (choice === "done") {
+    await removeSkip();
+    if (date < h.startDate) await db.update(habits).set({ startDate: date }).where(eq(habits.id, id));
+    await db.insert(habitChecks).values({ habitId: id, date, source }).onConflictDoNothing();
+    return;
+  }
+  await removeCheck();
+  if (choice === "skip") await db.insert(habitSkips).values({ habitId: id, date }).onConflictDoNothing();
+  else await removeSkip();
+
+  const [first] = await db.select({ date: habitChecks.date }).from(habitChecks).where(eq(habitChecks.habitId, id)).orderBy(asc(habitChecks.date)).limit(1);
+  const newStart = startAfterUnmark(h.startDate, date, dayOf(h.createdAt), first?.date ?? null);
+  if (newStart !== h.startDate) await db.update(habits).set({ startDate: newStart }).where(eq(habits.id, id));
+}
+
+/** Afvinken (done=true) of het vinkje weghalen voor een dag. */
+export async function checkHabit(id: string, date: string, done = true, source = "app") {
+  await setHabitDay(id, date, done ? "done" : "open", source);
 }
 
 /** Gewoonte op naam (voor de MCP en straks WhatsApp: "sport gedaan"). */
@@ -132,98 +164,33 @@ export async function findHabit(ref: string): Promise<Habit | null> {
 /* Statistieken                                                        */
 /* ------------------------------------------------------------------ */
 
-export type HabitDay = { date: string; due: boolean; done: boolean };
+export type { HabitDay, HabitDayState } from "./habit-stats";
 
-export type HabitStats = Habit & {
-  blockTitle: string | null;
-  blockStart: string | null;
-  frequencyLabel: string;
-  /** Dagen plus tijdstip of dagdeel, bijv. "werkdagen om 07:30" */
-  whenLabel: string;
-  /** Dagdeel voor de groepering (uit tijd, gekozen dagdeel of blok); null = op elk moment */
-  momentKey: HabitMoment | null;
-  /** Moet vandaag (daily, days) of nog nodig deze week (weekly) */
-  dueToday: boolean;
-  doneToday: boolean;
-  streak: number;
-  streakUnit: "dagen" | "weken";
-  week: { done: number; target: number; pct: number | null };
-  month: { done: number; target: number; pct: number | null };
-  /** Laatste 28 dagen, oudste eerst */
-  history: HabitDay[];
-};
-
-const isDueDay = (h: Habit, date: string) => date >= h.startDate && (h.frequency === "days" ? h.weekdays.includes(isoWeekday(date)) : true);
-
-function statsFor(h: Habit, checked: Set<string>, t: string): Omit<HabitStats, keyof Habit | "blockTitle" | "blockStart" | "whenLabel" | "momentKey"> {
-  const doneToday = checked.has(t);
-  const monday = weekStart(t);
-  const monthStart = `${t.slice(0, 8)}01`;
-  const countIn = (from: string, to: string) => [...checked].filter((d) => d >= from && d <= to).length;
-
-  let streak = 0;
-  let dueToday: boolean;
-  let week: HabitStats["week"];
-  let month: HabitStats["month"];
-
-  if (h.frequency === "weekly") {
-    const target = h.timesPerWeek ?? 1;
-    const thisWeek = countIn(monday, t);
-    dueToday = t >= h.startDate && (thisWeek < target || doneToday);
-    // Reeks in weken: deze week telt als het doel al gehaald is
-    let ws = thisWeek >= target ? monday : addDaysIso(monday, -7);
-    while (addDaysIso(ws, 6) >= h.startDate && streak < 520) {
-      if (countIn(ws, addDaysIso(ws, 6)) >= target) streak++;
-      else break;
-      ws = addDaysIso(ws, -7);
-    }
-    week = { done: thisWeek, target, pct: Math.round((Math.min(thisWeek, target) / target) * 100) };
-    const from = monthStart > h.startDate ? monthStart : h.startDate;
-    const days = from <= t ? Math.round((Date.parse(t) - Date.parse(from)) / 86_400_000) + 1 : 0;
-    const expected = (target * days) / 7;
-    const doneMonth = countIn(monthStart, t);
-    month = { done: doneMonth, target: Math.ceil(expected), pct: expected > 0 ? Math.min(100, Math.round((doneMonth / expected) * 100)) : null };
-  } else {
-    dueToday = isDueDay(h, t);
-    // Reeks in dagen: alleen dagen waarop de gewoonte moest
-    let d = dueToday && !doneToday ? addDaysIso(t, -1) : t;
-    for (let i = 0; i < 3660 && d >= h.startDate; i++) {
-      if (isDueDay(h, d)) {
-        if (checked.has(d)) streak++;
-        else break;
-      }
-      d = addDaysIso(d, -1);
-    }
-    const pctBetween = (from: string) => {
-      let target = 0;
-      let done = 0;
-      for (let x = from; x <= t; x = addDaysIso(x, 1)) {
-        if (!isDueDay(h, x)) continue;
-        if (x === t && !doneToday) continue;
-        target++;
-        if (checked.has(x)) done++;
-      }
-      return { done, target, pct: target ? Math.round((done / target) * 100) : null };
-    };
-    week = pctBetween(monday);
-    month = pctBetween(monthStart);
-  }
-
-  const history: HabitDay[] = Array.from({ length: 28 }, (_, i) => {
-    const date = addDaysIso(t, i - 27);
-    return { date, due: h.frequency === "weekly" ? date >= h.startDate : isDueDay(h, date), done: checked.has(date) };
-  });
-
-  return {
-    frequencyLabel: frequencyLabel(h),
-    dueToday,
-    doneToday,
-    streak,
-    streakUnit: h.frequency === "weekly" ? "weken" : "dagen",
-    week,
-    month,
-    history,
+export type HabitStats = Habit &
+  HabitCoreStats & {
+    blockTitle: string | null;
+    blockStart: string | null;
+    frequencyLabel: string;
+    /** Dagen plus tijdstip of dagdeel, bijv. "werkdagen om 07:30" */
+    whenLabel: string;
+    /** Dagdeel voor de groepering (uit tijd, gekozen dagdeel of blok); null = op elk moment */
+    momentKey: HabitMoment | null;
   };
+
+/** Vinkjes en "hoefde niet"-dagen per gewoonte, van `from` tot en met `to`. */
+async function loadMarks(ids: string[], from: string, to: string): Promise<Map<string, HabitMarks>> {
+  const [checks, skips] = await Promise.all([
+    db.select({ habitId: habitChecks.habitId, date: habitChecks.date }).from(habitChecks).where(and(inArray(habitChecks.habitId, ids), gte(habitChecks.date, from), lte(habitChecks.date, to))),
+    db.select({ habitId: habitSkips.habitId, date: habitSkips.date }).from(habitSkips).where(and(inArray(habitSkips.habitId, ids), gte(habitSkips.date, from), lte(habitSkips.date, to))),
+  ]);
+  const out = new Map<string, HabitMarks>();
+  for (const id of ids) {
+    out.set(id, {
+      checked: new Set(checks.filter((c) => c.habitId === id).map((c) => c.date)),
+      skipped: new Set(skips.filter((c) => c.habitId === id).map((c) => c.date)),
+    });
+  }
+  return out;
 }
 
 /** Gewoontes met reeks en percentages. Standaard alleen de actieve. */
@@ -239,13 +206,18 @@ export async function listHabits(opts: { includeArchived?: boolean; date?: strin
   // Genoeg historie voor reeksen tot een jaar plus de maand; langere reeksen tellen door vanaf de oudste check
   const earliest = list.reduce((m, r) => (r.habit.startDate < m ? r.habit.startDate : m), t);
   const from = earliest > addDaysIso(t, -400) ? earliest : addDaysIso(t, -400);
-  const checks = await db
-    .select({ habitId: habitChecks.habitId, date: habitChecks.date })
-    .from(habitChecks)
-    .where(and(inArray(habitChecks.habitId, list.map((r) => r.habit.id)), gte(habitChecks.date, from), lte(habitChecks.date, t)));
+  const marks = await loadMarks(list.map((r) => r.habit.id), from, t);
   const out = list.map(({ habit, blockTitle, blockStart }) => {
-    const set = new Set(checks.filter((c) => c.habitId === habit.id).map((c) => c.date));
-    return { ...habit, blockTitle, blockStart, ...statsFor(habit, set, t), whenLabel: habitWhenLabel(habit), momentKey: habitMoment({ ...habit, blockStart }) };
+    const m = marks.get(habit.id) ?? { checked: new Set<string>(), skipped: new Set<string>() };
+    return {
+      ...habit,
+      blockTitle,
+      blockStart,
+      ...habitCoreStats(habit, t, m),
+      frequencyLabel: frequencyLabel(habit),
+      whenLabel: habitWhenLabel(habit),
+      momentKey: habitMoment({ ...habit, blockStart }),
+    };
   });
   // Volgorde van de dag: ochtend, middag, avond, dan "op elk moment"; binnen een dagdeel op tijd
   const rank = (h: (typeof out)[number]) => (h.momentKey ? HABIT_MOMENT_KEYS.indexOf(h.momentKey) : 3);
@@ -274,22 +246,10 @@ export async function habitPeriodStats(id: string, from: string, to: string): Pr
   const stats = (await listHabits({ includeArchived: true, date: t })).find((h) => h.id === id);
   if (!stats) return null;
   const h = stats as Habit;
+  const m = (await loadMarks([id], from < h.startDate ? h.startDate : from, t)).get(id) ?? { checked: new Set<string>(), skipped: new Set<string>() };
+  const p = periodPct(h, from, to, t, m);
   const begin = from > h.startDate ? from : h.startDate;
   const end = to < t ? to : t;
-  if (begin > end) return { title: h.title, done: 0, expected: 0, pct: null, streak: stats.streak, streakUnit: stats.streakUnit };
-  const rows = await db
-    .select({ date: habitChecks.date })
-    .from(habitChecks)
-    .where(and(eq(habitChecks.habitId, id), gte(habitChecks.date, begin), lte(habitChecks.date, end)));
-  const checked = new Set(rows.map((r) => r.date));
-  let expected = 0;
-  let days = 0;
-  for (let d = begin; d <= end; d = addDaysIso(d, 1)) {
-    if (d === t && !checked.has(d)) continue;
-    days++;
-    if (h.frequency !== "weekly" && isDueDay(h, d)) expected++;
-  }
-  if (h.frequency === "weekly") expected = ((h.timesPerWeek ?? 1) * days) / 7;
-  const done = checked.size;
-  return { title: h.title, done, expected: Math.round(expected * 10) / 10, pct: expected > 0 ? Math.min(100, Math.round((done / expected) * 100)) : null, streak: stats.streak, streakUnit: stats.streakUnit };
+  const expected = h.frequency === "weekly" ? (begin > end ? 0 : Math.round(weeklyExpected(h, begin, end, m) * 10) / 10) : p.target;
+  return { title: h.title, done: p.done, expected, pct: p.pct, streak: stats.streak, streakUnit: stats.streakUnit };
 }

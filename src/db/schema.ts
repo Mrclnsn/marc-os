@@ -832,6 +832,20 @@ export const habitChecks = pgTable(
   (t) => [uniqueIndex("habit_checks_habit_date_uq").on(t.habitId, t.date), index("habit_checks_date_idx").on(t.date)],
 );
 
+/** Dag waarop een gewoonte niet hoefde (ziek, vakantie, rustdag), door Marc zelf aangegeven. Telt niet mee in reeks en percentage. */
+export const habitSkips = pgTable(
+  "habit_skips",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    habitId: uuid("habit_id")
+      .notNull()
+      .references(() => habits.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("habit_skips_habit_date_uq").on(t.habitId, t.date)],
+);
+
 /** Agenda-link (ICS, alleen lezen), in de app toe te voegen. De URL is geheim. */
 export const calendarFeeds = pgTable("calendar_feeds", {
   id: uuid("id").primaryKey().defaultRandom(),
