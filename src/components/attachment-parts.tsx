@@ -8,6 +8,8 @@ import {
   uploadAttachmentsAction,
   type ActionResult,
 } from "@/app/attachment-actions";
+import { DeleteButton } from "./delete-button";
+import { Swipe } from "./swipe";
 import { ATTACHMENT_MAX_BYTES, attachmentUrl, extOf, formatBytes, isImageMime, type AttachmentOwner } from "@/lib/attachments-shared";
 
 export type AttachmentItem = { id: string; filename: string; mime: string; size: number };
@@ -197,25 +199,9 @@ export function CaptureForm({ startOpen = false }: { startOpen?: boolean }) {
 
 /* ---------------- Lijst en toevoegen ---------------- */
 
-function DeleteButton({ id, name }: { id: string; name: string }) {
-  const [sure, setSure] = useState(false);
+function RemoveAttachment({ id, name }: { id: string; name: string }) {
   const [pending, start] = useTransition();
-  if (!sure)
-    return (
-      <button type="button" className="btn-ghost px-1.5 text-xs" aria-label={`${name} verwijderen`} onClick={() => setSure(true)}>
-        ✕
-      </button>
-    );
-  return (
-    <span className="flex items-center gap-1 text-xs">
-      <button type="button" className="btn-ghost px-1.5 text-xs font-bold text-nacht" disabled={pending} onClick={() => start(() => deleteAttachmentAction(id))}>
-        {pending ? "..." : "Verwijderen"}
-      </button>
-      <button type="button" className="btn-ghost px-1.5 text-xs" onClick={() => setSure(false)}>
-        Nee
-      </button>
-    </span>
-  );
+  return <DeleteButton label={name} disabled={pending} confirm={`${name} verwijderen?`} onDelete={() => start(() => deleteAttachmentAction(id))} />;
 }
 
 /** Bijlagen tonen: foto's als miniatuur, de rest als regel met type en grootte. */
@@ -228,16 +214,20 @@ export function AttachmentList({ items, editable = true }: { items: AttachmentIt
       {images.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {images.map((a) => (
-            <li key={a.id} className="group relative">
-              <a href={attachmentUrl(a.id)} target="_blank" rel="noopener" title={`${a.filename} (${formatBytes(a.size)})`}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={attachmentUrl(a.id)} alt={a.filename} loading="lazy" className="h-24 w-24 rounded-sm border border-lijn object-cover" />
-              </a>
-              {editable && (
-                <span className="absolute right-0.5 top-0.5 rounded-sm bg-vlak/90 opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
-                  <DeleteButton id={a.id} name={a.filename} />
-                </span>
-              )}
+            <li key={a.id}>
+              <Swipe label={a.filename} onDelete={editable ? () => deleteAttachmentAction(a.id) : undefined} className="rounded-sm">
+                <div className="group relative">
+                  <a href={attachmentUrl(a.id)} target="_blank" rel="noopener" title={`${a.filename} (${formatBytes(a.size)})`}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={attachmentUrl(a.id)} alt={a.filename} loading="lazy" className="h-24 w-24 rounded-sm border border-lijn object-cover" />
+                  </a>
+                  {editable && (
+                    <span className="absolute right-0.5 top-0.5 rounded-sm bg-vlak/90">
+                      <RemoveAttachment id={a.id} name={a.filename} />
+                    </span>
+                  )}
+                </div>
+              </Swipe>
             </li>
           ))}
         </ul>
@@ -245,16 +235,20 @@ export function AttachmentList({ items, editable = true }: { items: AttachmentIt
       {other.length > 0 && (
         <ul className="divide-y divide-lijn rounded-sm border border-lijn">
           {other.map((a) => (
-            <li key={a.id} className="flex items-center gap-2 px-2 py-1.5 text-sm">
-              <span className="chip uppercase">{extOf(a.filename) || "bestand"}</span>
-              <a href={attachmentUrl(a.id)} target="_blank" rel="noopener" className="min-w-0 flex-1 truncate text-nacht underline-offset-2 hover:underline">
-                {a.filename}
-              </a>
-              <span className="text-xs tabular-nums text-steen">{formatBytes(a.size)}</span>
-              <a href={attachmentUrl(a.id, true)} className="btn-ghost px-1.5 text-xs" aria-label={`${a.filename} downloaden`}>
-                ↓
-              </a>
-              {editable && <DeleteButton id={a.id} name={a.filename} />}
+            <li key={a.id}>
+              <Swipe label={a.filename} onDelete={editable ? () => deleteAttachmentAction(a.id) : undefined}>
+                <div className="group flex items-center gap-2 px-2 py-1.5 text-sm">
+                  <span className="chip uppercase">{extOf(a.filename) || "bestand"}</span>
+                  <a href={attachmentUrl(a.id)} target="_blank" rel="noopener" className="min-w-0 flex-1 truncate text-nacht underline-offset-2 hover:underline">
+                    {a.filename}
+                  </a>
+                  <span className="text-xs tabular-nums text-steen">{formatBytes(a.size)}</span>
+                  <a href={attachmentUrl(a.id, true)} className="btn-ghost px-1.5 text-xs" aria-label={`${a.filename} downloaden`}>
+                    ↓
+                  </a>
+                  {editable && <RemoveAttachment id={a.id} name={a.filename} />}
+                </div>
+              </Swipe>
             </li>
           ))}
         </ul>

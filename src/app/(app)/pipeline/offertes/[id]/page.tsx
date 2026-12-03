@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/brand";
 import { Columns, Panel } from "@/components/ui";
+import { DeleteButton } from "@/components/delete-button";
+import { Swipe } from "@/components/swipe";
 import { priceText } from "@/components/agreement-parts";
 import { QuoteStatusChip } from "@/components/pipeline-parts";
 import { QuoteLineFields } from "@/components/quote-line-fields";
@@ -73,41 +75,45 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
               {q.lines.length === 0 && <p className="px-5 py-3 text-sm text-steen">Nog geen regels. Voeg hieronder een dienst toe.</p>}
               <ul className="divide-y divide-lijn">
                 {q.lines.map((l) => (
-                  <li key={l.id} className="px-5 py-3 text-sm">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="font-bold text-nacht">{l.description || SERVICE_KIND[l.kind]}</p>
-                        <p className="text-xs text-steen">
-                          {SERVICE_KIND[l.kind]}
-                          {l.domain && ` · ${l.domain}`}
-                          {l.budgetCents ? ` · budget ${formatEuro(l.budgetCents)}` : ""}
-                          {l.sessionsPerMonth ? ` · ${l.sessionsPerMonth} sessies/mnd` : ""}
-                          {l.startDate && ` · start ${formatDate(l.startDate)}`}
-                          {l.agreementId && clientId && (
-                            <>
-                              {" "}
-                              ·{" "}
-                              <Link href={`/klanten/${clientId}`} className="hover:text-nacht">
-                                afspraak aangemaakt
-                              </Link>
-                            </>
-                          )}
-                        </p>
+                  <li key={l.id}>
+                    <Swipe label={l.description || SERVICE_KIND[l.kind]} onDelete={editable ? deleteQuoteLineAction.bind(null, l.id) : undefined}>
+                      <div className="group px-5 py-3 text-sm">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-bold text-nacht">{l.description || SERVICE_KIND[l.kind]}</p>
+                            <p className="text-xs text-steen">
+                              {SERVICE_KIND[l.kind]}
+                              {l.domain && ` · ${l.domain}`}
+                              {l.budgetCents ? ` · budget ${formatEuro(l.budgetCents)}` : ""}
+                              {l.sessionsPerMonth ? ` · ${l.sessionsPerMonth} sessies/mnd` : ""}
+                              {l.startDate && ` · start ${formatDate(l.startDate)}`}
+                              {l.agreementId && clientId && (
+                                <>
+                                  {" "}
+                                  ·{" "}
+                                  <Link href={`/klanten/${clientId}`} className="hover:text-nacht">
+                                    afspraak aangemaakt
+                                  </Link>
+                                </>
+                              )}
+                            </p>
+                          </div>
+                          <span className="flex items-center gap-1">
+                            <span className="tabular-nums font-bold text-nacht">{priceText(l)}</span>
+                            {editable && <DeleteButton label={l.description || SERVICE_KIND[l.kind]} onDelete={deleteQuoteLineAction.bind(null, l.id)} />}
+                          </span>
+                        </div>
+                        {editable && (
+                          <details className="mt-1">
+                            <summary className="cursor-pointer text-xs text-steen hover:text-nacht">Bewerken</summary>
+                            <form action={updateQuoteLineAction.bind(null, l.id)} className="mt-2 space-y-2">
+                              <QuoteLineFields value={l} domains={domains} />
+                              <button className="btn btn-sm">Opslaan</button>
+                            </form>
+                          </details>
+                        )}
                       </div>
-                      <span className="tabular-nums font-bold text-nacht">{priceText(l)}</span>
-                    </div>
-                    {editable && (
-                      <details className="mt-1">
-                        <summary className="cursor-pointer text-xs text-steen hover:text-nacht">Bewerken</summary>
-                        <form action={updateQuoteLineAction.bind(null, l.id)} className="mt-2 space-y-2">
-                          <QuoteLineFields value={l} domains={domains} />
-                          <button className="btn btn-sm">Opslaan</button>
-                        </form>
-                        <form action={deleteQuoteLineAction.bind(null, l.id)} className="mt-1">
-                          <button className="btn-ghost text-xs">Regel verwijderen</button>
-                        </form>
-                      </details>
-                    )}
+                    </Swipe>
                   </li>
                 ))}
               </ul>

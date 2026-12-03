@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { BillingGroup, BudgetStatus, TimeEntryRow, WeekSummary } from "@/lib/time";
 import { clockTime } from "@/lib/time";
+import { DeleteButton } from "./delete-button";
+import { Swipe } from "./swipe";
 import { formatDate, formatShort } from "@/lib/dates";
 import { formatDuration, formatHours } from "@/lib/duration";
 import { TIME_CATEGORIES } from "@/lib/labels";
@@ -131,9 +133,6 @@ function EntryEdit({ e, clients, projects }: { e: TimeEntryRow; clients: Option[
         </select>
         <div className="md:col-span-4"><button className="btn">Opslaan</button></div>
       </form>
-      <form action={deleteTimeEntryAction.bind(null, e.id)} className="mt-1">
-        <button className="btn-ghost text-xs">Registratie verwijderen</button>
-      </form>
     </details>
   );
 }
@@ -142,25 +141,30 @@ export function EntryRow({ e, clients, projects, showClient = true }: { e: TimeE
   const meta = entryMeta(e, showClient);
   const range = e.startedAt ? `${clockTime(e.startedAt)}${e.endedAt ? `–${clockTime(e.endedAt)}` : ""}` : null;
   return (
-    <li className={`px-5 py-3 text-sm ${e.running ? "bg-parel" : ""}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-medium text-grafiet">{e.description || <span className="text-steen">Geen omschrijving</span>}</p>
-          <p className="text-xs text-steen">
-            {[range, ...meta].filter(Boolean).join(" · ")}
-            {e.agreementLabel && e.rateCents != null && <> · {e.agreementLabel} à {formatEuro(e.rateCents)}</>}
-          </p>
+    <li className={e.running ? "bg-parel" : ""}>
+      <Swipe label={e.description || "Registratie"} onDelete={deleteTimeEntryAction.bind(null, e.id)}>
+        <div className={`group px-5 py-3 text-sm ${e.running ? "bg-parel" : ""}`}>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-medium text-grafiet">{e.description || <span className="text-steen">Geen omschrijving</span>}</p>
+              <p className="text-xs text-steen">
+                {[range, ...meta].filter(Boolean).join(" · ")}
+                {e.agreementLabel && e.rateCents != null && <> · {e.agreementLabel} à {formatEuro(e.rateCents)}</>}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {e.running ? <Elapsed since={e.startedAt!.toISOString()} className="font-bold text-nacht" /> : <span className="font-bold tabular-nums text-nacht">{formatDuration(e.minutes)}</span>}
+              {!e.running && (
+                <form action={continueTimeEntryAction.bind(null, e.id)}>
+                  <button className="btn-ghost text-xs" title="Verder met deze registratie (nieuwe timer)">▶</button>
+                </form>
+              )}
+              <DeleteButton label={e.description || "Registratie"} onDelete={deleteTimeEntryAction.bind(null, e.id)} />
+            </div>
+          </div>
+          <EntryEdit e={e} clients={clients} projects={projects} />
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {e.running ? <Elapsed since={e.startedAt!.toISOString()} className="font-bold text-nacht" /> : <span className="font-bold tabular-nums text-nacht">{formatDuration(e.minutes)}</span>}
-          {!e.running && (
-            <form action={continueTimeEntryAction.bind(null, e.id)}>
-              <button className="btn-ghost text-xs" title="Verder met deze registratie (nieuwe timer)">▶</button>
-            </form>
-          )}
-        </div>
-      </div>
-      <EntryEdit e={e} clients={clients} projects={projects} />
+      </Swipe>
     </li>
   );
 }

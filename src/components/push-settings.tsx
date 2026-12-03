@@ -151,12 +151,3 @@ export function PushPrefSwitch({ kind, on, label }: { kind: PushKind; on: boolea
     </span>
   );
 }
-
-export function RemoveDeviceButton({ id }: { id: string }) {
-  const [pending, start] = useTransition();
-  return (
-    <button type="button" className="text-xs text-steen hover:text-nacht hover:underline" disabled={pending} onClick={() => start(() => unsubscribePushAction({ id }))}>
-      {pending ? "Bezig…" : "Verwijderen"}
-    </button>
-  );
-}

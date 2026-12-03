@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { FilingRow, FilingState, ScheduleRow } from "@/lib/filings";
 import { formatDate, formatShort } from "@/lib/dates";
+import { DeleteButton } from "./delete-button";
+import { Swipe } from "./swipe";
 import {
   FILING_EXTENSION,
   FILING_FREQUENCIES,
@@ -164,41 +166,47 @@ export function ScheduleList({ clientId, schedules, agreements }: { clientId: st
       {schedules.length > 0 && (
         <div className="card divide-y divide-lijn">
           {schedules.map((s) => (
-            <div key={s.id} className={`px-5 py-3 text-sm ${s.active ? "" : "text-steen"}`}>
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p><span className={s.active ? "font-bold text-nacht" : "font-bold"}>{s.title}</span> <span className="text-xs text-steen">{scheduleText(s)}</span></p>
-                {!s.active && <span className="chip">Gepauzeerd</span>}
+            <Swipe key={s.id} label={s.title} onDelete={deleteScheduleAction.bind(null, s.id)}>
+              <div className={`group px-5 py-3 text-sm ${s.active ? "" : "text-steen"}`}>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p><span className={s.active ? "font-bold text-nacht" : "font-bold"}>{s.title}</span> <span className="text-xs text-steen">{scheduleText(s)}</span></p>
+                  <span className="flex items-center gap-1">
+                    {!s.active && <span className="chip">Gepauzeerd</span>}
+                    <DeleteButton
+                      label={s.title}
+                      confirm={`${s.title} verwijderen? Aangiftes waar al aan gewerkt is blijven bewaard.`}
+                      onDelete={deleteScheduleAction.bind(null, s.id)}
+                    />
+                  </span>
+                </div>
+                <details className="mt-1">
+                  <summary className="cursor-pointer text-xs text-steen hover:text-nacht">Bewerken</summary>
+                  <form key={s.updatedAt.toISOString()} action={updateScheduleAction.bind(null, s.id)} className="mt-2 grid gap-2 md:grid-cols-4">
+                    <input type="hidden" name="_flags" value="1" />
+                    <Field label="Soort"><KindSelect value={s.kind} /></Field>
+                    <Field label="Frequentie"><FrequencySelect value={s.frequency} kind={s.kind} /></Field>
+                    <Field label="Uitstel (IB/Vpb)"><ExtensionSelect value={s.extension} /></Field>
+                    <Field label="Eigen naam"><input name="label" defaultValue={s.label ?? ""} placeholder="Bij overig" className="input w-full" /></Field>
+                    <Field label="Vanaf (periode waarin deze datum valt)"><input type="date" name="startDate" required defaultValue={s.startDate} className="input w-full" /></Field>
+                    <Field label="Tot en met"><input type="date" name="endDate" defaultValue={s.endDate ?? ""} className="input w-full" /></Field>
+                    <Field label="Stukken binnen (dagen na periode)"><input type="number" min={0} name="docsDueDays" defaultValue={s.docsDueDays ?? ""} placeholder="Standaard" className="input w-full" /></Field>
+                    <Field label="Afspraak">
+                      <select name="agreementId" defaultValue={s.agreementId ?? ""} className="input w-full">
+                        <option value="">Geen</option>
+                        {agreements.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                      </select>
+                    </Field>
+                    <div className="flex flex-wrap items-center gap-4 md:col-span-4">
+                      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="createTasks" defaultChecked={s.createTasks} className="h-4 w-4 accent-[var(--diep)]" /> Taak per aangifte</label>
+                      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={s.active} className="h-4 w-4 accent-[var(--diep)]" /> Actief</label>
+                      <input name="notes" defaultValue={s.notes ?? ""} placeholder="Notitie" className="input flex-1" />
+                      <button className="btn">Opslaan</button>
+                    </div>
+                  </form>
+                  <p className="mt-1 text-xs text-steen">Andere soort of frequentie: aangiftes waar nog niets aan gedaan is worden opnieuw opgebouwd. Ander uitstel: deadlines van open aangiftes schuiven mee.</p>
+                </details>
               </div>
-              <details className="mt-1">
-                <summary className="cursor-pointer text-xs text-steen hover:text-nacht">Bewerken</summary>
-                <form key={s.updatedAt.toISOString()} action={updateScheduleAction.bind(null, s.id)} className="mt-2 grid gap-2 md:grid-cols-4">
-                  <input type="hidden" name="_flags" value="1" />
-                  <Field label="Soort"><KindSelect value={s.kind} /></Field>
-                  <Field label="Frequentie"><FrequencySelect value={s.frequency} kind={s.kind} /></Field>
-                  <Field label="Uitstel (IB/Vpb)"><ExtensionSelect value={s.extension} /></Field>
-                  <Field label="Eigen naam"><input name="label" defaultValue={s.label ?? ""} placeholder="Bij overig" className="input w-full" /></Field>
-                  <Field label="Vanaf (periode waarin deze datum valt)"><input type="date" name="startDate" required defaultValue={s.startDate} className="input w-full" /></Field>
-                  <Field label="Tot en met"><input type="date" name="endDate" defaultValue={s.endDate ?? ""} className="input w-full" /></Field>
-                  <Field label="Stukken binnen (dagen na periode)"><input type="number" min={0} name="docsDueDays" defaultValue={s.docsDueDays ?? ""} placeholder="Standaard" className="input w-full" /></Field>
-                  <Field label="Afspraak">
-                    <select name="agreementId" defaultValue={s.agreementId ?? ""} className="input w-full">
-                      <option value="">Geen</option>
-                      {agreements.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-                    </select>
-                  </Field>
-                  <div className="flex flex-wrap items-center gap-4 md:col-span-4">
-                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="createTasks" defaultChecked={s.createTasks} className="h-4 w-4 accent-[var(--diep)]" /> Taak per aangifte</label>
-                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={s.active} className="h-4 w-4 accent-[var(--diep)]" /> Actief</label>
-                    <input name="notes" defaultValue={s.notes ?? ""} placeholder="Notitie" className="input flex-1" />
-                    <button className="btn">Opslaan</button>
-                  </div>
-                </form>
-                <p className="mt-1 text-xs text-steen">Andere soort of frequentie: aangiftes waar nog niets aan gedaan is worden opnieuw opgebouwd. Ander uitstel: deadlines van open aangiftes schuiven mee.</p>
-                <form action={deleteScheduleAction.bind(null, s.id)} className="mt-1">
-                  <button className="btn-ghost text-xs">Verwijderen (aangiftes waar al aan gewerkt is blijven bewaard)</button>
-                </form>
-              </details>
-            </div>
+            </Swipe>
           ))}
         </div>
       )}

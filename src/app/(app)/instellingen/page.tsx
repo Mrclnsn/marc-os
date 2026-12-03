@@ -6,7 +6,10 @@ import { listCalendarFeeds } from "@/lib/calendar";
 import { AddFeedForm, FeedItem } from "@/components/calendar-parts";
 import { searchStatus } from "@/lib/data";
 import { syncSearchIndexAction } from "../../actions";
-import { PushPrefSwitch, PushThisDevice, RemoveDeviceButton } from "@/components/push-settings";
+import { PushPrefSwitch, PushThisDevice } from "@/components/push-settings";
+import { DeleteButton } from "@/components/delete-button";
+import { Swipe } from "@/components/swipe";
+import { unsubscribePushAction } from "@/app/push-actions";
 import { HealthTokenBox } from "@/components/health-parts";
 import { AutoToolSwitch } from "@/components/hermes-parts";
 import { getAutoTools } from "@/lib/agent";
@@ -116,16 +119,20 @@ export default async function SettingsPage() {
           {devices.length > 0 && (
             <ul className="divide-y divide-lijn">
               {devices.map((d) => (
-                <li key={d.id} className="flex items-center justify-between gap-4 px-4 py-3 text-sm">
-                  <div className="min-w-0">
-                    <p className="text-grafiet">{d.label}</p>
-                    <p className="text-xs text-steen">
-                      Aangemeld {fmt(d.createdAt.toISOString())}
-                      {d.lastSuccessAt ? ` · laatste melding ${fmt(d.lastSuccessAt.toISOString())}` : ""}
-                      {d.lastError ? ` · fout: ${d.lastError}` : ""}
-                    </p>
-                  </div>
-                  <RemoveDeviceButton id={d.id} />
+                <li key={d.id}>
+                  <Swipe label={d.label} onDelete={unsubscribePushAction.bind(null, { id: d.id })}>
+                    <div className="group flex items-center justify-between gap-4 px-4 py-3 text-sm">
+                      <div className="min-w-0">
+                        <p className="text-grafiet">{d.label}</p>
+                        <p className="text-xs text-steen">
+                          Aangemeld {fmt(d.createdAt.toISOString())}
+                          {d.lastSuccessAt ? ` · laatste melding ${fmt(d.lastSuccessAt.toISOString())}` : ""}
+                          {d.lastError ? ` · fout: ${d.lastError}` : ""}
+                        </p>
+                      </div>
+                      <DeleteButton label={d.label} onDelete={unsubscribePushAction.bind(null, { id: d.id })} />
+                    </div>
+                  </Swipe>
                 </li>
               ))}
             </ul>
