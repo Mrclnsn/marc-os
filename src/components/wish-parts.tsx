@@ -1,5 +1,7 @@
 "use client";
 
+import { DeleteButton } from "./delete-button";
+import { Swipe } from "./swipe";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import {
   addCategoryAction,
@@ -85,19 +87,17 @@ export function CategoryManager({ categories }: { categories: Cat[] }) {
           onReorder={(ids) => start(() => void reorderCategoriesAction(ids))}
           className="divide-y divide-lijn border-y border-lijn"
           renderItem={(c, handle) => (
-            <div className="flex items-center gap-2 py-1.5 pl-2">
-              <DragHandle handle={handle} label={`Verslepen: ${c.name}`} />
-              <CategoryName cat={c} />
-              <button
-                type="button"
-                className="btn-ghost text-xs"
-                onClick={() => {
-                  if (confirm(`Categorie "${c.name}" weghalen? De wensen blijven, zonder categorie.`)) start(() => void deleteCategoryAction(c.id));
-                }}
-              >
-                Weghalen
-              </button>
-            </div>
+            <Swipe label={c.name} onDelete={() => deleteCategoryAction(c.id)}>
+              <div className="group flex items-center gap-2 py-1.5 pl-2">
+                <DragHandle handle={handle} label={`Verslepen: ${c.name}`} />
+                <CategoryName cat={c} />
+                <DeleteButton
+                  label={`Categorie ${c.name}`}
+                  confirm={`Categorie "${c.name}" weghalen? De wensen blijven, zonder categorie.`}
+                  onDelete={() => start(() => void deleteCategoryAction(c.id))}
+                />
+              </div>
+            </Swipe>
           )}
         />
       )}
@@ -262,16 +262,7 @@ export function OfferActions({ id, shop, priceCents }: { id: string; shop: strin
       ) : (
         <button type="button" className="btn-ghost text-xs" onClick={() => setEdit(true)}>Prijs invullen</button>
       )}
-      <button
-        type="button"
-        className="btn-ghost text-xs"
-        aria-label={`${shop} weghalen`}
-        onClick={() => {
-          if (confirm(`${shop} niet meer volgen?`)) start(() => void deleteOfferAction(id));
-        }}
-      >
-        ✕
-      </button>
+      <DeleteButton label={shop} confirm={`${shop} niet meer volgen?`} onDelete={() => start(() => void deleteOfferAction(id))} />
     </span>
   );
 }

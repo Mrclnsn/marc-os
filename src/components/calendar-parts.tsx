@@ -1,5 +1,7 @@
 "use client";
 
+import { DeleteButton } from "./delete-button";
+import { Swipe } from "./swipe";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { addCalendarFeedAction, deleteCalendarFeedAction, setCalendarFeedActiveAction, testCalendarFeedAction, updateCalendarFeedAction, type FeedResult } from "@/app/leven-actions";
 import { Switch } from "./settings-parts";
@@ -78,53 +80,55 @@ function AppFeedItem({ feed }: { feed: FeedRow }) {
   const shown = state ?? editState;
 
   return (
-    <li className={`space-y-2 px-4 py-3 ${pending ? "opacity-60" : ""}`}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className={`font-bold ${active ? "text-nacht" : "text-steen"}`}>{feed.name}</p>
-          <p className="truncate text-xs text-steen">
-            {feed.masked}
-            {feed.lastError ? ` · fout: ${feed.lastError}` : feed.lastOkAt ? ` · laatst geladen ${fmt(feed.lastOkAt)}` : " · nog niet geladen"}
-          </p>
+    <li className={pending ? "opacity-60" : ""}>
+      <Swipe label={feed.name} onDelete={() => deleteCalendarFeedAction(feed.id)}>
+        <div className="group space-y-2 px-4 py-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className={`font-bold ${active ? "text-nacht" : "text-steen"}`}>{feed.name}</p>
+              <p className="truncate text-xs text-steen">
+                {feed.masked}
+                {feed.lastError ? ` · fout: ${feed.lastError}` : feed.lastOkAt ? ` · laatst geladen ${fmt(feed.lastOkAt)}` : " · nog niet geladen"}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="button" className="btn-ghost text-xs" onClick={() => start(async () => setState(await testCalendarFeedAction(feed.id)))}>
+                Testen
+              </button>
+              <Switch
+                on={active}
+                label={`${feed.name} tonen`}
+                onChange={(next) =>
+                  start(async () => {
+                    setActive(next);
+                    await setCalendarFeedActiveAction(feed.id, next);
+                  })
+                }
+              />
+              <DeleteButton
+                label={feed.name}
+                confirm={`Agenda "${feed.name}" verwijderen uit Marc OS? Je agenda zelf blijft bestaan.`}
+                onDelete={() => start(() => deleteCalendarFeedAction(feed.id))}
+              />
+            </div>
+          </div>
+          <Message state={shown} />
+          <details>
+            <summary className="cursor-pointer text-xs text-steen hover:text-nacht">Naam of link wijzigen</summary>
+            <form action={editAction} className="mt-2 flex flex-wrap items-end gap-2">
+              <label className="block">
+                <span className="label">Naam</span>
+                <input name="name" defaultValue={feed.name} className="input w-[180px]" />
+              </label>
+              <label className="block min-w-[220px] flex-1">
+                <span className="label">Nieuwe link (leeg = houden)</span>
+                <input name="url" placeholder="https://..." className="input w-full" autoComplete="off" spellCheck={false} />
+              </label>
+              <button className="btn" disabled={editing}>Opslaan</button>
+            </form>
+          </details>
         </div>
-        <div className="flex items-center gap-2">
-          <button type="button" className="btn-ghost text-xs" onClick={() => start(async () => setState(await testCalendarFeedAction(feed.id)))}>
-            Testen
-          </button>
-          <Switch
-            on={active}
-            label={`${feed.name} tonen`}
-            onChange={(next) =>
-              start(async () => {
-                setActive(next);
-                await setCalendarFeedActiveAction(feed.id, next);
-              })
-            }
-          />
-        </div>
-      </div>
-      <Message state={shown} />
-      <details>
-        <summary className="cursor-pointer text-xs text-steen hover:text-nacht">Naam of link wijzigen, verwijderen</summary>
-        <form action={editAction} className="mt-2 flex flex-wrap items-end gap-2">
-          <label className="block">
-            <span className="label">Naam</span>
-            <input name="name" defaultValue={feed.name} className="input w-[180px]" />
-          </label>
-          <label className="block min-w-[220px] flex-1">
-            <span className="label">Nieuwe link (leeg = houden)</span>
-            <input name="url" placeholder="https://..." className="input w-full" autoComplete="off" spellCheck={false} />
-          </label>
-          <button className="btn" disabled={editing}>Opslaan</button>
-          <button
-            type="button"
-            className="btn-ghost text-xs text-nacht"
-            onClick={() => confirm(`Agenda "${feed.name}" verwijderen uit Marc OS? Je agenda zelf blijft bestaan.`) && start(() => deleteCalendarFeedAction(feed.id))}
-          >
-            Verwijderen
-          </button>
-        </form>
-      </details>
+      </Swipe>
     </li>
   );
 }

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Swipe } from "@/components/swipe";
+import { deleteOfferAction } from "@/app/wish-actions";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/brand";
 import { Panel } from "@/components/cockpit";
@@ -57,20 +59,24 @@ export default async function WishPage({ params }: { params: Promise<{ id: strin
         {offers.length > 0 && (
           <ul className="divide-y divide-lijn">
             {offers.map((o) => (
-              <li key={o.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm">
-                <a href={o.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate font-bold text-nacht hover:underline">{o.shop}</a>
-                <span className="text-xs text-steen">
-                  {[
-                    o.available === false ? "niet op voorraad" : null,
-                    o.lowest30 != null && o.priceCents != null && o.lowest30 < o.priceCents ? `30 dagen laagste ${formatEuro(o.lowest30)}` : null,
-                    o.source === "hand" ? "met de hand" : null,
-                    o.lastError ? o.lastError : o.lastCheckedAt ? `gelezen ${whenFmt.format(o.lastCheckedAt)}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-                <span className={`w-24 text-right tabular-nums ${o.id === w.best?.offerId ? "font-bold text-nacht" : "text-grafiet"}`}>{o.priceCents != null ? formatEuro(o.priceCents) : "–"}</span>
-                <OfferActions id={o.id} shop={o.shop} priceCents={o.priceCents} />
+              <li key={o.id}>
+                <Swipe label={o.shop} onDelete={deleteOfferAction.bind(null, o.id)}>
+                  <div className="group flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm">
+                    <a href={o.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate font-bold text-nacht hover:underline">{o.shop}</a>
+                    <span className="text-xs text-steen">
+                      {[
+                        o.available === false ? "niet op voorraad" : null,
+                        o.lowest30 != null && o.priceCents != null && o.lowest30 < o.priceCents ? `30 dagen laagste ${formatEuro(o.lowest30)}` : null,
+                        o.source === "hand" ? "met de hand" : null,
+                        o.lastError ? o.lastError : o.lastCheckedAt ? `gelezen ${whenFmt.format(o.lastCheckedAt)}` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                    <span className={`w-24 text-right tabular-nums ${o.id === w.best?.offerId ? "font-bold text-nacht" : "text-grafiet"}`}>{o.priceCents != null ? formatEuro(o.priceCents) : "–"}</span>
+                    <OfferActions id={o.id} shop={o.shop} priceCents={o.priceCents} />
+                  </div>
+                </Swipe>
               </li>
             ))}
           </ul>

@@ -7,7 +7,6 @@ import {
   addLearningStepAction,
   createLearningAction,
   deleteLearningAction,
-  deleteLearningSessionAction,
   logLearningAction,
   saveLearningNotesAction,
   setLearningProgressAction,
@@ -243,15 +242,6 @@ export function NotesEditor({ id, notes, suggestions }: { id: string; notes: str
         <FormMessage state={state} />
       </div>
     </form>
-  );
-}
-
-export function DeleteSession({ id }: { id: string }) {
-  const [pending, start] = useTransition();
-  return (
-    <button type="button" className={`btn-ghost text-xs ${pending ? "opacity-50" : ""}`} onClick={() => start(() => deleteLearningSessionAction(id))} aria-label="Verwijderen">
-      ×
-    </button>
   );
 }
 

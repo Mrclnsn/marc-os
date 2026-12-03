@@ -1,5 +1,7 @@
 "use client";
 
+import { DeleteButton } from "./delete-button";
+import { Swipe } from "./swipe";
 import { useActionState, useEffect, useRef, useTransition } from "react";
 import {
   addScheduleItemAction,
@@ -48,16 +50,7 @@ export function PlanActions({ id, title, state, status, matched }: { id: string;
       {state === "skipped" && (
         <button type="button" className="btn-ghost text-xs" onClick={() => set("planned")}>Terugzetten</button>
       )}
-      <button
-        type="button"
-        className="btn-ghost text-xs"
-        aria-label={`${title} verwijderen`}
-        onClick={() => {
-          if (confirm(`"${title}" uit de planning halen?`)) start(() => void deleteWorkoutPlanAction(id));
-        }}
-      >
-        ✕
-      </button>
+      <DeleteButton label={title} confirm={`"${title}" uit de planning halen?`} onDelete={() => start(() => void deleteWorkoutPlanAction(id))} />
     </span>
   );
 }
@@ -116,21 +109,21 @@ export function ScheduleEditor({ items }: { items: ScheduleItemView[] }) {
       {items.length ? (
         <ul className={`divide-y divide-lijn border-y border-lijn text-sm ${removing ? "opacity-60" : ""}`}>
           {items.map((s) => (
-            <li key={s.id} className="flex items-center gap-3 py-2">
-              <span className="w-8 font-bold uppercase text-nacht">{WEEKDAYS[s.weekday - 1]}</span>
-              <span className="min-w-0 flex-1 truncate text-grafiet">
-                {s.label}
-                <span className="text-steen"> · {s.time ? `${s.time}, ` : ""}{s.durationMin} min</span>
-              </span>
-              <button
-                type="button"
-                className="btn-ghost text-xs"
-                onClick={() => {
-                  if (confirm(`${s.label} op ${WEEKDAYS[s.weekday - 1]} uit het weekschema halen? Open planningen vanaf vandaag gaan mee.`)) start(() => void deleteScheduleItemAction(s.id));
-                }}
-              >
-                Weghalen
-              </button>
+            <li key={s.id}>
+              <Swipe label={`${s.label} op ${WEEKDAYS[s.weekday - 1]}`} onDelete={() => deleteScheduleItemAction(s.id)}>
+                <div className="group flex items-center gap-3 py-2">
+                  <span className="w-8 font-bold uppercase text-nacht">{WEEKDAYS[s.weekday - 1]}</span>
+                  <span className="min-w-0 flex-1 truncate text-grafiet">
+                    {s.label}
+                    <span className="text-steen"> · {s.time ? `${s.time}, ` : ""}{s.durationMin} min</span>
+                  </span>
+                  <DeleteButton
+                    label={`${s.label} op ${WEEKDAYS[s.weekday - 1]}`}
+                    confirm={`${s.label} op ${WEEKDAYS[s.weekday - 1]} uit het weekschema halen? Open planningen vanaf vandaag gaan mee.`}
+                    onDelete={() => start(() => void deleteScheduleItemAction(s.id))}
+                  />
+                </div>
+              </Swipe>
             </li>
           ))}
         </ul>

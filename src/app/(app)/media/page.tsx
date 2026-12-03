@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { DeleteButton } from "@/components/delete-button";
+import { Swipe } from "@/components/swipe";
+import { deleteMediaAction } from "@/app/media-actions";
 import { PageHeader } from "@/components/brand";
 import { KpiTiles, Panel, type Tile } from "@/components/cockpit";
 import { AddMediaForm, ProgressInput, StatusActions, Stars } from "@/components/media-parts";
@@ -36,12 +39,17 @@ export default async function MediaPage({ searchParams }: { searchParams: Promis
   const link = (k?: string) => (k ? `/media?soort=${k}` : "/media");
 
   const row = (m: MediaItem, extra?: React.ReactNode) => (
-    <li key={m.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-4 py-2.5">
-      <Link href={`/media/${m.id}`} className="min-w-0 flex-1 basis-56">
-        <span className="block truncate text-sm font-bold text-nacht hover:underline">{m.title}</span>
-        <span className="block truncate text-xs text-steen">{meta(m)}</span>
-      </Link>
-      {extra}
+    <li key={m.id}>
+      <Swipe label={m.title} onDelete={deleteMediaAction.bind(null, m.id)}>
+        <div className="group flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-4 py-2.5">
+          <Link href={`/media/${m.id}`} className="min-w-0 flex-1 basis-56">
+            <span className="block truncate text-sm font-bold text-nacht hover:underline">{m.title}</span>
+            <span className="block truncate text-xs text-steen">{meta(m)}</span>
+          </Link>
+          {extra}
+          <DeleteButton label={m.title} confirm={`${m.title} weghalen?`} onDelete={deleteMediaAction.bind(null, m.id)} />
+        </div>
+      </Swipe>
     </li>
   );
 

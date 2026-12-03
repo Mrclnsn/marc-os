@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader, SectionTitle } from "@/components/brand";
-import { DeleteEntry, GoalAdmin, GoalEntryForm, GoalForm, MilestoneForm, MilestoneRow } from "@/components/goal-parts";
+import { DeleteButton } from "@/components/delete-button";
+import { Swipe } from "@/components/swipe";
+import { deleteGoalEntryAction } from "@/app/goal-actions";
+import { GoalAdmin, GoalEntryForm, GoalForm, MilestoneForm, MilestoneRow } from "@/components/goal-parts";
 import { GoalProgress, GoalLine, StatusChip } from "@/components/goal-view";
 import { getGoal, goalContributions, listGoals, listHabits, listLearning, projectPct } from "@/lib/data";
 import { formatDate, formatShort, today } from "@/lib/dates";
@@ -73,11 +76,15 @@ export default async function GoalPage({ params }: { params: Promise<{ id: strin
           {g.entries.length > 0 && (
             <ul className="card divide-y divide-lijn">
               {g.entries.map((x) => (
-                <li key={x.id} className="flex items-center gap-3 px-4 py-2">
-                  <span className="hud-mono w-28 text-xs text-steen">{formatDate(x.date)}</span>
-                  <span className="hud-mono font-bold tabular-nums text-nacht">{fmtGoalValue(x.value, g.unitType, g.noun)}</span>
-                  <span className="min-w-0 flex-1 truncate text-sm text-steen">{[x.note, x.source !== "app" ? `via ${x.source}` : null].filter(Boolean).join(" · ")}</span>
-                  <DeleteEntry id={x.id} />
+                <li key={x.id}>
+                  <Swipe label={`Meting ${formatDate(x.date)}`} onDelete={deleteGoalEntryAction.bind(null, x.id)}>
+                    <div className="group flex items-center gap-3 px-4 py-2">
+                      <span className="hud-mono w-28 text-xs text-steen">{formatDate(x.date)}</span>
+                      <span className="hud-mono font-bold tabular-nums text-nacht">{fmtGoalValue(x.value, g.unitType, g.noun)}</span>
+                      <span className="min-w-0 flex-1 truncate text-sm text-steen">{[x.note, x.source !== "app" ? `via ${x.source}` : null].filter(Boolean).join(" · ")}</span>
+                      <DeleteButton label={`Meting ${formatDate(x.date)}`} onDelete={deleteGoalEntryAction.bind(null, x.id)} />
+                    </div>
+                  </Swipe>
                 </li>
               ))}
             </ul>
