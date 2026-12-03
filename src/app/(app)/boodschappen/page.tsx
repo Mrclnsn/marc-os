@@ -2,11 +2,11 @@ import { after } from "next/server";
 import { PageHeader } from "@/components/brand";
 import { Panel } from "@/components/cockpit";
 import Link from "next/link";
-import { AddItemsForm, ClearCheckedButton, ShoppingRow, SyncPricesButton, type ShopKey, type SlimRow } from "@/components/grocery-parts";
+import { AddItemsForm, ClearCheckedButton, OfferBadge, ShoppingRow, SyncPricesButton, type ShopKey, type SlimRow } from "@/components/grocery-parts";
 import { EarlierListActions, ListSettings, NewListButton } from "@/components/grocery-list-parts";
-import { catalogStatus, compareList, listLists, listRecipes, longDate, matchList, searchProducts, shortDate, SHOPS, syncCatalog, UNIT_LABEL } from "@/lib/groceries";
+import { catalogStatus, compareList, offersStatus, listLists, listRecipes, longDate, matchList, searchProducts, shortDate, SHOPS, syncCatalog, refreshOffersIfStale, UNIT_LABEL } from "@/lib/groceries";
 import { formatEuro } from "@/lib/money";
-import { GroceryTabs, slim } from "./shared";
+import { GroceryTabs, OffersCredit, slim } from "./shared";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Boodschappen" };
@@ -26,8 +26,9 @@ export default async function GroceriesPage({ searchParams }: { searchParams: Pr
   // Alleen een open lijst op id; een onbekende of afgesloten lijst valt terug op de vaste lijst
   const list = matchList(lists, sp.lijst && /^[0-9a-f-]{36}$/i.test(sp.lijst) ? sp.lijst : null) ?? lists[0]!;
   const showEarlier = sp.eerder === "1";
-  const [cmp, status, recipes, found] = await Promise.all([compareList(list.id), catalogStatus(), listRecipes(), q.length >= 2 ? searchProducts(q, 6) : Promise.resolve(null)]);
+  const [cmp, status, offers, recipes, found] = await Promise.all([compareList(list.id), catalogStatus(), offersStatus(), listRecipes(), q.length >= 2 ? searchProducts(q, 6) : Promise.resolve(null)]);
   if (status.stale) after(() => syncCatalog());
+  else after(() => refreshOffersIfStale());
   const recipeName = new Map(recipes.map((r) => [r.id, r.title]));
 
   const rows: SlimRow[] = cmp.items.map((i) => ({
@@ -38,6 +39,8 @@ export default async function GroceriesPage({ searchParams }: { searchParams: Pr
     checked: i.item.checked,
     recipe: i.item.recipeId ? (recipeName.get(i.item.recipeId) ?? null) : null,
     cheapest: i.cheapestShop,
+    shop: i.shop,
+    productName: i.item.productName ?? null,
     shops: Object.fromEntries(
       (Object.keys(SHOPS) as ShopKey[]).map((s) => {
         const p = i.shops[s];
@@ -142,6 +145,28 @@ export default async function GroceriesPage({ searchParams }: { searchParams: Pr
         </div>
       )}
 
+      {open.length > 0 && !cmp.catalogEmpty && cmp.plan.chosen > 0 && (
+        <section className="card flex flex-wrap items-baseline gap-x-6 gap-y-2 px-4 py-3">
+          <p className="text-[11px] uppercase tracking-[0.14em] text-steen">Jouw keuze</p>
+          <p className="text-2xl font-bold leading-none tabular-nums text-nacht">{formatEuro(cmp.plan.cents)}</p>
+          <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-grafiet">
+            {(Object.keys(SHOPS) as ShopKey[])
+              .filter((s) => cmp.plan.byShop[s])
+              .map((s) => (
+                <span key={s}>
+                  <b className="text-nacht">{SHOPS[s].label}</b> {formatEuro(cmp.plan.byShop[s]!.cents)}
+                  <span className="text-steen"> ({cmp.plan.byShop[s]!.count} {cmp.plan.byShop[s]!.count === 1 ? "product" : "producten"})</span>
+                </span>
+              ))}
+          </p>
+          <p className="text-xs text-steen">
+            {cmp.plan.chosen} {cmp.plan.chosen === 1 ? "product" : "producten"} met een gekozen winkel, de rest waar het goedkoopst is
+            {cmp.plan.cents > cmp.split ? `; slim gesplitst is ${formatEuro(cmp.plan.cents - cmp.split)} goedkoper` : ""}
+            {cmp.plan.missing ? `; ${cmp.plan.missing} niet gevonden` : ""}.
+          </p>
+        </section>
+      )}
+
       {swaps.length > 0 && (
         <Panel title="Goedkoper alternatief">
           <ul className="divide-y divide-lijn">
@@ -168,13 +193,14 @@ export default async function GroceriesPage({ searchParams }: { searchParams: Pr
           <p className="px-4 py-4 text-sm text-steen">De lijst is leeg. Zet er iets op, of kies een recept.</p>
         ) : (
           <>
-            <div className="hidden grid-cols-[auto_minmax(0,1fr)_repeat(3,84px)_auto] gap-x-3 border-b border-lijn px-3 py-1.5 text-[11px] uppercase tracking-[0.14em] text-steen md:grid">
+            <div className="hidden grid-cols-[auto_minmax(0,1fr)_repeat(3,84px)_auto_auto] gap-x-3 border-b border-lijn px-3 py-1.5 text-[11px] uppercase tracking-[0.14em] text-steen md:grid">
               <span className="w-5" />
               <span>Product</span>
               <span className="text-right">AH</span>
               <span className="text-right">Jumbo</span>
               <span className="text-right">Lidl</span>
-              <span className="w-6" />
+              <span className="w-7" />
+              <span className="w-7" />
             </div>
             <ul className="divide-y divide-lijn">
               {[...open, ...checked].map((r) => (
@@ -205,6 +231,7 @@ export default async function GroceriesPage({ searchParams }: { searchParams: Pr
                         <li key={p.link} className="text-xs">
                           <a href={p.link} target="_blank" rel="noreferrer" className="block text-grafiet hover:underline">{p.name}</a>
                           <span className="tabular-nums text-steen"><b className="text-nacht">{formatEuro(p.priceCents)}</b> · {v.sizeText}{v.perUnit ? ` · ${v.perUnit}` : ""}</span>
+                          {v.offer && <span className="ml-1.5"><OfferBadge offer={v.offer} /></span>}
                         </li>
                       );
                     })}
@@ -219,7 +246,8 @@ export default async function GroceriesPage({ searchParams }: { searchParams: Pr
       <footer className="space-y-2 text-xs text-steen">
         <p>
           Prijzen van AH, Jumbo en Lidl uit Checkjebon (open data; Lidl via boodschaapje.nl)
-          {status.fetchedAt ? `, bijgewerkt ${whenFmt.format(status.fetchedAt)}` : ""}. Aanbiedingen zoals de Bonus of de Lidl-folder zitten er alleen in als de winkel ze als gewone prijs toont; controleer bij twijfel in de app van de winkel.
+          {status.fetchedAt ? `, bijgewerkt ${whenFmt.format(status.fetchedAt)}` : ""}. <OffersCredit />
+          {offers.fetchedAt ? `, bijgewerkt ${whenFmt.format(offers.fetchedAt)}` : ""}: acties als 1+1 gratis en 25% korting tellen mee in de prijzen en totalen, ledenprijzen zoals Lidl Plus tellen niet mee. Indicatief; controleer bij twijfel in de app van de winkel.
           Klik op een regel om een ander product te kiezen; Marc OS onthoudt dat voor de volgende keer.
         </p>
         {!cmp.catalogEmpty && <SyncPricesButton />}

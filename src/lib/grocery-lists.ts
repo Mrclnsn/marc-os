@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { norm } from "./grocery-match";
+import { norm, type Shop } from "./grocery-match";
 
 /*
  * Meerdere boodschappenlijsten (3 december): regels zonder database, ook te testen in
@@ -98,4 +98,49 @@ export function splitItems(text: string): { name: string; qty?: number }[] {
       if (!m) return { name: p };
       return /^\d/.test(m[1]!) ? { name: m[2]!, qty: Number(m[1]) } : { name: m[1]!, qty: Number(m[2]) };
     });
+}
+
+/* ---------------- Winkelkeuze per regel (3 december) ---------------- */
+
+const SHOP_NAMES: [Shop, RegExp][] = [
+  ["ah", /^(ah|albert\s*heijn|appie)$/],
+  ["jumbo", /^jumbo$/],
+  ["lidl", /^lidl$/],
+];
+
+/**
+ * Winkel uit wat Marc zegt: "AH", "Albert Heijn", "bij de Jumbo", "lidl". null is automatisch (de goedkoopste);
+ * undefined betekent dat de tekst geen winkel is.
+ */
+export function shopFromText(text: string): Shop | null | undefined {
+  const t = norm(text).replace(/^(bij|de|het)\s+/g, "").replace(/^(de|het)\s+/, "").trim();
+  if (/^(automatisch|auto|goedkoopst(e)?|maakt niet uit|geen)$/.test(t)) return null;
+  return SHOP_NAMES.find(([, re]) => re.test(t))?.[0];
+}
+
+/**
+ * Totaal volgens Marc's eigen keuzes: per regel de winkel die hij koos, anders de goedkoopste. Geeft per winkel het
+ * aantal regels en het bedrag, en hoeveel regels zijn keuze volgen.
+ */
+export function planTotals(
+  lines: { shop: Shop | null; cheapest: Shop | null; cost: Partial<Record<Shop, number>> }[],
+): { byShop: Partial<Record<Shop, { count: number; cents: number }>>; cents: number; chosen: number; missing: number } {
+  const byShop: Partial<Record<Shop, { count: number; cents: number }>> = {};
+  let cents = 0;
+  let chosen = 0;
+  let missing = 0;
+  for (const l of lines) {
+    const at = l.shop ?? l.cheapest;
+    const c = at ? l.cost[at] : undefined;
+    if (l.shop) chosen++;
+    if (!at || c == null) {
+      missing++;
+      continue;
+    }
+    const t = (byShop[at] ??= { count: 0, cents: 0 });
+    t.count++;
+    t.cents += c;
+    cents += c;
+  }
+  return { byShop, cents, chosen, missing };
 }

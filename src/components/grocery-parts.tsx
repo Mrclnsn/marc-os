@@ -1,16 +1,21 @@
 "use client";
 
+import { DeleteButton } from "./delete-button";
 import { Swipe } from "./swipe";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import {
   addItemsAction,
+  addPickedAction,
   chooseProductAction,
   clearCheckedAction,
   deleteRecipeAction,
+  editItemAction,
   recipeToListAction,
   removeItemAction,
   saveRecipeAction,
+  searchPickAction,
+  setItemShopAction,
   setQtyAction,
   syncPricesAction,
   toggleItemAction,
@@ -23,7 +28,8 @@ export type ShopKey = "ah" | "jumbo" | "lidl";
 export const SHOP_LABEL: Record<ShopKey, string> = { ah: "AH", jumbo: "Jumbo", lidl: "Lidl" };
 const SHOPS: ShopKey[] = ["ah", "jumbo", "lidl"];
 
-export type SlimProduct = { name: string; link: string; priceCents: number; sizeText: string; perUnit: string | null };
+export type SlimOffer = { label: string; until: string | null; applied: boolean; regularCents: number; hint: string | null };
+export type SlimProduct = { name: string; link: string; priceCents: number; lineCents?: number | null; sizeText: string; perUnit: string | null; offer?: SlimOffer | null };
 export type SlimPick = { product: SlimProduct; chosen: boolean; sameFormat: boolean; alternatives: SlimProduct[] } | null;
 export type SlimRow = {
   id: string;
@@ -34,38 +40,143 @@ export type SlimRow = {
   recipe: string | null;
   shops: Record<ShopKey, SlimPick>;
   cheapest: ShopKey | null;
+  /** Waar Marc het koopt (zijn keuze), null is automatisch de goedkoopste */
+  shop: ShopKey | null;
+  productName: string | null;
 };
 
 const eur = (c: number) => new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR" }).format(c / 100);
+/** Wat het aantal op de lijst kost: met een actie het bedrag aan de kassa. */
+const lineOf = (p: SlimProduct, qty: number) => p.lineCents ?? p.priceCents * qty;
+
+/** Label bij een actie: "1+1 gratis · t/m 7 dec"; vaag als de actie pas bij meer stuks geldt. */
+export function OfferBadge({ offer }: { offer: SlimOffer }) {
+  return (
+    <span
+      title={offer.hint ?? undefined}
+      className={`inline-block whitespace-nowrap rounded-sm px-1.5 py-px text-[10px] font-bold uppercase tracking-[0.08em] ${offer.applied ? "bg-diep text-nacht" : "border border-diep/60 text-diep"}`}
+    >
+      {offer.label}
+      {offer.until ? <span className="font-normal normal-case tracking-normal"> · {offer.until}</span> : null}
+    </span>
+  );
+}
 
 function Msg({ state }: { state: GroceryResult | null }) {
   if (!state || (state.ok && !state.message)) return null;
   return <p className={`text-sm ${state.ok ? "text-steen" : "font-bold text-rood"}`} role="status">{state.ok ? state.message : state.error}</p>;
 }
 
+/**
+ * Toevoegen (3 december): bij het intikken van één product verschijnt een zoeklijst met het assortiment van AH,
+ * Jumbo en Lidl. Kies je daar een product, dan ligt ook de winkel vast. Enter (of Erop) zet het erop zonder keuze:
+ * dan zoekt Marc OS per winkel het best passende product en de goedkoopste winkel. Meerdere dingen tegelijk
+ * ("melk, 2x brood") gaan altijd automatisch.
+ */
 export function AddItemsForm({ listId = null, placeholder = "Halfvolle melk, 2x brood, Amstel pils" }: { listId?: string | null; placeholder?: string }) {
   const [state, action, pending] = useActionState(addItemsAction, null);
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<{ q: string; shops: Record<ShopKey, SlimProduct[]> } | null>(null);
+  const [picked, setPicked] = useState<GroceryResult | null>(null);
+  const [busy, start] = useTransition();
   const ref = useRef<HTMLFormElement>(null);
+  const single = q.trim().length >= 2 && !/[,;\n]/.test(q);
+
+  // Zoeken na een korte pauze in het typen; een oud antwoord overschrijft geen nieuwer
   useEffect(() => {
+    if (!single) return;
+    let live = true;
+    const t = setTimeout(async () => {
+      const shops = await searchPickAction(q);
+      if (live) setFound(shops ? { q, shops } : null);
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [q, single]);
+
+  const done = () => {
+    setQ("");
+    setFound(null);
+    ref.current?.querySelector<HTMLInputElement>("input[name=q]")?.focus();
+  };
+  // Na "Erop" leegmaken (bijwerken tijdens renderen, zonder effect)
+  const [seen, setSeen] = useState(state);
+  if (state !== seen) {
+    setSeen(state);
     if (state?.ok) {
-      ref.current?.reset();
-      ref.current?.querySelector("input")?.focus();
+      setQ("");
+      setFound(null);
     }
-  }, [state]);
+  }
+
+  const pick = (shop: ShopKey, p: SlimProduct) =>
+    start(async () => {
+      const r = await addPickedAction(listId, q, shop, p.link);
+      setPicked(r);
+      if (r.ok) done();
+    });
+
+  const show = single && found && found.q.trim() === q.trim();
   return (
-    <form ref={ref} action={action} className="space-y-2">
+    <form ref={ref} action={action} className="space-y-2" onKeyDown={(e) => e.key === "Escape" && setFound(null)}>
       <div className="flex gap-2">
         {listId && <input type="hidden" name="listId" value={listId} />}
-        <input name="q" placeholder={placeholder} aria-label="Op de lijst zetten" autoComplete="off" className="input w-full" />
-        <button className="btn-primary shrink-0" disabled={pending}>{pending ? "…" : "Erop"}</button>
+        <input
+          name="q"
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setPicked(null);
+          }}
+          placeholder={placeholder}
+          aria-label="Op de lijst zetten"
+          aria-controls="zoeklijst"
+          autoComplete="off"
+          className="input w-full"
+        />
+        <button className="btn-primary shrink-0" disabled={pending || busy}>{pending ? "…" : "Erop"}</button>
       </div>
-      <Msg state={state} />
+      {show && (
+        <div id="zoeklijst" className={`rounded-sm border border-lijn bg-[var(--vlak)] ${busy ? "opacity-60" : ""}`}>
+          <p className="border-b border-lijn px-3 py-2 text-xs text-steen">Kies het product, dan weet je meteen waar je het koopt. Of druk op Erop: dan kiest Marc OS de goedkoopste winkel.</p>
+          <div className="grid divide-y divide-lijn md:grid-cols-3 md:divide-x md:divide-y-0">
+            {SHOPS.map((s) => (
+              <div key={s} className="p-2">
+                <p className="px-1 pb-1 text-[11px] uppercase tracking-[0.14em] text-steen">{SHOP_LABEL[s]}</p>
+                {found.shops[s].length === 0 ? (
+                  <p className="px-1 text-xs text-steen">Niets gevonden.</p>
+                ) : (
+                  <ul>
+                    {found.shops[s].map((p) => (
+                      <li key={p.link}>
+                        <button type="button" disabled={busy} onClick={() => pick(s, p)} className="w-full rounded-sm px-1 py-1.5 text-left hover:bg-parel focus:bg-parel focus:outline-none">
+                          <span className="block text-sm leading-snug text-nacht">{p.name}</span>
+                          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs tabular-nums text-steen">
+                            <b className="text-nacht">{eur(p.priceCents)}</b>
+                            {p.offer?.applied && <s>{eur(p.offer.regularCents)}</s>}
+                            <span>{p.sizeText || "inhoud onbekend"}{p.perUnit ? ` · ${p.perUnit}` : ""}</span>
+                            {p.offer && <OfferBadge offer={p.offer} />}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      <Msg state={picked ?? state} />
     </form>
   );
 }
 
 export function ShoppingRow({ row }: { row: SlimRow }) {
   const [open, setOpen] = useState(false);
+  const [edit, setEdit] = useState(false);
   const [pending, start] = useTransition();
   // Meteen afgevinkt tonen, niet pas na de server
   const [checked, setChecked] = useState(row.checked);
@@ -74,10 +185,13 @@ export function ShoppingRow({ row }: { row: SlimRow }) {
     setPrev(row.checked);
     setChecked(row.checked);
   }
+  // Waar Marc het koopt: zijn keuze, anders de goedkoopste
+  const at = row.shop ?? row.cheapest;
+  const atPick = at ? row.shops[at] : null;
   return (
     <li className={`${pending ? "opacity-60" : ""}`}>
       <Swipe label={row.name} onDelete={() => removeItemAction(row.id)}>
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2 md:grid-cols-[auto_minmax(0,1fr)_repeat(3,84px)_auto]">
+      <div className="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2 md:grid-cols-[auto_minmax(0,1fr)_repeat(3,84px)_auto_auto] md:gap-x-3">
         <input
           type="checkbox"
           checked={checked}
@@ -93,40 +207,55 @@ export function ShoppingRow({ row }: { row: SlimRow }) {
           <span className={`block truncate text-sm font-bold ${checked ? "text-steen line-through" : "text-nacht"}`}>
             {row.qty > 1 ? `${row.qty}× ` : ""}
             {row.name}
+            {row.shop && <span className="ml-1.5 rounded-sm border border-diep/60 px-1 py-px align-middle text-[10px] font-bold uppercase tracking-[0.08em] text-diep">{SHOP_LABEL[row.shop]}</span>}
           </span>
           <span className="block truncate text-xs text-steen">
-            {[row.amount, row.recipe ? `voor ${row.recipe}` : null].filter(Boolean).join(" · ") || (row.cheapest ? `goedkoopst bij ${SHOP_LABEL[row.cheapest]}` : "niet gevonden")}
-            {/* Telefoon: alleen de goedkoopste prijs */}
-            {row.cheapest && <span className="md:hidden"> · {eur(row.shops[row.cheapest]!.product.priceCents * row.qty)}</span>}
+            {[row.amount, row.recipe ? `voor ${row.recipe}` : null, row.shop && row.productName ? row.productName : null].filter(Boolean).join(" · ") ||
+              (row.shop ? `bij ${SHOP_LABEL[row.shop]}, jouw keuze` : row.cheapest ? `goedkoopst bij ${SHOP_LABEL[row.cheapest]}` : "niet gevonden")}
+            {/* Telefoon: alleen de prijs waar je het koopt */}
+            {atPick && <span className="md:hidden"> · {eur(lineOf(atPick.product, row.qty))}{atPick.product.offer?.applied ? " actie" : ""}</span>}
           </span>
         </button>
         {SHOPS.map((s) => {
           const p = row.shops[s];
+          const mine = row.shop === s;
           return (
             <span
               key={s}
-              title={p && !p.sameFormat ? "Ander formaat dan bij de andere winkels" : undefined}
-              className={`hidden text-right text-sm tabular-nums md:block ${!p ? "text-lijn" : s === row.cheapest ? "font-bold text-ok" : p.sameFormat ? "text-grafiet" : "text-steen line-through decoration-lijn"}`}
+              title={p && !p.sameFormat ? "Ander formaat dan bij de andere winkels" : mine ? "Hier koop je het" : undefined}
+              className={`hidden text-right text-sm tabular-nums md:block ${!p ? "text-lijn" : mine ? "font-bold text-diep" : s === row.cheapest ? "font-bold text-ok" : p.sameFormat ? "text-grafiet" : "text-steen line-through decoration-lijn"}`}
             >
-              {p ? eur(p.product.priceCents * row.qty) : "–"}
+              {mine && "● "}
+              {p ? eur(lineOf(p.product, row.qty)) : "–"}
+              {p?.product.offer?.applied && <span className="block text-[10px] font-normal uppercase tracking-[0.08em] text-diep">{p.product.offer.label}</span>}
             </span>
           );
         })}
-        <button type="button" onClick={() => setOpen(!open)} className="btn-ghost px-1.5 text-xs" aria-label="Details">{open ? "▴" : "▾"}</button>
+        <button type="button" onClick={() => setOpen(!open)} className="btn-ghost w-7 justify-center px-0 text-xs" aria-label="Details">{open ? "▴" : "▾"}</button>
+        {/* Verwijderen: prullenbakje op de Mac, vegen op de telefoon */}
+        <DeleteButton label={row.name} disabled={pending} onDelete={() => start(() => removeItemAction(row.id))} />
       </div>
       </Swipe>
       {open && (
         <div className="space-y-3 border-t border-lijn bg-parel/40 px-3 py-3 md:pl-11">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-steen">Aantal</span>
-            <button type="button" className="btn-ghost px-2 text-sm" onClick={() => start(() => setQtyAction(row.id, row.qty - 1))} disabled={row.qty <= 1}>−</button>
-            <span className="w-5 text-center tabular-nums">{row.qty}</span>
-            <button type="button" className="btn-ghost px-2 text-sm" onClick={() => start(() => setQtyAction(row.id, row.qty + 1))}>+</button>
-            <button type="button" className="btn-ghost ml-auto text-xs" onClick={() => start(() => removeItemAction(row.id))}>Weghalen</button>
-          </div>
+          {edit ? (
+            <EditItem row={row} onDone={() => setEdit(false)} />
+          ) : (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-steen">Aantal</span>
+              <button type="button" className="btn-ghost px-2 text-sm" onClick={() => start(() => setQtyAction(row.id, row.qty - 1))} disabled={row.qty <= 1}>−</button>
+              <span className="w-5 text-center tabular-nums">{row.qty}</span>
+              <button type="button" className="btn-ghost px-2 text-sm" onClick={() => start(() => setQtyAction(row.id, row.qty + 1))}>+</button>
+              <button type="button" className="btn btn-sm ml-auto" onClick={() => setEdit(true)}>Bewerken</button>
+              {row.shop && (
+                <button type="button" className="btn-ghost text-xs" onClick={() => start(() => setItemShopAction(row.id, null))}>Winkel: automatisch</button>
+              )}
+              <button type="button" className="btn-ghost text-xs" onClick={() => start(() => removeItemAction(row.id))}>Weghalen</button>
+            </div>
+          )}
           <div className="grid gap-3 md:grid-cols-3">
             {SHOPS.map((s) => (
-              <ShopChoice key={s} shop={s} query={row.name} pick={row.shops[s]} cheapest={s === row.cheapest} />
+              <ShopChoice key={s} shop={s} row={row} pick={row.shops[s]} cheapest={s === row.cheapest} />
             ))}
           </div>
         </div>
@@ -135,15 +264,49 @@ export function ShoppingRow({ row }: { row: SlimRow }) {
   );
 }
 
-function ShopChoice({ shop, query, pick, cheapest }: { shop: ShopKey; query: string; pick: SlimPick; cheapest: boolean }) {
+/** Naam, hoeveelheid en aantal van een regel wijzigen. */
+function EditItem({ row, onDone }: { row: SlimRow; onDone: () => void }) {
+  const [state, action, pending] = useActionState(editItemAction.bind(null, row.id), null);
+  // Na opslaan dicht; via een effect, want het sluiten verandert de bovenliggende regel
+  useEffect(() => {
+    if (state?.ok) onDone();
+  }, [state, onDone]);
+  return (
+    <form action={action} className="grid gap-2 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_80px_auto]">
+      <label className="block">
+        <span className="label">Product</span>
+        <input name="name" required maxLength={200} defaultValue={row.name} className="input w-full" autoFocus />
+      </label>
+      <label className="block">
+        <span className="label">Hoeveelheid (mag leeg)</span>
+        <input name="amount" maxLength={60} defaultValue={row.amount ?? ""} placeholder="500 g" className="input w-full" />
+      </label>
+      <label className="block">
+        <span className="label">Aantal</span>
+        <input name="qty" type="number" min={1} max={99} defaultValue={row.qty} className="input w-full" />
+      </label>
+      <div className="flex items-end gap-2">
+        <button className="btn-primary btn-sm" disabled={pending}>{pending ? "Bezig…" : "Opslaan"}</button>
+        <button type="button" className="btn btn-sm" onClick={onDone}>Annuleren</button>
+      </div>
+      <div className="md:col-span-4"><Msg state={state} /></div>
+    </form>
+  );
+}
+
+function ShopChoice({ shop, row, pick, cheapest }: { shop: ShopKey; row: SlimRow; pick: SlimPick; cheapest: boolean }) {
   const [pending, start] = useTransition();
   const [more, setMore] = useState(false);
+  const mine = row.shop === shop;
   return (
-    <div className={`rounded-sm border bg-[var(--vlak)] p-2.5 ${cheapest ? "border-ok" : "border-lijn"} ${pending ? "opacity-60" : ""}`}>
-      <p className="flex items-baseline justify-between text-[11px] uppercase tracking-[0.14em]">
-        <span className={cheapest ? "font-bold text-ok" : "text-steen"}>{SHOP_LABEL[shop]}{cheapest ? " · goedkoopst" : ""}</span>
-        {pick?.chosen && (
-          <button type="button" className="normal-case tracking-normal text-steen underline" onClick={() => start(() => chooseProductAction(query, shop, null, ""))}>
+    <div className={`rounded-sm border bg-[var(--vlak)] p-2.5 ${mine ? "border-diep" : cheapest ? "border-ok" : "border-lijn"} ${pending ? "opacity-60" : ""}`}>
+      <p className="flex items-baseline justify-between gap-2 text-[11px] uppercase tracking-[0.14em]">
+        <span className={mine ? "font-bold text-diep" : cheapest ? "font-bold text-ok" : "text-steen"}>
+          {SHOP_LABEL[shop]}
+          {mine ? " · hier koop je het" : cheapest ? " · goedkoopst" : ""}
+        </span>
+        {pick?.chosen && !mine && (
+          <button type="button" className="normal-case tracking-normal text-steen underline" onClick={() => start(() => chooseProductAction(row.name, shop, null, ""))}>
             automatisch
           </button>
         )}
@@ -152,16 +315,30 @@ function ShopChoice({ shop, query, pick, cheapest }: { shop: ShopKey; query: str
         <>
           <a href={pick.product.link} target="_blank" rel="noreferrer" className="mt-1 block text-sm leading-snug text-nacht hover:underline">{pick.product.name}</a>
           <p className="text-xs tabular-nums text-steen">
-            <b className="text-nacht">{eur(pick.product.priceCents)}</b> · {pick.product.sizeText || "inhoud onbekend"}
+            <b className="text-nacht">{eur(pick.product.priceCents)}</b>
+            {pick.product.offer?.applied && <s className="ml-1">{eur(pick.product.offer.regularCents)}</s>} · {pick.product.sizeText || "inhoud onbekend"}
             {pick.product.perUnit ? ` · ${pick.product.perUnit}` : ""}
             {pick.chosen ? " · jouw keuze" : ""}
           </p>
-          {!pick.sameFormat && <p className="text-xs text-steen">Ander formaat dan bij de andere winkels: vergelijk op prijs per eenheid.</p>}
-          {pick.alternatives.length > 0 && (
-            <button type="button" className="mt-1.5 text-xs text-diep hover:underline" onClick={() => setMore(!more)}>
-              {more ? "Minder" : `Ander product kiezen (${pick.alternatives.length})`}
-            </button>
+          {pick.product.offer && (
+            <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-steen">
+              <OfferBadge offer={pick.product.offer} />
+              {pick.product.offer.hint}
+            </p>
           )}
+          {!pick.sameFormat && <p className="text-xs text-steen">Ander formaat dan bij de andere winkels: vergelijk op prijs per eenheid.</p>}
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+            {!mine && (
+              <button type="button" className="btn btn-sm" disabled={pending} onClick={() => start(() => setItemShopAction(row.id, shop, pick.product.link))}>
+                Hier kopen
+              </button>
+            )}
+            {pick.alternatives.length > 0 && (
+              <button type="button" className="text-xs text-diep hover:underline" onClick={() => setMore(!more)}>
+                {more ? "Minder" : `Ander product kiezen (${pick.alternatives.length})`}
+              </button>
+            )}
+          </div>
           {more && (
             <ul className="mt-1.5 space-y-1">
               {pick.alternatives.map((a) => (
@@ -169,8 +346,9 @@ function ShopChoice({ shop, query, pick, cheapest }: { shop: ShopKey; query: str
                   <span className="min-w-0">
                     <span className="block text-grafiet">{a.name}</span>
                     <span className="tabular-nums text-steen">{eur(a.priceCents)} · {a.sizeText}{a.perUnit ? ` · ${a.perUnit}` : ""}</span>
+                    {a.offer && <span className="ml-1.5"><OfferBadge offer={a.offer} /></span>}
                   </span>
-                  <button type="button" className="btn-ghost shrink-0 px-2 text-xs" onClick={() => start(() => chooseProductAction(query, shop, a.link, a.name))}>Kies</button>
+                  <button type="button" className="btn-ghost shrink-0 px-2 text-xs" onClick={() => start(() => setItemShopAction(row.id, shop, a.link))}>Kies</button>
                 </li>
               ))}
             </ul>

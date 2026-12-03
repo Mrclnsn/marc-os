@@ -2,10 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { requireSession } from "@/lib/auth";
 import { z } from "zod";
+import type { SlimProduct } from "@/components/grocery-parts";
+import { slim } from "@/app/(app)/boodschappen/shared";
 import {
   addItems,
+  addPicked,
   addRecipeToList,
   clearChecked,
   clearChoice,
@@ -18,8 +22,14 @@ import {
   removeItem,
   reopenList,
   saveRecipe,
+  searchProducts,
   setChoice,
+  setItemShop,
+  SHOP_KEYS,
+  SHOPS,
+  splitItems,
   syncCatalog,
+  syncOffers,
   updateItem,
   updateList,
   type RecipeInput,
@@ -61,6 +71,41 @@ export async function addItemsAction(_: GroceryResult | null, fd: FormData): Pro
     if (!text) throw new Error("Typ wat je nodig hebt.");
     const added = await addItems(text, listIdOf(fd.get("listId")));
     return added.length === 1 ? `${added[0]!.name} staat erop.` : `${added.length} dingen op de lijst.`;
+  });
+}
+
+/** Zoeklijst bij het intikken: per winkel de best passende producten, met prijs, inhoud en actie. */
+export async function searchPickAction(q: string): Promise<Record<Shop, SlimProduct[]> | null> {
+  await requireSession();
+  const query = z.string().trim().min(2).max(100).safeParse(splitItems(q)[0]?.name ?? "");
+  if (!query.success) return null;
+  const found = await searchProducts(query.data, 5);
+  return Object.fromEntries(SHOP_KEYS.map((s) => [s, found[s].map(slim)])) as Record<Shop, SlimProduct[]>;
+}
+
+const shopKey = z.enum(["ah", "jumbo", "lidl"]);
+
+export async function addPickedAction(listId: string | null, query: string, shop: Shop, link: string): Promise<GroceryResult> {
+  return attempt(async () => {
+    const v = z.object({ query: z.string().trim().min(1).max(200), shop: shopKey, link: z.string().url().max(500) }).parse({ query, shop, link });
+    const row = await addPicked(v.query, v.shop, v.link, listIdOf(listId));
+    return `${row.name} staat erop, bij ${SHOPS[v.shop].label}.`;
+  });
+}
+
+/** Waar Marc een regel koopt; null is automatisch (de goedkoopste). Met link ligt ook het product vast. */
+export async function setItemShopAction(id: string, shop: Shop | null, link: string | null = null) {
+  await requireSession();
+  const v = z.object({ id: z.string().uuid(), shop: shopKey.nullable(), link: z.string().url().max(500).nullable() }).parse({ id, shop, link });
+  await setItemShop(v.id, v.shop, v.link ? { link: v.link, name: "" } : null);
+  refresh();
+}
+
+export async function editItemAction(id: string, _: GroceryResult | null, fd: FormData): Promise<GroceryResult> {
+  return attempt(async () => {
+    const qty = Number(s(fd, "qty") ?? 1);
+    await updateItem(z.string().uuid().parse(id), { name: s(fd, "name") ?? "", amount: s(fd, "amount"), qty: Number.isFinite(qty) ? Math.round(qty) : 1 });
+    return "Opgeslagen.";
   });
 }
 
@@ -155,7 +200,9 @@ export async function syncPricesAction(): Promise<GroceryResult> {
   return attempt(async () => {
     const r = await syncCatalog();
     if (!r.ok) throw new Error(r.error ?? "Prijzen ophalen mislukt.");
-    return `Prijzen bijgewerkt: ${Object.entries(r.counts).map(([k, n]) => `${k.toUpperCase()} ${n.toLocaleString("nl-NL")}`).join(", ")} producten.`;
+    // Acties ophalen duurt even (de bron staat 30 verzoeken per minuut toe), dus op de achtergrond
+    after(() => syncOffers());
+    return `Prijzen bijgewerkt: ${Object.entries(r.counts).map(([k, n]) => `${k.toUpperCase()} ${n.toLocaleString("nl-NL")}`).join(", ")} producten. Aanbiedingen volgen over een paar minuten.`;
   });
 }
 

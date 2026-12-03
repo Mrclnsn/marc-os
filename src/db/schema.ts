@@ -18,6 +18,7 @@ import {
   customType,
   primaryKey,
 } from "drizzle-orm/pg-core";
+import type { Offer } from "../lib/grocery-offers";
 
 export const areaEnum = pgEnum("area", ["zakelijk", "prive"]);
 
@@ -1494,6 +1495,17 @@ export const groceryCatalog = pgTable("grocery_catalog", {
 });
 
 /**
+ * Aanbiedingen per supermarkt (3 december): lopende acties van AH, Jumbo en Lidl uit de gratis API van
+ * PrijsProfeet, elke nacht ververst samen met de catalogus (cron "groceries"). Zie src/lib/grocery-offers.ts.
+ */
+export const groceryOffers = pgTable("grocery_offers", {
+  shop: text("shop").primaryKey(),
+  offers: jsonb("offers").$type<Offer[]>().notNull(),
+  count: integer("count").notNull().default(0),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
  * Boodschappenlijsten (3 december): Weekboodschappen is de vaste lijst (isDefault); daarnaast lijsten voor een
  * feest of weekend weg, met een datum en een herinnering de dag ervoor. Afgesloten lijsten (closedAt) staan bij
  * Eerdere lijsten en kunnen als kopie opnieuw gebruikt worden.
@@ -1525,6 +1537,11 @@ export const shoppingItems = pgTable("shopping_items", {
   qty: integer("qty").notNull().default(1),
   checked: boolean("checked").notNull().default(false),
   recipeId: uuid("recipe_id").references(() => recipes.id, { onDelete: "set null" }),
+  /** Waar Marc het koopt (ah, jumbo, lidl); leeg is automatisch de goedkoopste (3 december) */
+  shop: text("shop"),
+  /** Het product dat Marc bij die winkel koos (link en naam uit de catalogus); leeg is het best passende */
+  productLink: text("product_link"),
+  productName: text("product_name"),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
