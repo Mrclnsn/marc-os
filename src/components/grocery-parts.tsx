@@ -76,7 +76,7 @@ function Msg({ state }: { state: GroceryResult | null }) {
 export function AddItemsForm({ listId = null, placeholder = "Halfvolle melk, 2x brood, Amstel pils" }: { listId?: string | null; placeholder?: string }) {
   const [state, action, pending] = useActionState(addItemsAction, null);
   const [q, setQ] = useState("");
-  const [found, setFound] = useState<{ q: string; shops: Record<ShopKey, SlimProduct[]> } | null>(null);
+  const [found, setFound] = useState<{ q: string; shops: Record<ShopKey, SlimProduct[]>; corrected: string | null } | null>(null);
   const [picked, setPicked] = useState<GroceryResult | null>(null);
   const [busy, start] = useTransition();
   const ref = useRef<HTMLFormElement>(null);
@@ -87,8 +87,8 @@ export function AddItemsForm({ listId = null, placeholder = "Halfvolle melk, 2x 
     if (!single) return;
     let live = true;
     const t = setTimeout(async () => {
-      const shops = await searchPickAction(q);
-      if (live) setFound(shops ? { q, shops } : null);
+      const r = await searchPickAction(q);
+      if (live) setFound(r ? { q, ...r } : null);
     }, 250);
     return () => {
       live = false;
@@ -140,6 +140,15 @@ export function AddItemsForm({ listId = null, placeholder = "Halfvolle melk, 2x 
       </div>
       {show && (
         <div id="zoeklijst" className={`rounded-sm border border-lijn bg-[var(--vlak)] ${busy ? "opacity-60" : ""}`}>
+          {found.corrected && (
+            <p className="border-b border-lijn px-3 py-2 text-sm text-nacht">
+              Bedoelde je{" "}
+              <button type="button" className="font-bold text-diep hover:underline" onClick={() => setQ(found.corrected!)}>
+                {found.corrected}
+              </button>
+              ? Dit zijn de producten daarvoor.
+            </p>
+          )}
           <p className="border-b border-lijn px-3 py-2 text-xs text-steen">Kies het product, dan weet je meteen waar je het koopt. Of druk op Erop: dan kiest Marc OS de goedkoopste winkel.</p>
           <div className="grid divide-y divide-lijn md:grid-cols-3 md:divide-x md:divide-y-0">
             {SHOPS.map((s) => (

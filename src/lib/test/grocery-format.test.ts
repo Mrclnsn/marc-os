@@ -67,10 +67,10 @@ describe("verpakking", () => {
     expect([1, 4, 6, 12, 20, 24].map(packClass)).toEqual([0, 1, 1, 2, 3, 3]);
   });
   it("leest de wens uit de zoekterm", () => {
-    expect(formatWish("krat bier")).toEqual({ form: null, count: 24, size: null });
+    expect(formatWish("krat bier")).toEqual({ form: null, count: 24, size: null, named: "krat" });
     expect(formatWish("blikjes cola").form).toBe("blik");
     expect(formatWish("6 pack cola").count).toBe(6);
-    expect(formatWish("bier")).toEqual({ form: null, count: null, size: null });
+    expect(formatWish("bier")).toEqual({ form: null, count: null, size: null, named: null });
   });
   it("vergelijkt alleen zelfde soort en vergelijkbare inhoud", () => {
     const krat = one("ah", { n: "Bier 24-pack", l: "x", p: 15, s: "24 x 0,5 l" });
@@ -128,5 +128,37 @@ describe("ruilvoorstel in hetzelfde formaat", () => {
     };
     const swap = swapSuggestion(shops, "Smiths chips paprika", shops.ah[0]!);
     expect(swap?.to.link).toBe(`${SHOPS.jumbo.base}c2`);
+  });
+});
+
+describe("krat zoals Marc het zegt (3 december)", () => {
+  const ahKrat = mk("ah", [
+    { n: "Amstel Pilsner", l: "a1", p: 1.09, s: "300 ml" },
+    { n: "Amstel Bier 24-pack", l: "a2", p: 20.77, s: "24 x 0,5 l" },
+    { n: "Amstel Pilsener bier krat", l: "a3", p: 12.99, s: "24 x 0,3 l" },
+  ]);
+  const jumboKrat = mk("jumbo", [
+    { n: "Amstel Blond Bier Blik 500ml", l: "j1", p: 1.29, s: "500 ml" },
+    { n: "Amstel Pilsener Bier Blik Tray 24 x 500ml", l: "j2", p: 27.96, s: "24 x 500 ml" },
+    { n: "Amstel Pilsener Bier Fles Krat 24 x 300ml", l: "j3", p: 17.99, s: "24 x 30 CL" },
+  ]);
+  const krat = (q: string) => {
+    const shops = { ah: ahKrat, jumbo: jumboKrat, lidl: [] as Product[] };
+    return alignFormats(Object.fromEntries((["ah", "jumbo", "lidl"] as Shop[]).map((s) => [s, candidates(shops[s], q, 30)])) as Record<Shop, Candidate[]>, q);
+  };
+  it("een fles-krat is een krat, een tray blikjes niet", () => {
+    expect(packOf(jumboKrat[2]!).form).toBe("krat");
+    expect(packOf(jumboKrat[1]!).form).toBe("blik");
+  });
+  it("krat amstel vindt bij beide winkels het krat, ook met het merk vooraan", () => {
+    expect(candidates(ahKrat, "krat amstel").map((c) => c.name)).toContain("Amstel Pilsener bier krat");
+    const a = krat("krat amstel");
+    expect(a.ah?.product.name).toBe("Amstel Pilsener bier krat");
+    expect(a.jumbo?.product.name).toBe("Amstel Pilsener Bier Fles Krat 24 x 300ml");
+    expect(a.jumbo?.sameFormat).toBe(true);
+  });
+  it("zonder krat blijft de goedkoopste 24-pack per liter", () => {
+    expect(formatWish("24x amstel").named).toBeNull();
+    expect(krat("24x amstel").jumbo?.product.name).toBe("Amstel Pilsener Bier Blik Tray 24 x 500ml");
   });
 });
