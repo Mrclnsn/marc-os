@@ -190,7 +190,7 @@ export function ShoppingRow({ row }: { row: SlimRow }) {
   return (
     <li className={`${pending ? "opacity-60" : ""}`}>
       <Swipe label={row.name} onDelete={() => removeItemAction(row.id)}>
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2 md:grid-cols-[auto_minmax(0,1fr)_repeat(3,84px)_auto]">
+      <div className="group grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 px-3 py-2 md:grid-cols-[auto_minmax(0,1fr)_repeat(3,84px)_auto_auto] md:gap-x-3">
         <input
           type="checkbox"
           checked={checked}
@@ -230,7 +230,18 @@ export function ShoppingRow({ row }: { row: SlimRow }) {
             </span>
           );
         })}
-        <button type="button" onClick={() => setOpen(!open)} className="btn-ghost px-1.5 text-xs" aria-label="Details">{open ? "▴" : "▾"}</button>
+        <button type="button" onClick={() => setOpen(!open)} className="btn-ghost w-7 justify-center px-0 text-xs" aria-label="Details">{open ? "▴" : "▾"}</button>
+        {/* Meteen weghalen, zonder open te klappen (op de telefoon kan ook vegen) */}
+        <button
+          type="button"
+          onClick={() => start(() => removeItemAction(row.id))}
+          disabled={pending}
+          className="btn-ghost w-7 justify-center px-0 text-sm text-steen hover:text-rood md:opacity-40 md:group-hover:opacity-100 md:focus:opacity-100"
+          aria-label={`${row.name} weghalen`}
+          title="Weghalen"
+        >
+          ✕
+        </button>
       </div>
       </Swipe>
       {open && (

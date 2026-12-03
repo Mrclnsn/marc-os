@@ -193,13 +193,14 @@ export default async function GroceriesPage({ searchParams }: { searchParams: Pr
           <p className="px-4 py-4 text-sm text-steen">De lijst is leeg. Zet er iets op, of kies een recept.</p>
         ) : (
           <>
-            <div className="hidden grid-cols-[auto_minmax(0,1fr)_repeat(3,84px)_auto] gap-x-3 border-b border-lijn px-3 py-1.5 text-[11px] uppercase tracking-[0.14em] text-steen md:grid">
+            <div className="hidden grid-cols-[auto_minmax(0,1fr)_repeat(3,84px)_auto_auto] gap-x-3 border-b border-lijn px-3 py-1.5 text-[11px] uppercase tracking-[0.14em] text-steen md:grid">
               <span className="w-5" />
               <span>Product</span>
               <span className="text-right">AH</span>
               <span className="text-right">Jumbo</span>
               <span className="text-right">Lidl</span>
-              <span className="w-6" />
+              <span className="w-7" />
+              <span className="w-7" />
             </div>
             <ul className="divide-y divide-lijn">
               {[...open, ...checked].map((r) => (
