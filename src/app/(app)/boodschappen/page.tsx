@@ -32,7 +32,7 @@ export default async function GroceriesPage({ searchParams }: { searchParams: Pr
     shops: Object.fromEntries(
       (Object.keys(SHOPS) as ShopKey[]).map((s) => {
         const p = i.shops[s];
-        return [s, p ? { product: slim(p.product), chosen: p.chosen, alternatives: p.alternatives.map(slim) } : null];
+        return [s, p ? { product: slim(p.product), chosen: p.chosen, sameFormat: p.sameFormat, alternatives: p.alternatives.map(slim) } : null];
       }),
     ) as SlimRow["shops"],
   }));

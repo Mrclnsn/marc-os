@@ -5,11 +5,14 @@ import { db } from "@/db";
 import { groceryCatalog, groceryChoices, recipes, shoppingItems, type Recipe, type ShoppingItem } from "@/db/schema";
 import { today } from "./dates";
 import {
+  alignFormats,
   candidates,
+  cheapestOf,
   norm,
   parseIngredient,
   SHOP_KEYS,
   SHOPS,
+  sameFormat,
   swapSuggestion,
   toProduct,
   type Candidate,
@@ -162,7 +165,7 @@ export async function clearChoice(query: string, shop: Shop) {
 
 /* ---------------- Vergelijken ---------------- */
 
-export type ShopPick = { product: Candidate | Product; chosen: boolean; alternatives: Candidate[] } | null;
+export type ShopPick = { product: Candidate | Product; chosen: boolean; sameFormat: boolean; alternatives: Candidate[] } | null;
 export type ItemCompare = {
   item: { id: string; name: string; amount: string | null; qty: number; checked: boolean; recipeId: string | null };
   shops: Record<Shop, ShopPick>;
@@ -170,24 +173,34 @@ export type ItemCompare = {
   swap: Swap | null;
 };
 
-function pick(byShop: Record<Shop, Product[]>, choices: Map<string, string>, name: string, amount: string | null, shop: Shop): ShopPick {
-  const alts = candidates(byShop[shop], name, 6, wantedSize(amount ?? name));
-  const link = choices.get(`${norm(name)}|${shop}`);
-  if (link) {
-    const p = byShop[shop].find((x) => x.link === link);
-    if (p) return { product: p, chosen: true, alternatives: alts.filter((a) => a.link !== link) };
+/** Per winkel het best passende product, in alle winkels in hetzelfde soort verpakking (appels met appels). */
+function pickShops(byShop: Record<Shop, Product[]>, choices: Map<string, string>, name: string, amount: string | null): Record<Shop, ShopPick> {
+  const want = wantedSize(amount ?? name);
+  const pools = Object.fromEntries(SHOP_KEYS.map((s) => [s, candidates(byShop[s], name, 30, want)])) as Record<Shop, Candidate[]>;
+  const fixed: Partial<Record<Shop, Product>> = {};
+  for (const s of SHOP_KEYS) {
+    const link = choices.get(`${norm(name)}|${s}`);
+    const p = link ? byShop[s].find((x) => x.link === link) : undefined;
+    if (p) fixed[s] = p;
   }
-  if (!alts.length) return null;
-  return { product: alts[0]!, chosen: false, alternatives: alts.slice(1) };
+  const query = amount ? `${amount} ${name}` : name;
+  const aligned = alignFormats(pools, query, fixed);
+  return Object.fromEntries(
+    SHOP_KEYS.map((s) => {
+      const a = aligned[s];
+      if (!a) return [s, null];
+      const alternatives = [...a.alternatives].sort((x, y) => Number(sameFormat(a.product, y)) - Number(sameFormat(a.product, x))).slice(0, 5);
+      return [s, { product: a.product, chosen: !!fixed[s], sameFormat: a.sameFormat, alternatives }];
+    }),
+  ) as Record<Shop, ShopPick>;
 }
 
 export async function compareNames(names: { id: string; name: string; amount: string | null; qty: number; checked: boolean; recipeId: string | null }[]) {
   const [byShop, choiceRows] = await Promise.all([loadCatalog(), db.select().from(groceryChoices)]);
   const choices = new Map(choiceRows.map((c) => [`${c.query}|${c.shop}`, c.link]));
   const items: ItemCompare[] = names.map((item) => {
-    const shops = Object.fromEntries(SHOP_KEYS.map((s) => [s, pick(byShop, choices, item.name, item.amount, s)])) as Record<Shop, ShopPick>;
-    const found = SHOP_KEYS.filter((s) => shops[s]);
-    const cheapestShop = found.sort((a, b) => shops[a]!.product.priceCents - shops[b]!.product.priceCents)[0] ?? null;
+    const shops = pickShops(byShop, choices, item.name, item.amount);
+    const cheapestShop = cheapestOf(shops);
     const ref = cheapestShop ? shops[cheapestShop]!.product : null;
     return { item, shops, cheapestShop, swap: ref ? swapSuggestion(byShop, item.name, ref) : null };
   });
@@ -213,10 +226,23 @@ export async function compareList() {
   return compareNames(await listItems());
 }
 
-/** Los zoeken: per winkel de beste producten voor een zoekterm. */
+/**
+ * Los zoeken: per winkel de beste producten voor een zoekterm. Het eerste product staat in alle winkels in
+ * hetzelfde soort verpakking (sameFormat false als een winkel dat formaat niet heeft); daarna de rest.
+ */
 export async function searchProducts(q: string, perShop = 5) {
   const byShop = await loadCatalog();
-  return Object.fromEntries(SHOP_KEYS.map((s) => [s, candidates(byShop[s], q, perShop)])) as Record<Shop, Candidate[]>;
+  const want = wantedSize(q);
+  const pools = Object.fromEntries(SHOP_KEYS.map((s) => [s, candidates(byShop[s], q, 30, want)])) as Record<Shop, Candidate[]>;
+  const aligned = alignFormats(pools, q);
+  return Object.fromEntries(
+    SHOP_KEYS.map((s) => {
+      const a = aligned[s];
+      if (!a) return [s, []];
+      const rest = [...a.alternatives].sort((x, y) => Number(sameFormat(a.product, y)) - Number(sameFormat(a.product, x)));
+      return [s, [{ ...a.product, sameFormat: a.sameFormat }, ...rest.slice(0, perShop - 1).map((p) => ({ ...p, sameFormat: sameFormat(a.product, p) }))]];
+    }),
+  ) as Record<Shop, (Candidate & { sameFormat: boolean })[]>;
 }
 
 /* ---------------- Recepten ---------------- */

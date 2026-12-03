@@ -2133,7 +2133,7 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
         prices: Object.fromEntries(
           groceries.SHOP_KEYS.map((s) => {
             const p = i.shops[s];
-            return [groceries.SHOPS[s].label, p ? { product: p.product.name, price: eur(p.product.priceCents), size: p.product.sizeText, chosenByMarc: p.chosen } : null];
+            return [groceries.SHOPS[s].label, p ? { product: p.product.name, price: eur(p.product.priceCents), size: p.product.sizeText, perUnit: p.product.perUnitCents != null && p.product.size ? `${(p.product.perUnitCents / 100).toFixed(2)} ${groceries.UNIT_LABEL[p.product.size.unit]}` : null, sameFormat: p.sameFormat, chosenByMarc: p.chosen } : null];
           }),
         ),
         swap: i.swap ? { suggest: i.swap.to.name, shop: groceries.SHOPS[i.swap.to.shop].label, instead: i.swap.from.name, cheaperPct: i.swap.savingPct } : null,
@@ -2189,7 +2189,8 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
     "compare_prices",
     {
       title: "Prijzen vergelijken",
-      description: "Zoek een product bij AH, Jumbo en Lidl: per winkel de best passende producten met prijs, inhoud en prijs per kilo, liter of stuk (goedkoopste per eenheid eerst).",
+      description:
+        "Zoek een product bij AH, Jumbo en Lidl: per winkel de best passende producten met prijs, inhoud, verpakking en prijs per kilo, liter of stuk. Het eerste product per winkel is in alle winkels hetzelfde soort verpakking (krat met krat, los blik met los blik); sameFormat false betekent dat die winkel dat formaat niet heeft, vergelijk dan alleen op prijs per eenheid. Noem de verpakking in de zoekterm als Marc die wil (\"krat bier\", \"blikjes cola\", \"6 pack\").",
       inputSchema: { query: z.string().min(2).max(100), perShop: z.number().int().min(1).max(10).optional() },
       annotations: { readOnlyHint: true },
     },
@@ -2199,7 +2200,7 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
         Object.fromEntries(
           groceries.SHOP_KEYS.map((s) => [
             groceries.SHOPS[s].label,
-            r[s].map((p) => ({ name: p.name, price: p.priceCents / 100, size: p.sizeText, perUnit: p.perUnitCents != null && p.size ? `${(p.perUnitCents / 100).toFixed(2)} ${groceries.UNIT_LABEL[p.size.unit]}` : null, link: p.link })),
+            r[s].map((p) => ({ name: p.name, price: p.priceCents / 100, size: p.sizeText, sameFormat: p.sameFormat, perUnit: p.perUnitCents != null && p.size ? `${(p.perUnitCents / 100).toFixed(2)} ${groceries.UNIT_LABEL[p.size.unit]}` : null, link: p.link })),
           ]),
         ),
       );

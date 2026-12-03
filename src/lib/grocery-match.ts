@@ -80,10 +80,19 @@ export function parseSize(sizeText: string, name = ""): Size | null {
   // "4-pack" in de naam bij een inhoud per stuk (Lidl): vermenigvuldigen
   if (fromSize && fromSize.unit !== "st" && !/x/i.test(sizeText)) {
     const pack = /(\d+)\s*-?\s*(?:pack|pak)\b/i.exec(name);
-    if (pack) return { qty: fromSize.qty * Number(pack[1]), unit: fromSize.unit };
+    if (pack && !isPackTotal(fromSize.qty, Number(pack[1]))) return { qty: fromSize.qty * Number(pack[1]), unit: fromSize.unit };
   }
   const out = fromSize ?? tryOne(name);
   return out && out.qty > 0 ? out : null;
+}
+
+/** Gangbare inhoud van één blik, fles of pak in liter of kilo. */
+const UNIT_SIZES = [0.15, 0.2, 0.25, 0.275, 0.3, 0.33, 0.355, 0.375, 0.4, 0.44, 0.45, 0.5, 0.75, 1, 1.5, 2];
+const isUnitSize = (q: number) => UNIT_SIZES.some((u) => Math.abs(q - u) <= u * 0.02);
+
+/** "4,26 l" bij een 12-pack is al het totaal (12 x 0,355 l); "330 ml" bij een 4-pack is de inhoud per blik. */
+export function isPackTotal(qty: number, pack: number): boolean {
+  return pack > 1 && !isUnitSize(qty) && isUnitSize(qty / pack);
 }
 
 export function toProduct(shop: Shop, r: RawProduct): Product | null {
@@ -110,7 +119,7 @@ export function sizeLabel(s: Size): string {
 
 export const UNIT_LABEL: Record<Unit, string> = { kg: "per kilo", l: "per liter", st: "per stuk" };
 
-const STOP = new Set(["de", "het", "een", "en", "van", "met", "voor", "of", "in", "op", "aan", "zak", "pak", "fles", "blik", "stuks", "stuk", "st", "x", "ca", "verse", "vers"]);
+const STOP = new Set(["de", "het", "een", "en", "van", "met", "voor", "of", "in", "op", "aan", "zak", "pak", "fles", "blik", "stuks", "stuk", "st", "x", "ca", "verse", "vers", "krat", "kratje", "tray", "pack", "sixpack", "los", "losse"]);
 const QTY_TOKEN = /^\d+([.,]\d+)?(kg|g|gr|gram|l|ltr|liter|cl|ml|x|st|stuks|pack)?$/;
 const UNIT_WORDS = new Set(["kg", "kilo", "g", "gr", "gram", "l", "ltr", "liter", "cl", "ml", "eetlepel", "eetlepels", "el", "theelepel", "theelepels", "tl", "snufje", "teen", "teentjes", "tenen", "blikje", "blikjes", "flesje", "flesjes", "pakje", "pakjes", "bosje", "plak", "plakken", "pot", "potje", "potjes", "zakje", "zakjes", "pakken", "flessen", "blikken", "doos", "doosje"]);
 
@@ -154,8 +163,11 @@ const SHOP_WORDS = new Set(["ah", "jumbo", "lidl", "biologisch", "bio", "excelle
 
 /** Woorden die een ander soort product maken als Marc ze niet zelf typte: "melk" is geen chocolademelk of melkkoek. */
 const OTHER_KIND = new Set(
-  "choco chocolade chocomel chips koek koeken koekjes biscuit biscuits digestive wafels maiswafels rijstwafels crackers cracker saus pizza houtovenpizza snack snacks kattenvoer hondenvoer kat hond kitten puppy spread shampoo zeep reep repen ijs toetje pudding drink drank siroop spaghetti macaroni spinazie mix kruiden kruidenmix smaak poeder bouillon soep salade tosti broodje wrap wraps blokjes stengels sticks hagelslag vlokken dip dressing marinade bonbons drop snoep gebak taart cake muffin muffins candy creme cream".split(" "),
+  "choco chocolade chocomel chips koek koeken koekjes biscuit biscuits digestive wafels maiswafels rijstwafels crackers cracker saus pizza houtovenpizza snack snacks kattenvoer hondenvoer kat hond kitten puppy spread shampoo zeep reep repen ijs toetje pudding drink drank siroop spaghetti macaroni spinazie mix kruiden kruidenmix smaak poeder bouillon soep salade tosti broodje wrap wraps blokjes stengels sticks hagelslag vlokken dip dressing marinade bonbons drop snoep gebak taart cake muffin muffins candy creme cream alcoholvrij alcoholarm".split(" "),
 );
+
+/** "0.0%", "0%" of "alcoholvrij": alleen als Marc daar zelf om vraagt. */
+const ALCOHOL_FREE = /\b0[.,]0\b|(^|\s)0(\s*%|[.,]0)|alcoholvrij|alcoholarm/i;
 
 /** Samenstellingen: "pastasaus", "aardappelchips", "roomboterkoek". */
 const OTHER_SUFFIX = ["saus", "chips", "koek", "koekjes", "wafels", "pizza", "snack", "soep", "salade", "spread", "voer", "drank", "reep", "taart", "mix"];
@@ -182,7 +194,7 @@ export function candidates(products: Product[], query: string, limit = 8, want: 
   for (const p of products) {
     const tier = matchTier(tokens, p.words);
     if (tier < 0) continue;
-    const other = p.words.some((w) => !tokens.includes(w) && (OTHER_KIND.has(w) || (w.length > 6 && OTHER_SUFFIX.some((o) => w.endsWith(o) && !tokens.some((t) => t.endsWith(o))))));
+    const other = (ALCOHOL_FREE.test(p.name) && !ALCOHOL_FREE.test(query)) || p.words.some((w) => !tokens.includes(w) && (OTHER_KIND.has(w) || (w.length > 6 && OTHER_SUFFIX.some((o) => w.endsWith(o) && !tokens.some((t) => t.endsWith(o))))));
     hits.push({ ...p, tier: other ? tier + 1 : tier, head: isHead(tokens, p.words) && !other });
   }
   if (!hits.length) return [];
@@ -251,4 +263,129 @@ export function parseIngredient(line: string, factor = 1): { name: string; amoun
   const scaled = Math.round(n * factor * 100) / 100;
   const amount = `${String(scaled).replace(".", ",")}${m[2] ? ` ${m[2]}` : ""}`;
   return { name: m[3]!.trim(), amount };
+}
+
+/* ---------------- Appels met appels: zelfde soort verpakking ---------------- */
+
+export type Form = "krat" | "blik" | "fles";
+export type Pack = { count: number; form: Form | null };
+
+const FORM_WORDS: Record<string, Form> = {
+  krat: "krat",
+  kratje: "krat",
+  tray: "krat",
+  blik: "blik",
+  blikje: "blik",
+  blikjes: "blik",
+  blikken: "blik",
+  fles: "fles",
+  flesje: "fles",
+  flesjes: "fles",
+  flessen: "fles",
+  beugel: "fles",
+};
+
+/** Aantal stuks in de verpakking en de vorm: "Krat 24 x 300ML" → 24, krat; "12-pack" → 12; los blik → 1, blik. */
+export function packOf(p: Pick<Product, "name" | "sizeText" | "words">): Pack {
+  const text = `${p.name} ${p.sizeText}`.toLowerCase().replace(/×/g, "x");
+  const multi = /(\d+)\s*x\s*\d/.exec(text) ?? /(\d+)\s*-?\s*(?:pack|pak)\b/.exec(text);
+  const count = multi ? Math.max(1, Number(multi[1])) : 1;
+  const form = p.words.map((w) => FORM_WORDS[w]).find((f): f is Form => !!f) ?? null;
+  return { count, form };
+}
+
+/** Los, kleine verpakking (2 tot 8), grote verpakking (9 tot 15) of krat/tray (16 of meer). */
+export function packClass(count: number): number {
+  if (count <= 1) return 0;
+  if (count <= 8) return 1;
+  if (count <= 15) return 2;
+  return 3;
+}
+
+/** Wat Marc zelf over de verpakking zegt: "krat bier", "blikjes cola", "6 pack", "24x bier". */
+export type FormatWish = { form: Form | null; count: number | null; size: Size | null };
+
+export function formatWish(query: string): FormatWish {
+  const words = norm(query).split(" ");
+  const form = words.map((w) => FORM_WORDS[w]).find((f): f is Form => !!f) ?? null;
+  const n = /(\d+)\s*(?:x|-?\s*pack|stuks)\b/i.exec(query) ?? /\b(?:sixpack)\b/i.exec(query);
+  const count = n ? (n[1] ? Number(n[1]) : 6) : form === "krat" ? 24 : null;
+  return { form: form === "krat" ? null : form, count, size: wantedSize(query) };
+}
+
+/** Zelfde soort aanbod: zelfde eenheid, zelfde soort verpakking en de totale inhoud hooguit 1,75 keer zo groot. */
+export function sameFormat(a: Product, b: Product): boolean {
+  if (!a.size || !b.size || a.size.unit !== b.size.unit) return false;
+  if (packClass(packOf(a).count) !== packClass(packOf(b).count)) return false;
+  const ratio = Math.max(a.size.qty, b.size.qty) / Math.min(a.size.qty, b.size.qty);
+  return ratio <= 1.75;
+}
+
+function fitsWish(p: Product, wish: FormatWish): boolean {
+  const pack = packOf(p);
+  if (wish.form && pack.form && pack.form !== wish.form) return false;
+  if (wish.count != null && packClass(pack.count) !== packClass(wish.count)) return false;
+  if (wish.size && p.size?.unit === wish.size.unit && p.size.qty < wish.size.qty * 0.8) return false;
+  return true;
+}
+
+export type Aligned<T extends Product> = { product: T; sameFormat: boolean; alternatives: T[] };
+
+/**
+ * Per winkel hetzelfde soort aanbod kiezen, zodat AH, Jumbo en Lidl eerlijk naast elkaar staan
+ * (geen krat bij de een en een los blik bij de ander). Het referentieformaat is wat Marc vraagt
+ * ("krat bier"), of anders het formaat dat in de meeste winkels te krijgen is; per winkel wint daarbinnen
+ * de laagste prijs per liter, kilo of stuk. Heeft een winkel dat formaat niet, dan blijft de beste
+ * treffer staan met sameFormat false. Een product dat Marc zelf koos (fixed) is altijd de referentie.
+ */
+export function alignFormats<T extends Product>(
+  pools: Record<Shop, T[]>,
+  query: string,
+  fixed: Partial<Record<Shop, Product>> = {},
+): Record<Shop, Aligned<T> | null> {
+  const wish = formatWish(query);
+  const shops = SHOP_KEYS.filter((s) => pools[s].length || fixed[s]);
+  const fixedRef = SHOP_KEYS.map((s) => fixed[s]).find((p): p is Product => !!p);
+  let ref: Product | null = fixedRef ?? null;
+  if (!ref) {
+    const options = shops.flatMap((s) => pools[s].filter((p) => p.size && fitsWish(p, wish)));
+    const leads = new Set(shops.map((s) => pools[s][0]).filter(Boolean));
+    let bestScore = -1;
+    for (const o of options) {
+      const score =
+        shops.filter((s) => pools[s].some((p) => sameFormat(o, p))).length * 100 +
+        shops.filter((s) => pools[s][0] && sameFormat(o, pools[s][0]!)).length * 10 +
+        (leads.has(o as T) ? 5 : 0) -
+        packClass(packOf(o).count);
+      if (score > bestScore) {
+        bestScore = score;
+        ref = o;
+      }
+    }
+  }
+  const out = Object.fromEntries(SHOP_KEYS.map((s) => [s, null])) as Record<Shop, Aligned<T> | null>;
+  for (const s of shops) {
+    const pool = pools[s];
+    if (fixed[s]) {
+      out[s] = { product: fixed[s] as T, sameFormat: !ref || sameFormat(ref, fixed[s]!), alternatives: pool.filter((p) => p.link !== fixed[s]!.link) };
+      continue;
+    }
+    const same = ref ? pool.filter((p) => sameFormat(ref!, p)) : [];
+    const pick = same.sort((a, b) => a.perUnitCents! - b.perUnitCents! || a.priceCents - b.priceCents)[0];
+    const product = pick ?? pool[0]!;
+    out[s] = { product, sameFormat: !!pick || !ref, alternatives: pool.filter((p) => p !== product) };
+  }
+  return out;
+}
+
+/** Goedkoopste winkel voor één regel: bij hetzelfde formaat op prijs per eenheid, anders op prijs. */
+export function cheapestOf(picks: Partial<Record<Shop, { product: Product; sameFormat: boolean } | null>>): Shop | null {
+  const found = SHOP_KEYS.filter((s) => picks[s]);
+  if (!found.length) return null;
+  const fair = found.filter((s) => picks[s]!.sameFormat);
+  const pool = fair.length ? fair : found;
+  const unit = picks[pool[0]!]!.product.size?.unit;
+  const byUnit = pool.every((s) => picks[s]!.product.perUnitCents != null && picks[s]!.product.size?.unit === unit);
+  const cost = (s: Shop) => (byUnit ? picks[s]!.product.perUnitCents! : picks[s]!.product.priceCents);
+  return [...pool].sort((a, b) => cost(a) - cost(b))[0]!;
 }

@@ -24,7 +24,7 @@ export const SHOP_LABEL: Record<ShopKey, string> = { ah: "AH", jumbo: "Jumbo", l
 const SHOPS: ShopKey[] = ["ah", "jumbo", "lidl"];
 
 export type SlimProduct = { name: string; link: string; priceCents: number; sizeText: string; perUnit: string | null };
-export type SlimPick = { product: SlimProduct; chosen: boolean; alternatives: SlimProduct[] } | null;
+export type SlimPick = { product: SlimProduct; chosen: boolean; sameFormat: boolean; alternatives: SlimProduct[] } | null;
 export type SlimRow = {
   id: string;
   name: string;
@@ -151,6 +151,7 @@ function ShopChoice({ shop, query, pick, cheapest }: { shop: ShopKey; query: str
             {pick.product.perUnit ? ` · ${pick.product.perUnit}` : ""}
             {pick.chosen ? " · jouw keuze" : ""}
           </p>
+          {!pick.sameFormat && <p className="text-xs text-steen">Ander formaat dan bij de andere winkels: vergelijk op prijs per eenheid.</p>}
           {pick.alternatives.length > 0 && (
             <button type="button" className="mt-1.5 text-xs text-diep hover:underline" onClick={() => setMore(!more)}>
               {more ? "Minder" : `Ander product kiezen (${pick.alternatives.length})`}
