@@ -2,9 +2,10 @@ import "server-only";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { groceryCatalog, groceryChoices, recipes, shoppingItems, shoppingLists, type Recipe, type ShoppingItem, type ShoppingList } from "@/db/schema";
+import { groceryCatalog, groceryChoices, groceryOffers, recipes, shoppingItems, shoppingLists, type Recipe, type ShoppingItem, type ShoppingList } from "@/db/schema";
 import { addDaysIso, today } from "./dates";
-import { copyName, DEFAULT_LIST_NAME, listInput, matchList, reminderDue, sortLists, splitItems, type ListInput } from "./grocery-lists";
+import { copyName, DEFAULT_LIST_NAME, listInput, matchList, planTotals, reminderDue, sortLists, splitItems, type ListInput } from "./grocery-lists";
+import { dealHint, findOffer, indexOffers, lineCost, OFFERS_API, offerPage, RETAILER, toOffer, withOffer, type Offer, type OfferIndex, type ProductOffer } from "./grocery-offers";
 import { nowMinutes } from "./rhythm";
 import {
   alignFormats,
@@ -27,11 +28,12 @@ import {
 
 export * from "./grocery-match";
 export * from "./grocery-lists";
+export * from "./grocery-offers";
 
 /*
  * Recepten en boodschappen (1 december). Prijzen van AH, Jumbo en Lidl komen uit Checkjebon (open data,
- * dagelijks ververst; Lidl via boodschaapje.nl). Aanbiedingen (Bonus, folder) zitten er alleen in als de
- * winkel ze als prijs toont. Per regel van de lijst kiest Marc OS per winkel het best passende product,
+ * dagelijks ververst; Lidl via boodschaapje.nl). Aanbiedingen (Bonus, folder) zitten daar alleen in als de
+ * winkel ze als prijs toont; daarnaast komen lopende acties (1+1 gratis, 25% korting) uit PrijsProfeet. Per regel van de lijst kiest Marc OS per winkel het best passende product,
  * en onthoudt het als Marc een ander kiest.
  */
 
@@ -68,21 +70,99 @@ export async function catalogStatus() {
   return { shops: rows, fetchedAt: oldest, stale: !oldest || Date.now() - oldest.getTime() > 36 * 3600_000 };
 }
 
-let cache: { stamp: string; byShop: Record<Shop, Product[]> } | null = null;
+/* ---------------- Aanbiedingen (3 december) ---------------- */
 
-/** Alle producten per winkel, in het geheugen zolang de catalogus niet verandert. */
-export async function loadCatalog(): Promise<Record<Shop, Product[]>> {
-  const stamps = await db.select({ shop: groceryCatalog.shop, at: groceryCatalog.fetchedAt }).from(groceryCatalog);
-  const stamp = stamps.map((s) => `${s.shop}:${s.at.getTime()}`).sort().join("|");
-  if (cache?.stamp === stamp) return cache.byShop;
-  const rows = await db.select().from(groceryCatalog);
-  const byShop = Object.fromEntries(SHOP_KEYS.map((s) => [s, [] as Product[]])) as Record<Shop, Product[]>;
+const PAGE_SIZE = 100;
+const MAX_PAGES = 40;
+
+/**
+ * Lopende acties van AH, Jumbo en Lidl ophalen uit PrijsProfeet. Zonder key mag dat 30 keer per minuut, met
+ * een gratis key (PRIJSPROFEET_API_KEY) 150 keer; daarom wacht de sync tussen de pagina's. Lukt een winkel
+ * niet, dan blijven de acties van gisteren staan (verlopen acties vallen er bij het laden vanzelf af).
+ */
+export async function syncOffers(): Promise<{ ok: boolean; counts: Record<string, number>; error?: string }> {
+  const key = process.env.PRIJSPROFEET_API_KEY?.trim();
+  const pause = key ? 450 : 2100;
+  const headers: Record<string, string> = { "user-agent": "MarcOS/1.0 (+https://os.marclonsain.nl)", accept: "application/json" };
+  if (key) headers["x-api-key"] = key;
+  const counts: Record<string, number> = {};
+  const errors: string[] = [];
+  const day = today();
+  for (const shop of SHOP_KEYS) {
+    try {
+      const offers: Offer[] = [];
+      for (let page = 1; page <= MAX_PAGES; page++) {
+        if (page > 1 || shop !== SHOP_KEYS[0]) await new Promise((r) => setTimeout(r, pause));
+        const url = `${OFFERS_API}/products/promotional/all?retailer=${RETAILER[shop]}&page=${page}&page_size=${PAGE_SIZE}`;
+        const res = await fetch(url, { signal: AbortSignal.timeout(30_000), headers });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const body = offerPage.parse(await res.json());
+        for (const row of body.products) {
+          const o = toOffer(shop, row, day);
+          if (o) offers.push(o);
+        }
+        if (page * PAGE_SIZE >= body.total || body.products.length === 0) break;
+      }
+      counts[shop] = offers.length;
+      await db
+        .insert(groceryOffers)
+        .values({ shop, offers, count: offers.length, fetchedAt: new Date() })
+        .onConflictDoUpdate({ target: groceryOffers.shop, set: { offers, count: offers.length, fetchedAt: new Date() } });
+    } catch (e) {
+      errors.push(`${SHOPS[shop].label}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  cache = null;
+  return { ok: errors.length === 0, counts, error: errors.length ? `Aanbiedingen ophalen mislukt (${errors.join("; ")}).` : undefined };
+}
+
+let lastOfferTry = 0;
+
+/** Acties verversen als ze ouder zijn dan 36 uur, hooguit één poging per uur (ook als de bron even niet bereikbaar is). */
+export async function refreshOffersIfStale() {
+  const { fetchedAt } = await offersStatus();
+  if (fetchedAt && Date.now() - fetchedAt.getTime() < 36 * 3600_000) return;
+  if (Date.now() - lastOfferTry < 3600_000) return;
+  lastOfferTry = Date.now();
+  await syncOffers();
+}
+
+export async function offersStatus() {
+  const rows = await db.select({ shop: groceryOffers.shop, count: groceryOffers.count, fetchedAt: groceryOffers.fetchedAt }).from(groceryOffers);
+  return { count: rows.reduce((n, r) => n + r.count, 0), fetchedAt: rows.length ? new Date(Math.min(...rows.map((r) => r.fetchedAt.getTime()))) : null };
+}
+
+type Catalog = Record<Shop, Product[]>;
+let cache: { stamp: string; byShop: Catalog; offers: Record<Shop, OfferIndex> } | null = null;
+
+/** Catalogus en acties samen, in het geheugen zolang geen van beide verandert. */
+async function loadAll(): Promise<{ byShop: Catalog; offers: Record<Shop, OfferIndex> }> {
+  const [stamps, offerStamps] = await Promise.all([
+    db.select({ shop: groceryCatalog.shop, at: groceryCatalog.fetchedAt }).from(groceryCatalog),
+    db.select({ shop: groceryOffers.shop, at: groceryOffers.fetchedAt }).from(groceryOffers),
+  ]);
+  const day = today();
+  const stamp = [day, ...stamps.map((s) => `c${s.shop}:${s.at.getTime()}`), ...offerStamps.map((s) => `o${s.shop}:${s.at.getTime()}`)].sort().join("|");
+  if (cache?.stamp === stamp) return cache;
+  const [rows, offerRows] = await Promise.all([db.select().from(groceryCatalog), db.select().from(groceryOffers)]);
+  const byShop = Object.fromEntries(SHOP_KEYS.map((s) => [s, [] as Product[]])) as Catalog;
   for (const r of rows) {
     if (!(r.shop in SHOPS)) continue;
     byShop[r.shop as Shop] = r.products.map((p) => toProduct(r.shop as Shop, p)).filter((p): p is Product => !!p);
   }
-  cache = { stamp, byShop };
-  return byShop;
+  const offers = Object.fromEntries(SHOP_KEYS.map((s) => [s, indexOffers([])])) as Record<Shop, OfferIndex>;
+  for (const r of offerRows) {
+    if (!(r.shop in SHOPS)) continue;
+    // Verlopen acties tellen niet meer mee, ook als de nachtelijke sync een keer mislukt
+    offers[r.shop as Shop] = indexOffers(r.offers.filter((o) => (!o.until || o.until >= day) && (!o.from || o.from <= day)));
+  }
+  cache = { stamp, byShop, offers };
+  return cache;
+}
+
+/** Alle producten per winkel (zonder acties). */
+export async function loadCatalog(): Promise<Catalog> {
+  return (await loadAll()).byShop;
 }
 
 /* ---------------- Lijsten (3 december) ---------------- */
@@ -238,10 +318,56 @@ export async function addItems(text: string, listId?: string | null) {
   return added;
 }
 
-export async function updateItem(id: string, patch: { name?: string; amount?: string | null; qty?: number; checked?: boolean }) {
-  const [row] = await db.update(shoppingItems).set(patch).where(eq(shoppingItems.id, id)).returning();
+const itemPatch = z.object({
+  name: z.string().trim().min(1, "Geef het product een naam.").max(200).optional(),
+  amount: z.string().trim().max(60).nullable().optional(),
+  qty: z.number().int().min(1).max(99).optional(),
+  checked: z.boolean().optional(),
+});
+
+/** Uit de zoeklijst gekozen: de regel heet zoals Marc het intikte, met het gekozen product en de winkel vast. */
+export async function addPicked(query: string, shop: Shop, link: string, listId?: string | null) {
+  const { name, qty } = splitItems(query)[0] ?? { name: query };
+  const row = await addItem({ name, qty }, listId);
+  return setItemShop(row.id, shop, { link, name: "" });
+}
+
+export async function updateItem(id: string, patch: z.input<typeof itemPatch>) {
+  const v = itemPatch.parse(patch);
+  const [row] = await db
+    .update(shoppingItems)
+    .set({ ...v, ...(v.amount !== undefined ? { amount: v.amount || null } : {}) })
+    .where(eq(shoppingItems.id, id))
+    .returning();
   if (!row) throw new Error("Regel niet gevonden.");
   return row;
+}
+
+/**
+ * Waar Marc een regel koopt (3 december). Met een product (link uit de catalogus) ligt ook het product vast en
+ * onthoudt Marc OS het voor de volgende keer; zonder product kiest Marc OS bij die winkel het best passende.
+ * shop null zet de regel terug op automatisch (de goedkoopste winkel).
+ */
+export async function setItemShop(id: string, shop: Shop | null, product?: { link: string; name: string } | null) {
+  if (shop && !(shop in SHOPS)) throw new Error("Onbekende winkel.");
+  const [item] = await db.select().from(shoppingItems).where(eq(shoppingItems.id, id));
+  if (!item) throw new Error("Regel niet gevonden.");
+  let picked: Product | null = null;
+  if (product) {
+    if (!shop) throw new Error("Kies een winkel bij het product.");
+    const { byShop } = await loadAll();
+    picked = byShop[shop].find((x) => x.link === product.link) ?? null;
+    if (!picked) throw new Error("Dat product staat niet (meer) in het assortiment.");
+    await setChoice(item.name, shop, picked.link, picked.name);
+  }
+  // Andere winkel zonder product: het eerder gekozen product hoort bij de oude winkel en vervalt
+  const keep = !picked && shop && shop === item.shop ? { productLink: item.productLink, productName: item.productName } : null;
+  const [row] = await db
+    .update(shoppingItems)
+    .set({ shop, productLink: picked?.link ?? keep?.productLink ?? null, productName: picked?.name ?? keep?.productName ?? null })
+    .where(eq(shoppingItems.id, id))
+    .returning();
+  return row!;
 }
 
 export async function removeItem(id: string) {
@@ -278,23 +404,34 @@ export async function clearChoice(query: string, shop: Shop) {
 
 /* ---------------- Vergelijken ---------------- */
 
-export type ShopPick = { product: Candidate | Product; chosen: boolean; sameFormat: boolean; alternatives: Candidate[] } | null;
+export type OfferProduct<T extends Product = Product> = T & { offer?: ProductOffer };
+export type ShopPick = { product: OfferProduct<Candidate | Product>; chosen: boolean; sameFormat: boolean; alternatives: OfferProduct<Candidate>[] } | null;
+type CompareInput = { id: string; name: string; amount: string | null; qty: number; checked: boolean; recipeId: string | null; shop?: string | null; productLink?: string | null; productName?: string | null };
+
 export type ItemCompare = {
-  item: { id: string; name: string; amount: string | null; qty: number; checked: boolean; recipeId: string | null };
+  item: CompareInput;
+  /** Waar Marc het koopt als hij dat koos, anders null (automatisch) */
+  shop: Shop | null;
   shops: Record<Shop, ShopPick>;
   cheapestShop: Shop | null;
   swap: Swap | null;
+  /** Actie die pas bij meer stuks geldt, bij de goedkoopste winkel of een andere winkel met een actie */
+  deal: { shop: Shop; text: string } | null;
 };
 
-/** Per winkel het best passende product, in alle winkels in hetzelfde soort verpakking (appels met appels). */
-function pickShops(byShop: Record<Shop, Product[]>, choices: Map<string, string>, name: string, amount: string | null): Record<Shop, ShopPick> {
+/**
+ * Per winkel het best passende product, in alle winkels in hetzelfde soort verpakking (appels met appels).
+ * Acties tellen mee voor het aantal op de lijst: bij 1+1 gratis en 2 stuks is de prijs per stuk de helft.
+ */
+function pickShops(byShop: Catalog, offers: Record<Shop, OfferIndex>, choices: Map<string, string>, name: string, amount: string | null, qty: number, own?: { shop: Shop; link: string } | null): Record<Shop, ShopPick> {
   const want = wantedSize(amount ?? name);
-  const pools = Object.fromEntries(SHOP_KEYS.map((s) => [s, candidates(byShop[s], name, 30, want)])) as Record<Shop, Candidate[]>;
+  const deal = <T extends Product>(s: Shop, p: T) => withOffer(p, findOffer(offers[s], p), qty);
+  const pools = Object.fromEntries(SHOP_KEYS.map((s) => [s, candidates(byShop[s], name, 30, want).map((p) => deal(s, p))])) as Record<Shop, OfferProduct<Candidate>[]>;
   const fixed: Partial<Record<Shop, Product>> = {};
   for (const s of SHOP_KEYS) {
-    const link = choices.get(`${norm(name)}|${s}`);
+    const link = own?.shop === s ? own.link : choices.get(`${norm(name)}|${s}`);
     const p = link ? byShop[s].find((x) => x.link === link) : undefined;
-    if (p) fixed[s] = p;
+    if (p) fixed[s] = deal(s, p);
   }
   const query = amount ? `${amount} ${name}` : name;
   const aligned = alignFormats(pools, query, fixed);
@@ -308,14 +445,18 @@ function pickShops(byShop: Record<Shop, Product[]>, choices: Map<string, string>
   ) as Record<Shop, ShopPick>;
 }
 
-export async function compareNames(names: { id: string; name: string; amount: string | null; qty: number; checked: boolean; recipeId: string | null }[]) {
-  const [byShop, choiceRows] = await Promise.all([loadCatalog(), db.select().from(groceryChoices)]);
+const shopOf = (s: string | null | undefined): Shop | null => (s && s in SHOPS ? (s as Shop) : null);
+
+export async function compareNames(names: CompareInput[]) {
+  const [{ byShop, offers }, choiceRows] = await Promise.all([loadAll(), db.select().from(groceryChoices)]);
   const choices = new Map(choiceRows.map((c) => [`${c.query}|${c.shop}`, c.link]));
   const items: ItemCompare[] = names.map((item) => {
-    const shops = pickShops(byShop, choices, item.name, item.amount);
+    const shop = shopOf(item.shop);
+    const own = shop && item.productLink ? { shop, link: item.productLink } : null;
+    const shops = pickShops(byShop, offers, choices, item.name, item.amount, item.qty, own);
     const cheapestShop = cheapestOf(shops);
     const ref = cheapestShop ? shops[cheapestShop]!.product : null;
-    return { item, shops, cheapestShop, swap: ref ? swapSuggestion(byShop, item.name, ref) : null };
+    return { item, shop, shops, cheapestShop, swap: ref ? swapSuggestion(byShop, item.name, ref) : null, deal: dealFor(shops, shop ?? cheapestShop) };
   });
   const open = items.filter((i) => !i.item.checked);
   // Appels met appels: een winkel die een product alleen in een ander formaat heeft (los blik waar de rest een
@@ -325,17 +466,37 @@ export async function compareNames(names: { id: string; name: string; amount: st
     return {
       shop,
       label: SHOPS[shop].label,
-      cents: have.reduce((n, i) => n + i.shops[shop]!.product.priceCents * i.item.qty, 0),
+      cents: have.reduce((n, i) => n + lineCost(i.shops[shop]!.product, i.item.qty), 0),
+      offers: have.filter((i) => i.shops[shop]!.product.offer?.applied).length,
       found: have.length,
       missing: open.length - have.length,
       otherFormat: open.filter((i) => i.shops[shop] && !i.shops[shop]!.sameFormat).length,
     };
   });
-  const split = open.reduce((n, i) => n + (i.cheapestShop ? i.shops[i.cheapestShop]!.product.priceCents * i.item.qty : 0), 0);
+  const split = open.reduce((n, i) => n + (i.cheapestShop ? lineCost(i.shops[i.cheapestShop]!.product, i.item.qty) : 0), 0);
   // Beste ene winkel: zo min mogelijk ontbrekend, dan het laagste totaal
   const bestShop = [...totals].filter((t) => t.found > 0).sort((a, b) => a.missing - b.missing || a.cents - b.cents)[0] ?? null;
   const catalogEmpty = SHOP_KEYS.every((s) => byShop[s].length === 0);
-  return { items, totals, split, bestShop, catalogEmpty };
+  // Volgens Marc's eigen keuze per regel (waar hij het koopt), de rest bij de goedkoopste
+  const plan = planTotals(
+    open.map((i) => ({
+      shop: i.shop,
+      cheapest: i.cheapestShop,
+      cost: Object.fromEntries(SHOP_KEYS.filter((s) => i.shops[s]).map((s) => [s, lineCost(i.shops[s]!.product, i.item.qty)])),
+    })),
+  );
+  return { items, totals, split, bestShop, plan, catalogEmpty };
+}
+
+/** Tip voor een actie die pas bij meer stuks geldt: eerst bij de goedkoopste winkel, anders bij een winkel met hetzelfde formaat. */
+function dealFor(shops: Record<Shop, ShopPick>, cheapest: Shop | null): ItemCompare["deal"] {
+  const order = cheapest ? [cheapest, ...SHOP_KEYS.filter((s) => s !== cheapest)] : SHOP_KEYS;
+  for (const s of order) {
+    const pick = shops[s];
+    const text = pick && pick.sameFormat ? dealHint(pick.product) : null;
+    if (text) return { shop: s, text };
+  }
+  return null;
 }
 
 export async function compareList(listId?: string | null) {
@@ -347,9 +508,11 @@ export async function compareList(listId?: string | null) {
  * hetzelfde soort verpakking (sameFormat false als een winkel dat formaat niet heeft); daarna de rest.
  */
 export async function searchProducts(q: string, perShop = 5) {
-  const byShop = await loadCatalog();
+  const { byShop, offers } = await loadAll();
   const want = wantedSize(q);
-  const pools = Object.fromEntries(SHOP_KEYS.map((s) => [s, candidates(byShop[s], q, 30, want)])) as Record<Shop, Candidate[]>;
+  const pools = Object.fromEntries(
+    SHOP_KEYS.map((s) => [s, candidates(byShop[s], q, 30, want).map((p) => withOffer(p, findOffer(offers[s], p)))]),
+  ) as Record<Shop, OfferProduct<Candidate>[]>;
   const aligned = alignFormats(pools, q);
   return Object.fromEntries(
     SHOP_KEYS.map((s) => {
@@ -358,7 +521,7 @@ export async function searchProducts(q: string, perShop = 5) {
       const rest = [...a.alternatives].sort((x, y) => Number(sameFormat(a.product, y)) - Number(sameFormat(a.product, x)));
       return [s, [{ ...a.product, sameFormat: a.sameFormat }, ...rest.slice(0, perShop - 1).map((p) => ({ ...p, sameFormat: sameFormat(a.product, p) }))]];
     }),
-  ) as Record<Shop, (Candidate & { sameFormat: boolean })[]>;
+  ) as Record<Shop, (OfferProduct<Candidate> & { sameFormat: boolean })[]>;
 }
 
 /* ---------------- Recepten ---------------- */

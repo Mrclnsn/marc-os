@@ -277,7 +277,7 @@ const INSTRUCTION_LINES: { text: string; module?: ModuleKey }[] = [
   { text: "- Dagritme en planning: elke dag heeft een dagritme (werkdag, vrijdag, weekend ...) met vaste blokken (dagstart, diep werk, administratie, sport, pauze, dagafsluiting). Taken plan je met plan_task op een dag en in een blok (timeblocking), eventueel op een tijd. get_day_plan geeft per blok de taken, de beschikbare werktijd en wat ingeschat is; get_week_plan de hele week plus taken zonder plek. Een voorstel voor de dagindeling (ochtendbriefing) zet zware taken in diep werk, klein werk in klantwerk of administratie, en past binnen de tijd van het blok (estimateMin). Verplaats taken alleen als Marc daarom vraagt of het voorstel goedkeurt. Voor Hermes: een dagindeling zijn losse plan_task-voorstellen (met reden); Marc ziet ze samen op Dagplan (telefoon) en keurt ze in één keer goed. Tijdens een focusblok houdt Marc OS pushmeldingen vast tot het einde." },
   { text: "- Gewoontes: list_habits geeft per gewoonte of hij vandaag moet, of hij gedaan is, de reeks en het percentage van week en maand. Vink af met check_habit (op naam mag: \"sport\"). Noem in de briefing en dagafsluiting welke gewoontes nog open staan; in de weekreview de reeksen en percentages." },
   { text: "- Dagboek: één notitie per dag met stemming en energie (1 tot 5), tekst, dankbaar en labels (get_journal, write_journal). Schrijf alleen Marc's eigen woorden; vraag in de dagafsluiting naar zijn stemming als die nog ontbreekt. Noem in de weekreview de gemiddelde stemming en wat opvalt, zonder oordeel of advies." },
-  { text: "- Boodschappen en recepten: de boodschappenlijst toont per regel de prijs bij AH, Jumbo en Lidl (get_shopping_list). Zet dingen erop met add_to_shopping_list of recipe_to_shopping_list. Er kunnen meerdere lijsten zijn (list_shopping_lists): Weekboodschappen is de vaste lijst, daarnaast lijsten voor een feest of weekend weg met een datum. Noemt Marc een lijst (\"zet chips op de verjaardagslijst\"), geef die mee als list; anders gaat alles op Weekboodschappen. Een nieuwe lijst maak je met create_shopping_list, alleen als Marc daarom vraagt. Noem bij de lijst altijd waar het in totaal het goedkoopst is, wat slim splitsen scheelt en concrete ruilvoorstellen (\"Heineken is bij Lidl 30% goedkoper per liter dan Amstel\"). Vergelijk appels met appels: de prijzen per winkel zijn in hetzelfde soort verpakking; sameFormat false betekent dat een winkel dat formaat niet heeft. Prijzen komen uit open data (Checkjebon); aanbiedingen en de Lidl-folder kunnen ontbreken, zeg dat als het ertoe doet. compare_prices zoekt los een product. Recepten: list_recipes, save_recipe." },
+  { text: "- Boodschappen en recepten: de boodschappenlijst toont per regel de prijs bij AH, Jumbo en Lidl (get_shopping_list). Zet dingen erop met add_to_shopping_list of recipe_to_shopping_list. Er kunnen meerdere lijsten zijn (list_shopping_lists): Weekboodschappen is de vaste lijst, daarnaast lijsten voor een feest of weekend weg met een datum. Noemt Marc een lijst (\"zet chips op de verjaardagslijst\"), geef die mee als list; anders gaat alles op Weekboodschappen. Een nieuwe lijst maak je met create_shopping_list, alleen als Marc daarom vraagt. Marc kan per regel kiezen waar hij het koopt (buyAt; zet het met update_shopping_item shop); planTotal is dan het totaal volgens zijn keuzes. Noem bij de lijst altijd waar het in totaal het goedkoopst is, wat slim splitsen scheelt en concrete ruilvoorstellen (\"Heineken is bij Lidl 30% goedkoper per liter dan Amstel\"). Vergelijk appels met appels: de prijzen per winkel zijn in hetzelfde soort verpakking; sameFormat false betekent dat een winkel dat formaat niet heeft. Prijzen komen uit open data (Checkjebon), lopende acties (1+1 gratis, 2e halve prijs, 25% korting) uit PrijsProfeet en tellen mee in prijzen en totalen; noem een actie met tot wanneer hij loopt, en geef dealTip door als een actie pas bij meer stuks geldt (\"neem er 2, dan 1+1 gratis\"). Ledenprijzen (Lidl Plus) tellen niet mee. Noem PrijsProfeet als bron als je acties noemt. compare_prices zoekt los een product. Recepten: list_recipes, save_recipe." },
   { text: "- Media en lezen: boeken, films, series, podcasts en artikelen met status, voortgang, beoordeling en notities (list_media, save_media). Leg vast wat Marc noemt (\"ik ben begonnen aan ...\", \"bladzijde 120\", \"film gezien, vier sterren\"). Een doel kan uitgelezen boeken tellen (bron books_read). Noem in de weekreview wat hij af heeft en waar hij mee bezig is." },
   { text: "- Zoeken: search_all zoekt op woord of naam in alles tegelijk (taken, klanten, projecten, notities, vaste lasten, documenten en meer); search_knowledge zoekt op betekenis in notities en bronnen. In de app opent ⌘K overal het zoekvenster." },
   { text: "- Vaste lasten en documenten: abonnementen, verzekeringen, energie, wonen en leningen met bedrag per periode, volgende afschrijving, looptijd en opzegtermijn (list_fixed_costs, save_fixed_cost). cancelBy is de laatste dag om op te zeggen voordat het verlengt. Documenten (bonnen met garantie, polissen, paspoort, handleidingen) staan in list_documents en save_document; het bestand voegt Marc in de app toe. Noem in de weekreview wat binnen 30 dagen opgezegd moet worden en garanties of documenten die binnenkort aflopen. Zeg nooit zelf iets op; zet een taak of vraag Marc. Sla nooit wachtwoorden op." },
@@ -2116,15 +2116,21 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
 
   /* ---- Recepten en boodschappen (1 december) ---- */
 
+  /** Actie bij een product voor Hermes: wat het is, tot wanneer, en of hij bij dit aantal geldt. */
+  const offerView = (p: groceries.OfferProduct) =>
+    p.offer ? { deal: p.offer.label, until: p.offer.until, untilEstimated: p.offer.estimated, applied: p.offer.applied, regularPrice: p.offer.regularCents / 100, tip: groceries.dealHint(p) } : null;
+
   const groceryView = async (listRef?: string | null) => {
     const list = await groceries.resolveList(listRef);
     const cmp = await groceries.compareList(list.id);
     const eur = (c: number) => Math.round(c) / 100;
     return {
       list: { id: list.id, name: list.name, forDate: list.forDate, isDefault: list.isDefault, closed: !!list.closedAt },
-      totals: cmp.totals.map((t) => ({ shop: t.label, total: eur(t.cents), missing: t.missing, onlyOtherFormat: t.otherFormat })),
+      totals: cmp.totals.map((t) => ({ shop: t.label, total: eur(t.cents), missing: t.missing, onlyOtherFormat: t.otherFormat, withOffers: t.offers })),
+      offersSource: "Aanbiedingen via PrijsProfeet (prijsprofeet.nl)",
       cheapestShop: cmp.bestShop?.label ?? null,
       splitTotal: eur(cmp.split),
+      planTotal: cmp.plan.chosen ? { total: eur(cmp.plan.cents), itemsWithChosenShop: cmp.plan.chosen, perShop: Object.fromEntries(Object.entries(cmp.plan.byShop).map(([s, t]) => [groceries.SHOPS[s as groceries.Shop].label, { items: t!.count, total: eur(t!.cents) }])) } : null,
       pricesMissing: cmp.catalogEmpty,
       items: cmp.items.map((i) => ({
         id: i.item.id,
@@ -2133,13 +2139,16 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
         qty: i.item.qty,
         checked: i.item.checked,
         cheapest: i.cheapestShop ? groceries.SHOPS[i.cheapestShop].label : null,
+        buyAt: i.shop ? groceries.SHOPS[i.shop].label : null,
+        chosenProduct: i.shop ? (i.item.productName ?? null) : null,
         prices: Object.fromEntries(
           groceries.SHOP_KEYS.map((s) => {
             const p = i.shops[s];
-            return [groceries.SHOPS[s].label, p ? { product: p.product.name, price: eur(p.product.priceCents), size: p.product.sizeText, perUnit: p.product.perUnitCents != null && p.product.size ? `${(p.product.perUnitCents / 100).toFixed(2)} ${groceries.UNIT_LABEL[p.product.size.unit]}` : null, sameFormat: p.sameFormat, chosenByMarc: p.chosen } : null];
+            return [groceries.SHOPS[s].label, p ? { product: p.product.name, price: eur(p.product.priceCents), lineTotal: eur(groceries.lineCost(p.product, i.item.qty)), offer: offerView(p.product), size: p.product.sizeText, perUnit: p.product.perUnitCents != null && p.product.size ? `${(p.product.perUnitCents / 100).toFixed(2)} ${groceries.UNIT_LABEL[p.product.size.unit]}` : null, sameFormat: p.sameFormat, chosenByMarc: p.chosen } : null];
           }),
         ),
         swap: i.swap ? { suggest: i.swap.to.name, shop: groceries.SHOPS[i.swap.to.shop].label, instead: i.swap.from.name, cheaperPct: i.swap.savingPct } : null,
+        dealTip: i.deal ? `${groceries.SHOPS[i.deal.shop].label}: ${i.deal.text}` : null,
       })),
     };
   };
@@ -2149,7 +2158,7 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
     {
       title: "Boodschappenlijst",
       description:
-        "Een boodschappenlijst (standaard Weekboodschappen, of een andere lijst met list) met per regel de prijs bij AH, Jumbo en Lidl (best passend product in hetzelfde soort verpakking, of het product dat Marc koos), de goedkoopste winkel per regel, het totaal per winkel, het totaal als je slim splitst en ruilvoorstellen (een merk dat elders als ander merk flink goedkoper is per liter of kilo). Prijzen uit Checkjebon; aanbiedingen alleen als de winkel ze als prijs toont.",
+        "Een boodschappenlijst (standaard Weekboodschappen, of een andere lijst met list) met per regel de prijs bij AH, Jumbo en Lidl (best passend product in hetzelfde soort verpakking, of het product dat Marc koos), de goedkoopste winkel per regel, het totaal per winkel, het totaal als je slim splitst en ruilvoorstellen (een merk dat elders als ander merk flink goedkoper is per liter of kilo). Prijzen uit Checkjebon; lopende acties uit PrijsProfeet tellen mee (offer per prijs: deal, until, applied; lineTotal is wat het aantal kost aan de kassa; dealTip als een actie pas bij meer stuks geldt).",
       inputSchema: { list: z.string().max(100).optional().describe("Naam of id van de lijst (\"verjaardag\"); leeg = Weekboodschappen") },
       annotations: { readOnlyHint: true },
     },
@@ -2174,10 +2183,20 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
     "update_shopping_item",
     {
       title: "Regel van de boodschappenlijst bijwerken",
-      description: "Een regel afvinken (checked), het aantal wijzigen (qty) of weghalen (remove). id of naam, op Weekboodschappen of de lijst in list. clearChecked=true haalt alles wat afgevinkt is van die lijst weg.",
-      inputSchema: { id: z.string().optional(), checked: z.boolean().optional(), qty: z.number().int().min(1).max(99).optional(), remove: z.boolean().optional(), clearChecked: z.boolean().optional(), list: z.string().max(100).optional().describe("Naam of id van de lijst (\"verjaardag\"); leeg = Weekboodschappen") },
+      description: "Een regel afvinken (checked), de naam of hoeveelheid wijzigen (name, amount), het aantal wijzigen (qty), de winkel kiezen waar Marc het koopt (shop: AH, Jumbo, Lidl of automatisch voor de goedkoopste) of weghalen (remove). id of naam, op Weekboodschappen of de lijst in list. clearChecked=true haalt alles wat afgevinkt is van die lijst weg.",
+      inputSchema: {
+        id: z.string().optional(),
+        checked: z.boolean().optional(),
+        name: z.string().min(1).max(200).optional(),
+        amount: z.string().max(60).nullable().optional(),
+        qty: z.number().int().min(1).max(99).optional(),
+        shop: z.string().max(40).optional().describe("Waar Marc het koopt: AH, Jumbo, Lidl, of automatisch"),
+        remove: z.boolean().optional(),
+        clearChecked: z.boolean().optional(),
+        list: z.string().max(100).optional().describe("Naam of id van de lijst (\"verjaardag\"); leeg = Weekboodschappen"),
+      },
     },
-    async ({ id, checked, qty, remove, clearChecked, list }) => {
+    async ({ id, checked, name, amount, qty, shop, remove, clearChecked, list }) => {
       const target = await groceries.resolveList(list);
       if (clearChecked) return json({ removed: await groceries.clearChecked(target.id) });
       if (!id) throw new Error("id of naam is nodig.");
@@ -2186,7 +2205,12 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
         await groceries.removeItem(item.id);
         return json({ removed: item.name });
       }
-      return json(await groceries.updateItem(item.id, { ...(checked !== undefined ? { checked } : {}), ...(qty ? { qty } : {}) }));
+      if (shop !== undefined) {
+        const at = groceries.shopFromText(shop);
+        if (at === undefined) throw new Error(`Onbekende winkel "${shop}". Kies AH, Jumbo, Lidl of automatisch.`);
+        await groceries.setItemShop(item.id, at);
+      }
+      return json(await groceries.updateItem(item.id, { ...(checked !== undefined ? { checked } : {}), ...(name ? { name } : {}), ...(amount !== undefined ? { amount } : {}), ...(qty ? { qty } : {}) }));
     },
   );
 
@@ -2205,7 +2229,7 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
         Object.fromEntries(
           groceries.SHOP_KEYS.map((s) => [
             groceries.SHOPS[s].label,
-            r[s].map((p) => ({ name: p.name, price: p.priceCents / 100, size: p.sizeText, sameFormat: p.sameFormat, perUnit: p.perUnitCents != null && p.size ? `${(p.perUnitCents / 100).toFixed(2)} ${groceries.UNIT_LABEL[p.size.unit]}` : null, link: p.link })),
+            r[s].map((p) => ({ name: p.name, price: p.priceCents / 100, offer: offerView(p), size: p.sizeText, sameFormat: p.sameFormat, perUnit: p.perUnitCents != null && p.size ? `${(p.perUnitCents / 100).toFixed(2)} ${groceries.UNIT_LABEL[p.size.unit]}` : null, link: p.link })),
           ]),
         ),
       );

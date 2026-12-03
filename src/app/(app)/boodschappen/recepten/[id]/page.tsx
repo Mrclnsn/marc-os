@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/brand";
 import { Panel } from "@/components/cockpit";
 import { RecipeForm, RecipeToList } from "@/components/grocery-parts";
+import { OffersCredit } from "../../shared";
 import { compareNames, getRecipe, listLists, parseIngredient } from "@/lib/groceries";
 import { formatEuro } from "@/lib/money";
 
@@ -54,7 +55,7 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
                     </li>
                   ))}
                 </ul>
-                <p className="border-t border-lijn px-4 py-2 text-xs text-steen">Hele verpakkingen, dus wat je overhoudt telt mee.</p>
+                <p className="border-t border-lijn px-4 py-2 text-xs text-steen">Hele verpakkingen, dus wat je overhoudt telt mee. Met lopende acties; <OffersCredit />.</p>
               </Panel>
             )}
           </aside>

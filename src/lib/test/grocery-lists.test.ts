@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { copyName, listInput, longDate, matchList, REMIND_AT_MIN, reminderDue, shortDate, sortLists, splitItems, type ListLike } from "../grocery-lists";
+import { copyName, listInput, longDate, matchList, planTotals, REMIND_AT_MIN, reminderDue, shopFromText, shortDate, sortLists, splitItems, type ListLike } from "../grocery-lists";
 
 const list = (id: string, name: string, extra: Partial<ListLike> = {}): ListLike => ({ id, name, isDefault: false, closedAt: null, forDate: null, ...extra });
 const week = list("00000000-0000-4000-8000-000000000001", "Weekboodschappen", { isDefault: true });
@@ -78,5 +78,29 @@ describe("regels splitsen", () => {
   it("komma's, puntkomma's, regels en aantallen", () => {
     expect(splitItems("melk, 2x brood; chips x3\nkrat bier")).toEqual([{ name: "melk" }, { name: "brood", qty: 2 }, { name: "chips", qty: 3 }, { name: "krat bier" }]);
     expect(splitItems(" , ")).toEqual([]);
+  });
+});
+
+describe("winkelkeuze per regel", () => {
+  it("winkel uit wat Marc zegt", () => {
+    expect(shopFromText("AH")).toBe("ah");
+    expect(shopFromText("Albert Heijn")).toBe("ah");
+    expect(shopFromText("bij de Jumbo")).toBe("jumbo");
+    expect(shopFromText("lidl")).toBe("lidl");
+    expect(shopFromText("automatisch")).toBeNull();
+    expect(shopFromText("maakt niet uit")).toBeNull();
+    expect(shopFromText("Aldi")).toBeUndefined();
+  });
+  it("totaal volgens eigen keuze, anders de goedkoopste", () => {
+    const plan = planTotals([
+      { shop: "ah", cheapest: "lidl", cost: { ah: 250, lidl: 199 } },
+      { shop: null, cheapest: "jumbo", cost: { ah: 120, jumbo: 100 } },
+      { shop: "lidl", cheapest: "ah", cost: { ah: 300 } },
+      { shop: null, cheapest: null, cost: {} },
+    ]);
+    expect(plan.byShop).toEqual({ ah: { count: 1, cents: 250 }, jumbo: { count: 1, cents: 100 } });
+    expect(plan.cents).toBe(350);
+    expect(plan.chosen).toBe(2);
+    expect(plan.missing).toBe(2);
   });
 });
