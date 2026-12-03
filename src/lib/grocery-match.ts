@@ -197,10 +197,10 @@ function isHead(tokens: string[], words: string[]): boolean {
  * (hoofdwoord achteraan), dan de eenheid die daar het vaakst bij hoort (liter bij melk), en dan per kilo,
  * liter of stuk het goedkoopst.
  */
-export function candidates(products: Product[], query: string, limit = 8, want: Size | null = null): Candidate[] {
+export function candidates(products: Product[], query: string, limit = 8, want: Size | null = null, wide = false): Candidate[] {
   const tokens = queryTokens(query);
   if (!tokens.length) return [];
-  const found = rankCandidates(products, tokens, query, limit, want);
+  const found = rankCandidates(products, tokens, query, limit, want, wide);
   if (found.length) return found;
   // Niets gevonden: tikfouten verbeteren met woorden uit het assortiment ("heinken" → "heineken") en opnieuw
   const vocab = vocabulary(products);
@@ -213,10 +213,11 @@ export function candidates(products: Product[], query: string, limit = 8, want: 
     .split(" ")
     .map((w) => swap.get(w) ?? w)
     .join(" ");
-  return rankCandidates(products, fixed, query, limit, want).map((c) => ({ ...c, corrected }));
+  return rankCandidates(products, fixed, query, limit, want, wide).map((c) => ({ ...c, corrected }));
 }
 
-function rankCandidates(products: Product[], tokens: string[], query: string, limit: number, want: Size | null): Candidate[] {
+/** wide: na de beste treffers ook de minder goede (voor de zoeklijst, waar Marc zelf kiest), beste eerst. */
+function rankCandidates(products: Product[], tokens: string[], query: string, limit: number, want: Size | null, wide = false): Candidate[] {
   // "krat amstel": een krat gaat over wat Marc zoekt, ook als het merk vooraan staat ("Amstel Pilsener bier krat")
   const { named } = formatWish(query);
   const hits: Candidate[] = [];
@@ -249,7 +250,9 @@ function rankCandidates(products: Product[], tokens: string[], query: string, li
     top.splice(top.indexOf(lead), 1);
     top.unshift(lead);
   }
-  return top.slice(0, limit);
+  if (!wide) return top.slice(0, limit);
+  const rest = hits.filter((h) => rank(h) !== best).sort((a, b) => rank(a) - rank(b) || a.priceCents - b.priceCents || a.name.length - b.name.length);
+  return [...top, ...rest].slice(0, limit);
 }
 
 /** Merk = eerste woord van de productnaam, als Marc dat zelf typte ("Amstel pils"). */

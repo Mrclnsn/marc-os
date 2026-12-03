@@ -80,3 +80,13 @@ describe("zoeken in het assortiment", () => {
     expect(names("olijfolie")).toEqual([]);
   });
 });
+
+describe("zoeklijst toont ook minder goede treffers", () => {
+  it("wide zet na de beste treffers de rest", () => {
+    const narrow = candidates(catalog, "heineken", 10).map((c) => c.name);
+    const wide = candidates(catalog, "heineken", 10, null, true).map((c) => c.name);
+    expect(wide.slice(0, narrow.length)).toEqual(narrow);
+    expect(wide).toEqual(expect.arrayContaining(["Heineken Pilsener", "Heineken Premium pilsener krat"]));
+    expect(candidates(catalog, "ei", 10, null, true).map((c) => c.name)).toEqual(expect.arrayContaining(["AH Lasagne ei", "AH Vrije uitloop eieren"]));
+  });
+});

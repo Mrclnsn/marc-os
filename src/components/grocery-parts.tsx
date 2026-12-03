@@ -1,5 +1,6 @@
 "use client";
 
+import { pickerView } from "@/lib/grocery-lists";
 import { DeleteButton } from "./delete-button";
 import { Swipe } from "./swipe";
 import Link from "next/link";
@@ -152,34 +153,51 @@ export function AddItemsForm({ listId = null, placeholder = "Halfvolle melk, 2x 
           <p className="border-b border-lijn px-3 py-2 text-xs text-steen">Kies het product, dan weet je meteen waar je het koopt. Of druk op Erop: dan kiest Marc OS de goedkoopste winkel.</p>
           <div className="grid divide-y divide-lijn md:grid-cols-3 md:divide-x md:divide-y-0">
             {SHOPS.map((s) => (
-              <div key={s} className="p-2">
-                <p className="px-1 pb-1 text-[11px] uppercase tracking-[0.14em] text-steen">{SHOP_LABEL[s]}</p>
-                {found.shops[s].length === 0 ? (
-                  <p className="px-1 text-xs text-steen">Niets gevonden.</p>
-                ) : (
-                  <ul>
-                    {found.shops[s].map((p) => (
-                      <li key={p.link}>
-                        <button type="button" disabled={busy} onClick={() => pick(s, p)} className="w-full rounded-sm px-1 py-1.5 text-left hover:bg-parel focus:bg-parel focus:outline-none">
-                          <span className="block text-sm leading-snug text-nacht">{p.name}</span>
-                          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs tabular-nums text-steen">
-                            <b className="text-nacht">{eur(p.priceCents)}</b>
-                            {p.offer?.applied && <s>{eur(p.offer.regularCents)}</s>}
-                            <span>{p.sizeText || "inhoud onbekend"}{p.perUnit ? ` · ${p.perUnit}` : ""}</span>
-                            {p.offer && <OfferBadge offer={p.offer} />}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+              <PickColumn key={`${s}|${found.q}`} shop={s} items={found.shops[s]} busy={busy} onPick={(p) => pick(s, p)} />
             ))}
           </div>
         </div>
       )}
       <Msg state={picked ?? state} />
     </form>
+  );
+}
+
+/** Eén winkel in de zoeklijst: eerst de beste vijf, met "Meer" de rest (scrollt binnen de kolom). */
+function PickColumn({ shop, items, busy, onPick }: { shop: ShopKey; items: SlimProduct[]; busy: boolean; onPick: (p: SlimProduct) => void }) {
+  const [expanded, setExpanded] = useState(false);
+  const { shown, hidden } = pickerView(items, expanded);
+  return (
+    <div className="p-2">
+      <p className="px-1 pb-1 text-[11px] uppercase tracking-[0.14em] text-steen">
+        {SHOP_LABEL[shop]}
+        {items.length > 0 && <span className="normal-case tracking-normal"> · {items.length}{items.length >= 30 ? "+" : ""}</span>}
+      </p>
+      {items.length === 0 ? (
+        <p className="px-1 text-xs text-steen">Niets gevonden.</p>
+      ) : (
+        <ul className={expanded ? "max-h-80 overflow-y-auto overscroll-contain" : ""}>
+          {shown.map((p) => (
+            <li key={p.link}>
+              <button type="button" disabled={busy} onClick={() => onPick(p)} className="w-full rounded-sm px-1 py-1.5 text-left hover:bg-parel focus:bg-parel focus:outline-none">
+                <span className="block text-sm leading-snug text-nacht">{p.name}</span>
+                <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs tabular-nums text-steen">
+                  <b className="text-nacht">{eur(p.priceCents)}</b>
+                  {p.offer?.applied && <s>{eur(p.offer.regularCents)}</s>}
+                  <span>{p.sizeText || "inhoud onbekend"}{p.perUnit ? ` · ${p.perUnit}` : ""}</span>
+                  {p.offer && <OfferBadge offer={p.offer} />}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {(hidden > 0 || expanded) && (
+        <button type="button" className="mt-1 px-1 text-xs font-bold text-diep hover:underline" onClick={() => setExpanded(!expanded)}>
+          {expanded ? "Minder tonen" : `Meer van ${SHOP_LABEL[shop]} (${hidden})`}
+        </button>
+      )}
+    </div>
   );
 }
 
