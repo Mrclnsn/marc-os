@@ -190,12 +190,14 @@ function isHead(tokens: string[], words: string[]): boolean {
 export function candidates(products: Product[], query: string, limit = 8, want: Size | null = null): Candidate[] {
   const tokens = queryTokens(query);
   if (!tokens.length) return [];
+  // "krat amstel": een krat gaat over wat Marc zoekt, ook als het merk vooraan staat ("Amstel Pilsener bier krat")
+  const { named } = formatWish(query);
   const hits: Candidate[] = [];
   for (const p of products) {
     const tier = matchTier(tokens, p.words);
     if (tier < 0) continue;
     const other = (ALCOHOL_FREE.test(p.name) && !ALCOHOL_FREE.test(query)) || p.words.some((w) => !tokens.includes(w) && (OTHER_KIND.has(w) || (w.length > 6 && OTHER_SUFFIX.some((o) => w.endsWith(o) && !tokens.some((t) => t.endsWith(o))))));
-    hits.push({ ...p, tier: other ? tier + 1 : tier, head: isHead(tokens, p.words) && !other });
+    hits.push({ ...p, tier: other ? tier + 1 : tier, head: (isHead(tokens, p.words) || (!!named && packOf(p).form === named)) && !other });
   }
   if (!hits.length) return [];
   const rank = (h: Candidate) => h.tier * 2 + (h.head ? 0 : 1);
@@ -274,7 +276,6 @@ export type Pack = { count: number; form: Form | null };
 const FORM_WORDS: Record<string, Form> = {
   krat: "krat",
   kratje: "krat",
-  tray: "krat",
   blik: "blik",
   blikje: "blik",
   blikjes: "blik",
@@ -291,7 +292,9 @@ export function packOf(p: Pick<Product, "name" | "sizeText" | "words">): Pack {
   const text = `${p.name} ${p.sizeText}`.toLowerCase().replace(/×/g, "x");
   const multi = /(\d+)\s*x\s*\d/.exec(text) ?? /(\d+)\s*-?\s*(?:pack|pak)\b/.exec(text);
   const count = multi ? Math.max(1, Number(multi[1])) : 1;
-  const form = p.words.map((w) => FORM_WORDS[w]).find((f): f is Form => !!f) ?? null;
+  // "Fles Krat 24 x 300ml" is een krat: krat gaat voor fles of blik
+  const forms = p.words.map((w) => FORM_WORDS[w]).filter((f): f is Form => !!f);
+  const form = forms.includes("krat") && p.words.some((w) => w === "krat" || w === "kratje") ? "krat" : (forms[0] ?? null);
   return { count, form };
 }
 
@@ -304,14 +307,20 @@ export function packClass(count: number): number {
 }
 
 /** Wat Marc zelf over de verpakking zegt: "krat bier", "blikjes cola", "6 pack", "24x bier". */
-export type FormatWish = { form: Form | null; count: number | null; size: Size | null };
+export type FormatWish = {
+  form: Form | null;
+  count: number | null;
+  size: Size | null;
+  /** De vorm zoals Marc hem noemt, ook krat: bij gelijke verpakking gaat een echt krat voor een tray blikjes */
+  named: Form | null;
+};
 
 export function formatWish(query: string): FormatWish {
   const words = norm(query).split(" ");
   const form = words.map((w) => FORM_WORDS[w]).find((f): f is Form => !!f) ?? null;
   const n = /(\d+)\s*(?:x|-?\s*pack|stuks)\b/i.exec(query) ?? /\b(?:sixpack)\b/i.exec(query);
   const count = n ? (n[1] ? Number(n[1]) : 6) : form === "krat" ? 24 : null;
-  return { form: form === "krat" ? null : form, count, size: wantedSize(query) };
+  return { form: form === "krat" ? null : form, count, size: wantedSize(query), named: form };
 }
 
 /** Zelfde soort aanbod: zelfde eenheid, zelfde soort verpakking en de totale inhoud hooguit 1,75 keer zo groot. */
@@ -356,7 +365,8 @@ export function alignFormats<T extends Product>(
       const score =
         shops.filter((s) => pools[s].some((p) => sameFormat(o, p))).length * 100 +
         shops.filter((s) => pools[s][0] && sameFormat(o, pools[s][0]!)).length * 10 +
-        (leads.has(o as T) ? 5 : 0) -
+        (leads.has(o as T) ? 5 : 0) +
+        (wish.named && packOf(o).form === wish.named ? 50 : 0) -
         packClass(packOf(o).count);
       if (score > bestScore) {
         bestScore = score;
@@ -371,7 +381,10 @@ export function alignFormats<T extends Product>(
       out[s] = { product: fixed[s] as T, sameFormat: !ref || sameFormat(ref, fixed[s]!), alternatives: pool.filter((p) => p.link !== fixed[s]!.link) };
       continue;
     }
-    const same = ref ? pool.filter((p) => sameFormat(ref!, p)) : [];
+    const fair = ref ? pool.filter((p) => sameFormat(ref!, p)) : [];
+    // Noemt Marc de vorm ("krat"), dan binnen hetzelfde formaat eerst die vorm (geen tray blikjes als hij een krat wil)
+    const named = wish.named ? fair.filter((p) => packOf(p).form === wish.named) : [];
+    const same = named.length ? named : fair;
     const pick = same.sort((a, b) => a.perUnitCents! - b.perUnitCents! || a.priceCents - b.priceCents)[0];
     const product = pick ?? pool[0]!;
     out[s] = { product, sameFormat: !!pick || !ref, alternatives: pool.filter((p) => p !== product) };
