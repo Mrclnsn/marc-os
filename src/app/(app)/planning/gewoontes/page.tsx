@@ -71,7 +71,7 @@ export default async function HabitsPage() {
                     </div>
                   </dl>
                 </div>
-                <HabitHistory id={h.id} title={h.title} history={h.history} />
+                <HabitHistory id={h.id} title={h.title} history={h.history} today={t} />
                 <details>
                   <summary className="cursor-pointer text-xs text-steen hover:text-nacht">Bewerken</summary>
                   <div className="mt-3 space-y-3">
@@ -83,8 +83,9 @@ export default async function HabitsPage() {
             ))}
           </ul>
           <p className="text-xs text-steen">
-            Vakjes: laatste 28 dagen (gevuld = gedaan, open = had gemoeten, grijs = hoefde niet). Klik een vakje om een vergeten dag alsnog af te vinken.
-            Percentage: gedaan tegenover wat er tot nu toe had gemoeten; vandaag telt pas mee als hij is afgevinkt.
+            Kalender: de laatste 28 dagen per week (ma t/m zo). Gevuld = gedaan, open = had gemoeten, gestippeld = vandaag, doorgestreept = hoefde niet,
+            grijs = geen vaste dag. Klik een dag om te zien welke dag het is en kies gedaan, niet gedaan of hoefde niet (ziek, vakantie, rustdag).
+            Percentage: gedaan tegenover wat er tot nu toe had gemoeten. Vandaag en de startdag tellen pas mee als ze zijn afgevinkt; dagen die niet hoefden tellen niet mee.
           </p>
         </section>
       )}

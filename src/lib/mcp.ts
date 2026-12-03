@@ -2016,18 +2016,19 @@ export function buildServer(modules: Modules, opts: BuildOptions = {}) {
     "check_habit",
     {
       title: "Gewoonte afvinken",
-      description: "Vink een gewoonte af voor een dag (standaard vandaag), of haal het vinkje weg met done=false. habit mag het id of (een deel van) de naam zijn. Mag zonder akkoord als Marc zegt dat hij het gedaan heeft.",
+      description: "Vink een gewoonte af voor een dag (standaard vandaag), haal het vinkje weg met done=false, of zet skip=true als de dag niet hoefde. habit mag het id of (een deel van) de naam zijn. Mag zonder akkoord als Marc zegt dat hij het gedaan heeft.",
       inputSchema: {
         habit: z.string().min(1).describe("Id of naam, bijv. \"sport\""),
         date: isoDate.optional(),
         done: z.boolean().optional().describe("Standaard true"),
+        skip: z.boolean().optional().describe("true = deze dag hoefde niet (ziek, vakantie, rustdag); telt niet mee in reeks en percentage"),
         source: z.enum(["mcp", "whatsapp", "health"]).optional().describe("Waar het vandaan komt; standaard mcp"),
       },
     },
-    async ({ habit, date, done, source }) => {
+    async ({ habit, date, done, skip, source }) => {
       const h = await data.findHabit(habit);
       if (!h) throw new Error(`Gewoonte "${habit}" niet gevonden. Gebruik list_habits.`);
-      await data.checkHabit(h.id, date ?? today(), done ?? true, source ?? "mcp");
+      await data.setHabitDay(h.id, date ?? today(), skip ? "skip" : (done ?? true) ? "done" : "open", source ?? "mcp");
       const stats = (await data.listHabits({ includeArchived: true })).find((x) => x.id === h.id)!;
       return json(slimHabit(stats));
     },

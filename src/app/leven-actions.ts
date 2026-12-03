@@ -6,6 +6,8 @@ import * as data from "@/lib/data";
 import { addCalendarFeed, deleteCalendarFeed, testCalendarFeed, updateCalendarFeed, type FeedTest } from "@/lib/calendar";
 import { BLOCK_KIND_KEYS, parseTime, type BlockKind } from "@/lib/rhythm-shared";
 import { today } from "@/lib/dates";
+import type { HabitDayChoice } from "@/lib/habit-stats";
+import { z } from "zod";
 
 /* Server actions voor Leven 1 (gesprek 8): planning, dagritme, gewoontes en agenda-links. */
 
@@ -219,6 +221,18 @@ export async function toggleHabitAction(id: string, date: string, done: boolean)
   await requireSession();
   await data.checkHabit(id, date, done, "app");
   refresh();
+}
+
+/** Een dag in het raster zetten: gedaan, niet gedaan of hoefde niet. */
+export async function setHabitDayAction(id: string, date: string, choice: HabitDayChoice): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireSession();
+  try {
+    await data.setHabitDay(z.string().uuid().parse(id), date, choice, "app");
+  } catch (e) {
+    return { ok: false, error: e instanceof z.ZodError ? "Ongeldige dag of keuze." : e instanceof Error ? e.message : "Opslaan lukte niet." };
+  }
+  refresh();
+  return { ok: true };
 }
 
 export async function archiveHabitAction(id: string, archived: boolean) {

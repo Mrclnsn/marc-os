@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useOptimistic, useRef, useState, useTransition } from "react";
-import { archiveHabitAction, createHabitAction, deleteHabitAction, toggleHabitAction, updateHabitAction, type ActionResult } from "@/app/leven-actions";
+import { archiveHabitAction, createHabitAction, deleteHabitAction, setHabitDayAction, toggleHabitAction, updateHabitAction, type ActionResult } from "@/app/leven-actions";
+import { dayChoices, type HabitDay, type HabitDayChoice, type HabitDayState } from "@/lib/habit-stats";
 import { HABIT_MOMENT_KEYS, HABIT_MOMENTS, habitWhenLabel, WEEKDAYS, type HabitMoment, type Weekday } from "@/lib/rhythm-shared";
 import { HEALTH_RULE_METRICS, WORKOUT_KINDS, type HealthRuleMetric } from "@/lib/health-shared";
 
@@ -106,26 +107,122 @@ export function HabitCheckList({ habits, date, grouped = false }: { habits: Habi
 
 /* ---------------- Historie: laatste 28 dagen ---------------- */
 
-export function HabitHistory({ id, history, title }: { id: string; history: { date: string; due: boolean; done: boolean }[]; title: string }) {
+const STATE_LABEL: Record<HabitDayState, string> = {
+  done: "gedaan",
+  open: "niet gedaan",
+  today: "vandaag, nog open",
+  skip: "hoefde niet",
+  rest: "geen vaste dag",
+  before: "voor de start",
+};
+
+const CHOICE_LABEL: Record<HabitDayChoice, string> = { done: "Gedaan", open: "Niet gedaan", skip: "Hoefde niet" };
+
+/** Welke keuze hoort bij de huidige toestand (voor de actieve knop). */
+const choiceOf = (state: HabitDayState): HabitDayChoice | null => (state === "done" ? "done" : state === "skip" ? "skip" : state === "open" || state === "today" ? "open" : null);
+
+/** Toestand direct na een keuze, voor de optimistische weergave; het echte resultaat komt van de server. */
+const stateAfter = (choice: HabitDayChoice, prev: HabitDayState, isToday: boolean): HabitDayState =>
+  choice === "done" ? "done" : choice === "skip" ? "skip" : isToday ? "today" : prev === "before" || prev === "rest" ? prev : "open";
+
+function cellClass(state: HabitDayState, selected: boolean) {
+  const base = "grid h-8 w-full place-items-center rounded-[3px] border text-[11px] tabular-nums transition-colors";
+  const ring = selected ? " ring-2 ring-diep ring-offset-1 ring-offset-transparent" : "";
+  const look: Record<HabitDayState, string> = {
+    done: "border-diep bg-diep font-bold text-op-nacht",
+    open: "border-steen/70 text-grafiet",
+    today: "border-dashed border-diep text-grafiet",
+    skip: "border-lijn bg-lijn text-steen line-through",
+    rest: "border-lijn bg-parel text-steen",
+    before: "border-dashed border-lijn text-steen opacity-50",
+  };
+  return `${base} ${look[state]}${ring}`;
+}
+
+/**
+ * Laatste 28 dagen als kalender (ma t/m zo). Klik een dag: je ziet welke dag het is en kiest
+ * gedaan, niet gedaan of hoefde niet.
+ */
+export function HabitHistory({ id, history, title, today }: { id: string; history: HabitDay[]; title: string; today: string }) {
   const [pending, start] = useTransition();
-  const [state, setState] = useOptimistic(history, (cur, date: string) => cur.map((d) => (d.date === date ? { ...d, done: !d.done } : d)));
-  const fmt = new Intl.DateTimeFormat("nl-NL", { weekday: "short", day: "numeric", month: "short" });
+  const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [state, setState] = useOptimistic(history, (cur, change: { date: string; choice: HabitDayChoice }) =>
+    cur.map((d) => (d.date === change.date ? { ...d, state: stateAfter(change.choice, d.state, d.date === today) } : d)),
+  );
+  const long = new Intl.DateTimeFormat("nl-NL", { weekday: "long", day: "numeric", month: "long" });
+  const short = new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "short" });
+  const asDate = (iso: string) => new Date(`${iso}T12:00:00`);
+  // Lege vakjes voor de eerste dag, zodat elke kolom één weekdag is (maandag eerst)
+  const lead = history.length ? (asDate(history[0].date).getDay() + 6) % 7 : 0;
+  const sel = state.find((d) => d.date === selected) ?? null;
+
+  const choose = (date: string, choice: HabitDayChoice) =>
+    start(async () => {
+      setError(null);
+      setState({ date, choice });
+      const res = await setHabitDayAction(id, date, choice);
+      if (!res.ok) setError(res.error);
+    });
+
   return (
-    <div className={`flex flex-wrap gap-1 ${pending ? "opacity-70" : ""}`} aria-label={`${title}: laatste 28 dagen`}>
-      {state.map((d) => (
-        <button
-          key={d.date}
-          type="button"
-          title={`${fmt.format(new Date(`${d.date}T12:00:00`))}: ${d.done ? "gedaan" : d.due ? "niet gedaan" : "hoefde niet"} (klik om te wijzigen)`}
-          onClick={() =>
-            start(async () => {
-              setState(d.date);
-              await toggleHabitAction(id, d.date, !d.done);
-            })
-          }
-          className={`h-4 w-4 rounded-[2px] border ${d.done ? "border-diep bg-diep" : d.due ? "border-steen/70 bg-transparent" : "border-lijn bg-parel"}`}
-        />
-      ))}
+    <div className={`max-w-sm space-y-2 ${pending ? "opacity-80" : ""}`}>
+      {state.length > 0 && (
+        <p className="text-[11px] text-steen">
+          {short.format(asDate(state[0].date))} t/m vandaag
+        </p>
+      )}
+      <div className="grid grid-cols-7 gap-1" role="grid" aria-label={`${title}: laatste 28 dagen`}>
+        {Object.values(WEEKDAYS).map((w) => (
+          <span key={w} className="text-center text-[10px] uppercase tracking-[0.08em] text-steen" aria-hidden>
+            {w}
+          </span>
+        ))}
+        {Array.from({ length: lead }, (_, i) => (
+          <span key={`leeg-${i}`} aria-hidden />
+        ))}
+        {state.map((d) => {
+          const day = asDate(d.date).getDate();
+          const label = `${long.format(asDate(d.date))}: ${STATE_LABEL[d.state]}`;
+          return (
+            <button
+              key={d.date}
+              type="button"
+              title={label}
+              aria-label={label}
+              aria-pressed={selected === d.date}
+              onClick={() => setSelected(selected === d.date ? null : d.date)}
+              className={cellClass(d.state, selected === d.date)}
+            >
+              {day === 1 ? short.format(asDate(d.date)).replace(".", "") : day}
+            </button>
+          );
+        })}
+      </div>
+      {sel && (
+        <div className="space-y-2 rounded-[4px] border border-lijn p-3">
+          <p className="text-sm text-nacht">
+            <span className="font-bold first-letter:uppercase">{long.format(asDate(sel.date))}</span>
+            <span className="text-steen"> · {STATE_LABEL[sel.state]}</span>
+          </p>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Kies wat er die dag was">
+            {dayChoices(sel.state).map((c) => (
+              <button
+                key={c}
+                type="button"
+                className={`btn py-1.5 text-xs ${choiceOf(sel.state) === c ? "border-diep bg-diep text-op-nacht" : ""}`}
+                aria-pressed={choiceOf(sel.state) === c}
+                disabled={pending || choiceOf(sel.state) === c}
+                onClick={() => choose(sel.date, c)}
+              >
+                {CHOICE_LABEL[c]}
+              </button>
+            ))}
+          </div>
+          {sel.state === "before" && <p className="text-[11px] text-steen">Afvinken zet de start van de gewoonte op deze dag.</p>}
+        </div>
+      )}
+      {error && <p className="text-sm font-bold text-nacht" role="status">{error}</p>}
     </div>
   );
 }
