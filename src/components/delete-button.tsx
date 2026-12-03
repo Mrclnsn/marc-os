@@ -1,5 +1,7 @@
 "use client";
 
+import { confirmAndDelete, deleteLabel } from "@/lib/delete-confirm";
+
 /*
  * Verwijderen, overal hetzelfde (Marc, 3 december): op de Mac een prullenbakje op de regel, op de telefoon vegen
  * (zie swipe.tsx). Het prullenbakje staat daarom alleen vanaf md in beeld; zet de regel in een Swipe met onDelete.
@@ -16,16 +18,29 @@ export function TrashIcon({ className = "h-4 w-4" }: { className?: string }) {
   );
 }
 
-/** Prullenbakje op een regel (alleen Mac); zichtbaar bij hover of focus van een ouder met class "group". */
-export function DeleteButton({ label, onDelete, disabled = false }: { label: string; onDelete: () => void; disabled?: boolean }) {
+/**
+ * Prullenbakje op een regel (alleen Mac); zichtbaar bij hover of focus van een ouder met class "group".
+ * Met confirm vraagt hij eerst om bevestiging, zoals bij verwijderen dat veel meeneemt.
+ */
+export function DeleteButton({
+  label,
+  onDelete,
+  disabled = false,
+  confirm,
+}: {
+  label: string;
+  onDelete: () => void;
+  disabled?: boolean;
+  confirm?: string;
+}) {
   return (
     <button
       type="button"
-      onClick={onDelete}
+      onClick={() => confirmAndDelete(onDelete, confirm, (q) => window.confirm(q))}
       disabled={disabled}
-      aria-label={`${label} verwijderen`}
+      aria-label={deleteLabel(label)}
       title="Verwijderen"
-      className="btn-ghost hidden w-7 justify-center px-0 text-steen opacity-40 hover:text-rood focus:opacity-100 group-hover:opacity-100 md:inline-flex"
+      className="btn-ghost w-7 justify-center px-0 text-steen opacity-40 hover:text-rood focus:opacity-100 group-hover:opacity-100 disabled:opacity-20 hidden md:inline-flex"
     >
       <TrashIcon />
     </button>

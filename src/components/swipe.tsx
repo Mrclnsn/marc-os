@@ -58,6 +58,8 @@ export function Swipe({
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (!active || e.pointerType === "mouse") return;
+    // Een regel in een regel (subtaak in een taak): alleen de binnenste schuift
+    e.stopPropagation();
     startRef.current = { x: e.clientX, y: e.clientY, base: dx, lock: null };
   };
   const onPointerMove = (e: React.PointerEvent) => {
