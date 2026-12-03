@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { copyName, listInput, longDate, matchList, planTotals, REMIND_AT_MIN, reminderDue, shopFromText, shortDate, sortLists, splitItems, type ListLike } from "../grocery-lists";
+import { copyName, listInput, longDate, matchList, PICK_STEP, pickerView, planTotals, REMIND_AT_MIN, reminderDue, shopFromText, shortDate, sortLists, splitItems, type ListLike } from "../grocery-lists";
 
 const list = (id: string, name: string, extra: Partial<ListLike> = {}): ListLike => ({ id, name, isDefault: false, closedAt: null, forDate: null, ...extra });
 const week = list("00000000-0000-4000-8000-000000000001", "Weekboodschappen", { isDefault: true });
@@ -102,5 +102,15 @@ describe("winkelkeuze per regel", () => {
     expect(plan.cents).toBe(350);
     expect(plan.chosen).toBe(2);
     expect(plan.missing).toBe(2);
+  });
+});
+
+describe("zoeklijst", () => {
+  it("eerst vijf, met Meer de rest", () => {
+    const items = Array.from({ length: 12 }, (_, i) => i);
+    expect(PICK_STEP).toBe(5);
+    expect(pickerView(items, false)).toEqual({ shown: [0, 1, 2, 3, 4], hidden: 7 });
+    expect(pickerView(items, true)).toEqual({ shown: items, hidden: 0 });
+    expect(pickerView([1, 2], false)).toEqual({ shown: [1, 2], hidden: 0 });
   });
 });

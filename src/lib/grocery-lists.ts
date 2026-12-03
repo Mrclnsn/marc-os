@@ -144,3 +144,14 @@ export function planTotals(
   }
   return { byShop, cents, chosen, missing };
 }
+
+/* ---------------- Zoeklijst bij het toevoegen (3 december) ---------------- */
+
+/** Zoveel producten per winkel staan meteen in de zoeklijst; "Meer" toont de rest. */
+export const PICK_STEP = 5;
+
+/** Welke producten van een winkel in beeld zijn, en hoeveel er achter "Meer" zitten. */
+export function pickerView<T>(items: T[], expanded: boolean, step = PICK_STEP): { shown: T[]; hidden: number } {
+  const shown = expanded ? items : items.slice(0, step);
+  return { shown, hidden: items.length - shown.length };
+}

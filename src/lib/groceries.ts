@@ -507,7 +507,7 @@ export async function compareList(listId?: string | null) {
  * Los zoeken: per winkel de beste producten voor een zoekterm. Het eerste product staat in alle winkels in
  * hetzelfde soort verpakking (sameFormat false als een winkel dat formaat niet heeft); daarna de rest.
  */
-export async function searchProducts(q: string, perShop = 5) {
+export async function searchProducts(q: string, perShop = 5, wide = false) {
   const { byShop, offers } = await loadAll();
   const want = wantedSize(q);
   const pools = Object.fromEntries(
@@ -519,7 +519,11 @@ export async function searchProducts(q: string, perShop = 5) {
       const a = aligned[s];
       if (!a) return [s, []];
       const rest = [...a.alternatives].sort((x, y) => Number(sameFormat(a.product, y)) - Number(sameFormat(a.product, x)));
-      return [s, [{ ...a.product, sameFormat: a.sameFormat }, ...rest.slice(0, perShop - 1).map((p) => ({ ...p, sameFormat: sameFormat(a.product, p) }))]];
+      // Zoeklijst (wide): daarna ook minder goede treffers, zodat Marc het hele aanbod ziet
+      const seen = new Set([a.product.link, ...rest.map((p) => p.link)]);
+      const more = wide ? candidates(byShop[s], q, perShop, want, true).filter((p) => !seen.has(p.link)).map((p) => withOffer(p, findOffer(offers[s], p))) : [];
+      const list = [a.product, ...rest, ...more].slice(0, perShop);
+      return [s, list.map((p, i) => ({ ...p, sameFormat: i === 0 ? a.sameFormat : sameFormat(a.product, p) }))];
     }),
   ) as Record<Shop, (OfferProduct<Candidate> & { sameFormat: boolean })[]>;
 }
