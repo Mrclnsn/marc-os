@@ -1,3 +1,5 @@
+import { correctWord, variants, vocabulary } from "./grocery-fuzzy";
+
 /**
  * Boodschappen (1 december): producten van AH, Jumbo en Lidl matchen met wat er op de lijst staat,
  * prijs per kilo, liter of stuk uitrekenen en goedkopere alternatieven vinden. Zonder database
@@ -142,12 +144,15 @@ export function wantedSize(text: string): Size | null {
 export function matchTier(tokens: string[], words: string[]): number {
   let tier = 0;
   for (const t of tokens) {
-    if (words.includes(t) || words.includes(`${t}s`) || words.includes(`${t}en`) || (t.endsWith("en") && words.includes(t.slice(0, -2)))) continue;
-    if (words.some((w) => w.startsWith(t))) {
+    // Ook meervoud, enkelvoud, verkleinwoord en synoniemen: "kipfilets" vindt kipfilet, "pils" vindt pilsener
+    // Precies wat Marc typte (of het gewone meervoud) gaat voor op enkelvoud en synoniem: "broodjes" eerst broodjes
+    if (words.includes(t) || words.includes(`${t}s`) || words.includes(`${t}en`)) continue;
+    const forms = variants(t);
+    if (forms.some((f) => words.includes(f) || words.some((w) => w.startsWith(f)))) {
       tier = Math.max(tier, 1);
       continue;
     }
-    if (t.length >= 4 && words.some((w) => w.endsWith(t))) {
+    if (forms.some((f) => f.length >= 4 && words.some((w) => w.endsWith(f)))) {
       tier = Math.max(tier, 2);
       continue;
     }
@@ -156,7 +161,12 @@ export function matchTier(tokens: string[], words: string[]): number {
   return tier;
 }
 
-export type Candidate = Product & { tier: number; head: boolean };
+export type Candidate = Product & {
+  tier: number;
+  head: boolean;
+  /** Gevonden na het verbeteren van een tikfout: de zoekterm zoals Marc OS hem las ("heineken") */
+  corrected?: string;
+};
 
 const SIZE_WORD = /^(\d+([.,]\d+)?)(kg|g|gr|gram|l|ltr|liter|cl|ml|x|st|stuks|pack)?$|^(kg|g|gr|l|ml|cl|x|st|stuks|stuk|pack|ll|m|xl|xxl)$/;
 const SHOP_WORDS = new Set(["ah", "jumbo", "lidl", "biologisch", "bio", "excellent", "basic", "huismerk"]);
@@ -177,8 +187,8 @@ function isHead(tokens: string[], words: string[]): boolean {
   // "Wortel erwt met kipfilet" gaat over wortel en erwt: alleen de woorden vóór "met" tellen
   const cut = words.indexOf("met");
   const content = (cut > 0 ? words.slice(0, cut) : words).filter((w) => !SIZE_WORD.test(w) && !SHOP_WORDS.has(w));
-  const last = tokens[tokens.length - 1]!;
-  return content.slice(-2).some((w) => w === last || w.startsWith(last) || (last.length >= 4 && w.endsWith(last)));
+  const forms = variants(tokens[tokens.length - 1]!);
+  return content.slice(-2).some((w) => forms.some((last) => w === last || w.startsWith(last) || (last.length >= 4 && w.endsWith(last))));
 }
 
 /**
@@ -190,6 +200,23 @@ function isHead(tokens: string[], words: string[]): boolean {
 export function candidates(products: Product[], query: string, limit = 8, want: Size | null = null): Candidate[] {
   const tokens = queryTokens(query);
   if (!tokens.length) return [];
+  const found = rankCandidates(products, tokens, query, limit, want);
+  if (found.length) return found;
+  // Niets gevonden: tikfouten verbeteren met woorden uit het assortiment ("heinken" → "heineken") en opnieuw
+  const vocab = vocabulary(products);
+  const known = (t: string) => variants(t).some((f) => vocab.has(f)) || [...vocab.keys()].some((w) => w.startsWith(t));
+  const fixed = tokens.map((t) => (known(t) ? t : (correctWord(t, vocab) ?? t)));
+  if (fixed.every((t, i) => t === tokens[i])) return [];
+  // De hele zoekterm met de verbeterde woorden ("krat heinken" → "krat heineken"), zodat Marc hem kan overnemen
+  const swap = new Map(tokens.map((t, i) => [t, fixed[i]!]));
+  const corrected = norm(query)
+    .split(" ")
+    .map((w) => swap.get(w) ?? w)
+    .join(" ");
+  return rankCandidates(products, fixed, query, limit, want).map((c) => ({ ...c, corrected }));
+}
+
+function rankCandidates(products: Product[], tokens: string[], query: string, limit: number, want: Size | null): Candidate[] {
   // "krat amstel": een krat gaat over wat Marc zoekt, ook als het merk vooraan staat ("Amstel Pilsener bier krat")
   const { named } = formatWish(query);
   const hits: Candidate[] = [];

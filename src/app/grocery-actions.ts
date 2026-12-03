@@ -75,12 +75,14 @@ export async function addItemsAction(_: GroceryResult | null, fd: FormData): Pro
 }
 
 /** Zoeklijst bij het intikken: per winkel de best passende producten, met prijs, inhoud en actie. */
-export async function searchPickAction(q: string): Promise<Record<Shop, SlimProduct[]> | null> {
+export async function searchPickAction(q: string): Promise<{ shops: Record<Shop, SlimProduct[]>; corrected: string | null } | null> {
   await requireSession();
   const query = z.string().trim().min(2).max(100).safeParse(splitItems(q)[0]?.name ?? "");
   if (!query.success) return null;
   const found = await searchProducts(query.data, 5);
-  return Object.fromEntries(SHOP_KEYS.map((s) => [s, found[s].map(slim)])) as Record<Shop, SlimProduct[]>;
+  // Tikfout verbeterd ("heinken" → "heineken"): laat zien hoe Marc OS het las
+  const corrected = SHOP_KEYS.map((s) => found[s][0]?.corrected).find(Boolean) ?? null;
+  return { shops: Object.fromEntries(SHOP_KEYS.map((s) => [s, found[s].map(slim)])) as Record<Shop, SlimProduct[]>, corrected };
 }
 
 const shopKey = z.enum(["ah", "jumbo", "lidl"]);
